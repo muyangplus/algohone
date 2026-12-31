@@ -2179,7 +2179,6 @@ export class WorkbenchService {
       }
     } else {
       const profile = await this.requireOjProfile(action.profileId)
-      if (isBasicOj(profile.kind)) throw new BadRequestError(`不支持读取 ${OJ_LABELS[profile.kind]} 的成绩，请选择成绩表文件`)
       if (profile.kind === 'syncoj') throw new BadRequestError('SyncOJ 没有读取成绩的接口，请在它的「成绩」页导出 CSV 后选择文件')
       profileUrl(profile)
       const target = requireString(action.contest, 'contest').trim()
