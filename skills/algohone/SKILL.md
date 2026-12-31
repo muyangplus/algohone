@@ -259,6 +259,7 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
 3. 更新已发布的题目：`python hydro-bridge/update_problem.py --problem-dir <题目目录> --base <实例> --user <账号>`，
    把列出的差异、多出的文件与提醒给用户看。用户明确同意后，才能加 `--apply --expect <确认码>` 执行；
    `--delete-extra` 要另外得到同意。提示内容有变化时重新列出差异并再次确认，不要直接换用新的确认码。
+4. 用户要放进其他域（班级、校队）时：先用 `publish_problem.py --list-domains` 列出可以建题的域并与用户确认，再给上面三个脚本加 `--domain <域 ID>`。
 
 发布与更新结束时会自动核对线上内容；结果为“核对发现有 N 处与本地不同”时，把差异告诉用户，不要自行覆盖。
 

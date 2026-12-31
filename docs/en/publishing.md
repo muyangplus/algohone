@@ -9,6 +9,7 @@ In the commands, `apple` is a problem directory. For `<skill-dir>`, see [Where t
 |---|---|---|
 | Hydro | Supported | Panel or script |
 | HOJ | Supported | Panel or script |
+| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
 | SyncOJ | Supported, native format | Panel or script, or import manually in the SyncOJ admin site |
 | DOMjudge, QDUOJ, UOJ Community Edition | Supported, with differences | Panel or script, or import manually on the judge's website |
 | HUSTOJ, Luogu, DMOJ | Supported, with differences | Import manually on the judge's website |
@@ -137,6 +138,26 @@ python <skill-dir>/hoj-bridge/publish_problem.py --problem-dir apple --direct --
 - Updating a team problem created by someone else requires the team's owner or an HOJ administrator.
 - For team contests, see [Contests](contests.md#hoj-team-contests).
 
+### Publish to a Hydro domain
+
+Each Hydro domain (域) has its own problems, contests, and members. A class or school team usually has one domain. A connection uses the domain in its address, or `system` when the address names none.
+
+To publish to another domain, click Load domains (读取域) in the panel and choose it under Place in (放在). The list holds only the domains that the account has joined and may create problems in. In scripts, use `--domain`. The domain ID is the part after `/d/` in the address:
+
+```bash
+# List the other domains you can create problems in
+python <skill-dir>/hydro-bridge/publish_problem.py --list-domains \
+    --base https://hydro.example.com --user <account>
+
+# Publish to the domain class1. Do a dry run first, then remove --dry-run
+python <skill-dir>/hydro-bridge/publish_problem.py --problem-dir apple --domain class1 \
+    --base https://hydro.example.com --user <account> --dry-run
+```
+
+- The permissions of the domain decide who can see the problem. You can still tick the option to hide it.
+- The same problem can be published to several domains. The workbench records them separately and numbers them separately.
+- When you create a contest, problems are looked up only in the chosen domain.
+
 ## Publish to SyncOJ
 
 First prepare the SyncOJ admin site:
@@ -216,7 +237,7 @@ The automatic comparison does not replace checking by hand. On the judge's websi
 After changing the statement, settings, or data, you can update the original problem directly on any judge except SyncOJ. In the panel, under Publish to OJ (发布到 OJ):
 
 1. Problems published from here use the ID they were given. For others, enter the problem ID, or leave it empty to use `pid` from `spec.json`. UOJ always needs an ID;
-2. For a problem in an HOJ team, choose the team under Place in (放在) first, or use `--gid` in the script;
+2. For a problem in an HOJ team or another Hydro domain, choose it under Place in (放在) first, or use `--gid` or `--domain` in the script;
 3. Click Compare online problem (核对线上题目). The workbench fetches the online content and lists the differences without changing anything online;
 4. Review the differences and click Confirm update (确认更新). The problem is compared once more afterwards.
 

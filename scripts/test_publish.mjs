@@ -100,32 +100,36 @@ function multipart(req, body) {
 const listed = (files) => Object.entries(files).map(([name, content]) => ({ name, size: content.length }))
 
 function hydro(t, home, { importFails = false } = {}) {
-  const state = { problems: new Map(), importFails, contests: [], languages: { 'C(c)': 'gcc foo.c', 'C++(cc)': 'g++', 'C++14(cc.cc14)': 'g++ -std=c++14', 'C++14(O2)(cc.cc14o2)': 'g++ -std=c++14 -O2', 'C++17(O2)(cc.cc17o2)': 'g++ -std=c++17 -O2', 'Python 2(py.py2)': 'python', 'PyPy 3.10(py.pypy310)': 'pypy3' } }
+  const state = { problems: new Map(), importFails, contests: [], domains: {}, languages: { 'C(c)': 'gcc foo.c', 'C++(cc)': 'g++', 'C++14(cc.cc14)': 'g++ -std=c++14', 'C++14(O2)(cc.cc14o2)': 'g++ -std=c++14 -O2', 'C++17(O2)(cc.cc17o2)': 'g++ -std=c++17 -O2', 'Python 2(py.py2)': 'python', 'PyPy 3.10(py.pypy310)': 'pypy3' } }
   const cookie = 'sid=abc; sid.sig=def'
   return serve(t, (req, res, body) => {
     const json = (req.headers.accept ?? '').includes('application/json')
-    const path = req.url.replace('/d/system', '')
+    const [, domain = 'system', path] = /^(?:\/d\/(\w+))?(.*)$/.exec(req.url)
+    // 每个域有自己的题目与比赛。
+    const site = domain === 'system' ? state : state.domains[domain]
     if (path === '/login') {
       const form = new URLSearchParams(body.toString())
       if (form.get('password') !== SECRET) return reply(res, 403, { error: { message: 'Invalid password for user {0}.', name: 'LoginError', params: [form.get('uname')] } })
       // 与 Hydro 一致：不声明 JSON 时以 302 跳转，登录 Cookie 只出现在这一个响应里。
       return reply(res, json ? 200 : 302, { url: '/' }, { 'set-cookie': ['sid=abc; path=/; httponly', 'sid.sig=def; path=/'], ...(json ? {} : { location: '/' }) })
     }
-    const link = /^\/link\/(\w+)\/(\w+)\/(.+)$/.exec(req.url)
+    const link = /^\/link\/(\w+)\/(\w+)\/(.+)$/.exec(path)
     if (link !== null) {
       assert.equal(req.headers.cookie, undefined, '下载地址自带签名，不应发送 Cookie')
-      const problem = state.problems.get(link[1])
+      const problem = site.problems.get(link[1])
       res.writeHead(200)
       return res.end((link[2] === 'testdata' ? problem.data : problem.extra)[decodeURIComponent(link[3])])
     }
     if (req.headers.cookie !== cookie) return reply(res, 200, { url: '/login?redirect=x' })
+    if (path === '/home/domain') return reply(res, 200, { ddocs: [{ _id: 'system', name: 'Hydro' }, ...Object.entries(state.domains).map(([_id, { name }]) => ({ _id, name }))] })
+    if (site.readOnly && /create|import/.test(path)) return reply(res, 403, { error: { message: "You don't have the required permission ({0}) in this domain.", params: ['Create problems'], name: 'PermissionError' } })
     if (path === '/problem/import/hydro') {
       if (req.method === 'POST' && !state.importFails) {
         // 与 Hydro 4 一致：只导入放在一层目录中的题目，不理会表单里的 hidden。
         const pack = Object.fromEntries(Object.entries(unzip(multipart(req, body).file.content)).filter(([name]) => name.includes('/')).map(([name, content]) => [name.slice(name.indexOf('/') + 1), content]))
         const yaml = pack['problem.yaml'].toString()
         const inside = (...folders) => Object.fromEntries(folders.flatMap((folder) => Object.entries(pack).filter(([name]) => name.startsWith(folder)).map(([name, content]) => [name.slice(folder.length), content])))
-        state.problems.set(/^pid: "?(\w+)/m.exec(yaml)[1], {
+        site.problems.set(/^pid: "?(\w+)/m.exec(yaml)[1], {
           docId: 7, title: /^title: "?(.+?)"?$/m.exec(yaml)[1], hidden: /^hidden: true$/m.test(yaml), difficulty: Number(/^difficulty: (\d+)/m.exec(yaml)?.[1]) || undefined, tag: [...yaml.matchAll(/^\s*- "?(.+?)"?$/gm)].map((match) => match[1]),
           statements: [{ name: 'problem_zh.md', lang: 'zh', content: pack['problem.md'].toString() }],
           // data/sample 也写进测试数据，会覆盖同名的测试点。
@@ -135,25 +139,26 @@ function hydro(t, home, { importFails = false } = {}) {
       return reply(res, 200, req.method === 'POST' ? { url: '/p' } : {})
     }
     if (path === '/status') return reply(res, 200, { stats: [], languages: state.languages })
+    if (path === '/domain/group') return site.groups === undefined ? reply(res, 403, { error: { message: 'PermissionError' } }) : reply(res, 200, { groups: site.groups.map((name) => ({ name, uids: [] })) })
     if (path === '/contest/create') {
       if (req.method === 'GET') return reply(res, 200, {})
       const form = Object.fromEntries(new URLSearchParams(body.toString()))
       if (!form.content) return reply(res, 400, { error: { message: 'ValidationError', params: ['content'] } })
       // 与 Hydro 一致：pids 只认数字 docId，其余静默丢弃。
-      state.contests.push({ ...form, pids: form.pids.split(',').map(Number).filter(Boolean) })
-      return reply(res, 200, { tid: `c${state.contests.length}` })
+      site.contests.push({ ...form, ...(state.oldContests ? { assign: [] } : { assign: form.assign?.split(',') ?? [] }), pids: form.pids.split(',').map(Number).filter(Boolean) })
+      return reply(res, 200, { tid: `c${site.contests.length}` })
     }
     const tid = /^\/contest\/c(\d+)$/.exec(path)?.[1]
-    if (tid !== undefined) return reply(res, 200, { tdoc: state.contests[tid - 1] })
+    if (tid !== undefined) return reply(res, 200, { tdoc: site.contests[tid - 1] })
     const listPage = /^\/p\?page=(\d+)$/.exec(path)?.[1]
     if (listPage !== undefined) {
       // 每页两道，没有自定义编号的题目不带 pid。
-      const rows = [...state.problems].map(([pid, { docId, title }]) => ({ docId, title, ...(/^\d/.test(pid) ? {} : { pid }) }))
+      const rows = [...site.problems].map(([pid, { docId, title }]) => ({ docId, title, ...(/^\d/.test(pid) ? {} : { pid }) }))
       return reply(res, 200, { page: Number(listPage), ppcount: Math.ceil(rows.length / 2), pcount: rows.length, pdocs: rows.slice(listPage * 2 - 2, listPage * 2) })
     }
     const [, id, page] = /^\/p\/(\w+)(?:\/(\w+))?/.exec(path) ?? []
-    const pid = state.problems.has(id) ? id : [...state.problems.keys()].find((key) => String(state.problems.get(key).docId) === id)
-    const problem = state.problems.get(pid)
+    const pid = site.problems.has(id) ? id : [...site.problems.keys()].find((key) => String(site.problems.get(key).docId) === id)
+    const problem = site.problems.get(pid)
     if (problem !== undefined && page === undefined) {
       const { docId, title, hidden, tag, difficulty, statements, data = {}, extra = {} } = problem
       return reply(res, 200, { pdoc: { docId, pid, title, hidden, tag, difficulty, content: '', data: listed(data), additional_file: listed(extra) }, statements: statements ?? [], ctdocs: problem.ctdocs ?? [] })
@@ -161,7 +166,7 @@ function hydro(t, home, { importFails = false } = {}) {
     if (problem !== undefined && page === 'files') {
       const input = req.headers['content-type'].includes('json') ? JSON.parse(body) : multipart(req, body)
       const files = input.type === 'testdata' ? problem.data : problem.extra
-      if (input.operation === 'get_links') return reply(res, 200, { links: Object.fromEntries(input.files.map((name) => [name, `/link/${pid}/${input.type}/${encodeURIComponent(name)}`])) })
+      if (input.operation === 'get_links') return reply(res, 200, { links: Object.fromEntries(input.files.map((name) => [name, `${domain === 'system' ? '' : `/d/${domain}`}/link/${pid}/${input.type}/${encodeURIComponent(name)}`])) })
       if (state.refuseWrites) return reply(res, 403, { error: { message: 'PermissionError' } })
       if (input.operation === 'delete_files') for (const name of input.files) delete files[name]
       else if (input.type === 'testdata' && input.file.filename.endsWith('.zip')) Object.assign(files, unzip(input.file.content))
@@ -171,8 +176,8 @@ function hydro(t, home, { importFails = false } = {}) {
     if (problem !== undefined && page === 'edit') {
       // 与 Hydro 一致：没有提交的字段会被清空。
       const form = Object.fromEntries(new URLSearchParams(body.toString()))
-      state.problems.delete(pid)
-      state.problems.set(form.pid ?? String(problem.docId), { ...problem, title: form.title, hidden: form.hidden === '1', tag: form.tag ? form.tag.split(',') : [], difficulty: form.difficulty, statements: JSON.parse(form.content) })
+      site.problems.delete(pid)
+      site.problems.set(form.pid ?? String(problem.docId), { ...problem, title: form.title, hidden: form.hidden === '1', tag: form.tag ? form.tag.split(',') : [], difficulty: form.difficulty, statements: JSON.parse(form.content) })
       return reply(res, 200, { url: `/p/${pid}` })
     }
     return reply(res, 404, { error: { message: 'ProblemNotFoundError' } })
@@ -1627,8 +1632,84 @@ test('HOJ：团队管理员在团队内建题、更新与建比赛', async (t) =
   oj.account.auth = 3
   assert.match((await publish({ kind: 'publish', dir: 'apple', team })).job.message, /需要是团队「高一信息班」的管理员/)
   await assert.rejects(service.act({ kind: 'publish', dir: 'apple', profileId: 'oj', team: { id: '7' } }), /请选择团队/)
-  await connect({ kind: 'hydro', base: oj.base })
+  await connect({ kind: 'domjudge', base: oj.base })
   await assert.rejects(service.act({ kind: 'publish', dir: 'apple', profileId: 'oj', team }), /不支持团队/)
+})
+
+test('Hydro：在选定的域中发布、更新与建比赛', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hydro(t, home)
+  const site = (name, more = {}) => ({ name, problems: new Map(), contests: [], ...more })
+  oj.domains = { class1: site('高一信息班'), class2: site('只能做题的域', { readOnly: true }) }
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+
+  // 只列出能建题的域，不含连接本来就指向的域。
+  const listed = await service.act({ kind: 'oj-teams', id: 'oj' })
+  assert.deepEqual(listed.teams, [{ id: 'class1', name: '高一信息班' }], listed.message)
+  const [team] = listed.teams
+  const plan = await contestPlan(home, service)
+
+  assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team })).command.stdout, /域 class1/)
+  const { job } = await publish({ kind: 'publish', dir: 'pear', team })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.equal(job.target, '测试站「高一信息班」')
+  assert.match(job.message, /\/d\/class1\/p\/T2/)
+  assert.deepEqual([[...oj.domains.class1.problems.keys()], oj.problems.size], [['T2'], 0])
+
+  // 默认域与这个域分开记录。
+  assert.equal((await publish({ kind: 'publish', dir: 'pear' })).job.status, 'ok')
+  const places = (await service.state()).problems.find((entry) => entry.name === 'pear').publications.map(({ team: at, pid }) => [at?.id, pid])
+  assert.deepEqual(places, [['class1', 'T2'], [undefined, 'T2']])
+
+  const file = join(home, 'ws/pear/problem.md')
+  writeFileSync(file, `${readFileSync(file, 'utf8')}\n补充说明\n`)
+  const { comparison } = await service.act({ kind: 'oj-compare', dir: 'pear', profileId: 'oj', team })
+  assert.equal(comparison.same, false)
+  assert.equal((await publish({ kind: 'oj-update', dir: 'pear', team, expect: comparison.fingerprint })).job.status, 'ok')
+  const text = (at) => at.problems.get('T2').statements[0].content
+  assert.deepEqual([text(oj.domains.class1), text(oj)].map((content) => content.includes('补充说明')), [true, false])
+
+  // 题目只在这个域中查找。
+  oj.problems.set('T1', { docId: 9, title: 'T1' })
+  assert.match((await publish({ ...plan, team })).job.message, /没有找到这些题目，未创建比赛: T1/)
+  oj.domains.class1.problems.set('T1', { docId: 8, title: 'T1' })
+  assert.equal((await publish({ ...plan, team })).job.status, 'ok')
+  assert.deepEqual([oj.domains.class1.contests[0].pids, oj.contests.length], [[7, 8], 0])
+
+  await assert.rejects(service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: 7 } }), /请选择域/)
+  await assert.rejects(service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: '../x' } }), /请选择域/)
+  // 选定的域优先于网址中的域。
+  await connect({ kind: 'hydro', base: `${oj.base}/d/class1` })
+  assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: 'class2', name: '' } })).command.stdout, /域 class2/)
+})
+
+test('Hydro：比赛只对指定的用户组开放', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  for (const [at, pid] of ['T1', 'T2'].entries()) oj.problems.set(pid, { docId: at + 1, title: pid })
+  const plan = await contestPlan(home, service)
+  oj.groups = ['甲班', '乙班']
+
+  assert.match((await service.act({ ...plan, profileId: 'oj', groups: ['甲班'], dryRun: true })).command.stdout, /开放给: 用户组 甲班/)
+  assert.match((await publish({ ...plan, groups: ['甲班', '丙班'] })).job.message, /没有这些用户组，未创建比赛: 丙班。已有的用户组: 甲班、乙班/)
+  assert.equal(oj.contests.length, 0)
+  assert.equal((await publish({ ...plan, groups: ['甲班', '乙班'] })).job.status, 'ok')
+  assert.equal((await publish(plan)).job.status, 'ok')
+  assert.deepEqual(oj.contests.map((contest) => contest.assign), [['甲班', '乙班'], []])
+
+  // 不能查看用户组时仍可创建，只提醒没有核对；OJ 没有限定成功时报错。
+  oj.groups = undefined
+  const { job } = await publish({ ...plan, groups: ['甲班'] })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  oj.oldContests = true
+  assert.match((await publish({ ...plan, groups: ['甲班'] })).job.message, /没有限定用户组，域内所有人都能看到/)
+
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲,乙'] }), /用户组名称无效/)
+  await connect({ kind: 'hoj', base: oj.base })
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲班'] }), /不支持限定用户组/)
 })
 
 test('HOJ：同一道题在全站与团队中分开记录', async (t) => {

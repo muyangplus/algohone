@@ -83,6 +83,9 @@ def case_results(rdoc):
 
 def fetch(args):
     tid = contest_id(args.contest)
+    # 比赛网址中写明了域时用它，免得到默认域中查找
+    domain = re.search(r"/d/([^/]+)/contest/", args.contest)
+    args.domain = domain.group(1) if domain else args.domain
     print("[step 1/3] 登录", flush=True)
     oj = client(args)
     print("[step 2/3] 读取榜单", flush=True)
@@ -140,7 +143,7 @@ def main():
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default="system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；缺省为 --base 中的域或 system")
     ap.add_argument("--contest", required=True, help="比赛网址或 id")
     ap.add_argument("--no-cases", action="store_true", help="只读每题得分，不读逐点结果")
     ap.add_argument("--out", required=True, help="输出的 JSON 文件")

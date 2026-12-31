@@ -214,19 +214,21 @@ export interface OjLanguages extends LanguageChoice {
 }
 /** Whether publishing decides the languages of a problem there. DOMjudge and UOJ do not take them with a problem, and SyncOJ has only C and C++. */
 export declare function mapsLanguages(kind: OjKind): boolean;
-/** A team on an OJ, with problems and contests of its own that only its members see. */
+/** A part of an OJ with problems and contests of its own: a HOJ team, named by a number, or a Hydro domain, named by a word. */
 export interface TeamRef {
-    readonly id: number;
+    readonly id: number | string;
     readonly name: string;
 }
 /** A team the account of a connection can publish to. */
 export interface OjTeam extends TeamRef {
     /** Short name; HOJ puts it in front of the id of every problem in the team. */
-    readonly short: string;
-    readonly members: number;
+    readonly short?: string;
+    readonly members?: number;
 }
 /** Whether problems and contests can be put into a team on this OJ. */
 export declare function hasTeams(kind: OjKind): boolean;
+/** What a {@link TeamRef} is called on this OJ. */
+export declare function teamWord(kind: OjKind): string;
 /** Whether a problem was published to this connection, and there to this team or outside of any. */
 export declare function isPublishedAt(entry: Pick<ProblemPublication, 'profileId' | 'base' | 'team'>, profile: OjProfile, team?: TeamRef): boolean;
 /** Name of a connection, and of the team there if any. */
@@ -1784,6 +1786,8 @@ export type WorkbenchAction =
     readonly rule: ContestRule;
     /** Problem ids on the OJ in contest order; empty uses the ids they were published with, then the `pid` of each `spec.json`. */
     readonly pids?: readonly string[];
+    /** Hydro only: open the contest to these user groups of the domain; empty for everyone there. */
+    readonly groups?: readonly string[];
     /** Only `false` contacts the OJ. */
     readonly dryRun?: boolean;
 } | {

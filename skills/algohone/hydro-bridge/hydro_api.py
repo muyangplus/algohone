@@ -38,11 +38,15 @@ class HydroError(RuntimeError):
         self.status = status
 
 
+def locate(base_url, domain=None):
+    """返回 (站点地址, 域)。地址可以直接写到域：https://hydro.example.com/d/<域>；另外指定的域优先。"""
+    base, address_domain = re.fullmatch(r"(.*?)(?:/d/([^/]+))?", base_url.rstrip("/")).groups()
+    return base, domain or address_domain or "system"
+
+
 class HydroClient:
-    def __init__(self, base_url, username=None, password=None, cookie=None, domain="system", timeout=60):
-        # 地址可以直接写到域：https://hydro.example.com/d/<domain>
-        self.base, address_domain = re.fullmatch(r"(.*?)(?:/d/([^/]+))?", base_url.rstrip("/")).groups()
-        self.domain = address_domain or domain
+    def __init__(self, base_url, username=None, password=None, cookie=None, domain=None, timeout=60):
+        self.base, self.domain = locate(base_url, domain)
         self.timeout = timeout
         self.session = {}
         if cookie:
@@ -159,6 +163,22 @@ class HydroClient:
             raise HydroError("未登录，或 Cookie 已失效")
         if redirect:
             raise HydroError(f"当前账号不是域 {self.domain} 的成员")
+
+    def list_domains(self):
+        """返回当前账号加入、并且可以在其中创建题目的域 [{id, name}]。"""
+        rows = []
+        for ddoc in self._json("GET", "home/domain").get("ddocs") or []:
+            domain = ddoc["_id"]
+            try:
+                refused = self._json("GET", f"d/{domain}/problem/import/hydro").get("url")
+            except HydroError as e:
+                if e.status != 403:
+                    raise
+                refused = True
+            if refused:
+                continue
+            rows.append({"id": domain, "name": ddoc.get("name") or domain})
+        return rows
 
     # ---------- 题目 ----------
 
@@ -326,8 +346,8 @@ class HydroClient:
     # ---------- 比赛 ----------
 
     def create_contest(self, title, begin_at_date, begin_at_time, duration_hours, content="",
-                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None):
-        """创建比赛。rule: oi|acm|ioi|strictioi|homework|ledo。
+                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None, assign=None):
+        """创建比赛。assign: 只对这些用户组开放，缺省对域内所有人开放。rule: oi|acm|ioi|strictioi|homework|ledo。
         pids: 题目 docId 列表（如 [1000, 1001]），编号要先用 resolve_doc_ids 换算。
         content 不能为空，缺省用标题。
         字段见 ContestEditHandler.postUpdate（operation=update）。"""
@@ -345,6 +365,8 @@ class HydroClient:
         }
         if langs:
             data["langs"] = ",".join(langs)
+        if assign:
+            data["assign"] = ",".join(assign)
         if lock_minutes:
             data["lock"] = str(lock_minutes)
         res = self._json("POST", "contest/create", data)

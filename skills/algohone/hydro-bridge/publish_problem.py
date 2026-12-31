@@ -37,7 +37,7 @@ import tempfile
 import time
 import zipfile
 
-from hydro_api import HydroClient, HydroError
+from hydro_api import HydroClient, HydroError, locate
 from remote_problem import examine, problem_diff, split_top_level  # 同时把 generator/ 加入模块路径
 import oj_languages
 import spec_support
@@ -116,6 +116,15 @@ def connect(args):
     return oj
 
 
+def print_domains(oj):
+    oj.check_access("home/domain")
+    domains = [row for row in oj.list_domains() if row["id"] != oj.domain]
+    print("[teams] " + json.dumps(domains, ensure_ascii=False))
+    for row in domains:
+        print(f"[info] {row['id']}: {row['name']}")
+    print(f"[ok] 除了 {oj.domain}，还有 {len(domains)} 个可以建题的域" if domains else f"[ok] 除了 {oj.domain}，没有可以建题的域，需要加入域并有创建题目的权限")
+
+
 def wait_for_problem(oj, pid):
     deadline = time.monotonic() + IMPORT_TIMEOUT
     while True:
@@ -188,7 +197,7 @@ def publish(args, tmp):
         sys.exit(f"[error] 编号 {pid} 不符合 Hydro 规则：需以字母开头，只含字母与数字")
     print(f"[plan] 题目: {title or '未命名'}  编号={pid or '(自动编号)'}  隐藏={'是' if args.hidden else '以题目包为准'}")
     allowed = plan_languages(args)
-    print(f"[plan] 目标: {args.base}  题目包 {os.path.getsize(package) / 1024:.0f} KiB")
+    print(f"[plan] 目标: %s  域 %s  题目包 {os.path.getsize(package) / 1024:.0f} KiB" % locate(args.base, args.domain))
     if args.dry_run:
         print("[dry-run] 未发送任何请求")
         return
@@ -226,7 +235,7 @@ def add_account_arguments(ap):
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="已有会话 Cookie；建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default="system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；缺省为 --base 中的域或 system")
 
 
 def main():
@@ -242,14 +251,18 @@ def main():
     ap.add_argument("--tag", default="", help="逗号分隔标签")
     ap.add_argument("--check-login", action="store_true", help="只确认能否登录，不发布")
     ap.add_argument("--print-login", action="store_true", help="与 --check-login 一起使用，输出登录状态，供面板保存；不要在共享的终端中使用")
+    ap.add_argument("--list-domains", action="store_true", help="列出当前账号可以建题的其他域，不发布")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    if not args.check_login and bool(args.zip_path) == bool(args.problem_dir):
+    if not (args.check_login or args.list_domains) and bool(args.zip_path) == bool(args.problem_dir):
         ap.error("需要题目包路径或 --problem-dir，二选一")
     if args.languages and not args.problem_dir:
         ap.error("--languages 需要与 --problem-dir 一起使用")
 
     try:
+        if args.list_domains:
+            print_domains(client(args))
+            return
         if args.check_login:
             oj = connect(args)
             if args.print_login:

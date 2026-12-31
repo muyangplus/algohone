@@ -1,13 +1,13 @@
 /**
  * Team picker of the publish forms: outside of any team, or one of the teams
- * the account manages. The list is read from the OJ when the user asks for it.
+ * the account manages. On Hydro the choices are its domains. The list is read from the OJ when the user asks for it.
  *
  * @module @muyangplus/algohone/client/team
  */
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { hasTeams } from '../api/contract.js'
+import { hasTeams, teamWord } from '../api/contract.js'
 import type { OjProfile, OjTeam, ProblemEntry, TeamRef } from '../api/contract.js'
 import { publicationsOn } from './flow.js'
 import type { RunAction } from './shared.js'
@@ -17,6 +17,11 @@ const teamsRead = new Map<string, readonly OjTeam[]>()
 
 function cacheKey(profile: OjProfile): string {
   return `${profile.id} ${profile.base} ${profile.user}`
+}
+
+/** The domain a Hydro address points to. */
+function domainOf(base: string): string {
+  return /\/d\/([^/]+)\/*$/.exec(base)?.[1] ?? 'system'
 }
 
 /** Teams that some of the problems were published to through this connection. */
@@ -41,9 +46,10 @@ export function TeamPicker(props: {
   if (!hasTeams(profile.kind)) return null
 
   const read = teamsRead.get(cacheKey(profile))
-  const choices = new Map<number, TeamRef>([...usedTeams(props.problems, profile), ...(value === undefined ? [] : [value]), ...(read ?? [])].map((team) => [team.id, team]))
+  const choices = new Map<string, TeamRef>([...usedTeams(props.problems, profile), ...(value === undefined ? [] : [value]), ...(read ?? [])].map((team) => [String(team.id), team]))
+  const word = teamWord(profile.kind)
   const load = (): void => {
-    void props.run(`oj-teams:${profile.id}`, `读取团队 ${profile.name}`, { kind: 'oj-teams', id: profile.id }, (outcome) => {
+    void props.run(`oj-teams:${profile.id}`, `读取${word} ${profile.name}`, { kind: 'oj-teams', id: profile.id }, (outcome) => {
       if (outcome.teams === undefined) return
       teamsRead.set(cacheKey(profile), outcome.teams)
       refresh((count) => count + 1)
@@ -56,19 +62,19 @@ export function TeamPicker(props: {
         <span>放在</span>
         <select
           className="aho-select"
-          value={value?.id ?? 0}
+          value={value?.id ?? ''}
           disabled={disabled}
           onChange={(event) => {
-            const team = choices.get(Number(event.target.value))
+            const team = choices.get(event.target.value)
             props.onChange(team === undefined ? undefined : { id: team.id, name: team.name })
           }}
         >
-          <option value={0}>全站</option>
-          {[...choices.values()].map((team) => <option key={team.id} value={team.id}>团队「{team.name}」</option>)}
+          <option value="">{profile.kind === 'hydro' ? `默认域（${domainOf(profile.base)}）` : '全站'}</option>
+          {[...choices.values()].map((team) => <option key={team.id} value={team.id}>{word}「{team.name}」</option>)}
         </select>
       </label>
-      <button type="button" className="aho-btn" disabled={disabled || !props.configured} title={props.configured ? '列出这个账号能管理的团队' : '登录后才能读取'} onClick={load}>
-        {read === undefined ? '读取团队' : read.length === 0 ? '没有可以管理的团队，重新读取' : '刷新团队'}
+      <button type="button" className="aho-btn" disabled={disabled || !props.configured} title={props.configured ? profile.kind === 'hydro' ? '列出这个账号能建题的其他域' : '列出这个账号能管理的团队' : '登录后才能读取'} onClick={load}>
+        {read === undefined ? `读取${word}` : read.length === 0 ? `没有${profile.kind === 'hydro' ? '其他可以建题的域' : '可以管理的团队'}，重新读取` : `刷新${word}`}
       </button>
     </>
   )

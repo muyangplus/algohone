@@ -495,7 +495,7 @@ export declare class WorkbenchService {
 }
 /** What an agent needs to know before it writes something new, as the status tools report it. */
 export declare function presetSummary({ id, name, series, rules, parts, levels, texts }: PresetDetail): JsonRecord;
-/** Topics that new problems may use, one line per group with the difficulty after each name. */
+/** Topics that new problems may use, one line per group with the difficulty and the aliases after each name. */
 export declare function topicLines(topics: readonly Topic[]): string[];
 /** The text that would become public, what is wrong with it, and where to paste it once nothing is. */
 export declare function similarText({ ok, text, errors, warnings, sites }: SimilarReport): string;
