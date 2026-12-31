@@ -15,10 +15,7 @@ import { CredentialForm } from './credential.js'
 import { nextStep, problemStatus, progressOf, STEP_LINKS } from './flow.js'
 import { BoxIcon, DownloadIcon, PlusIcon, TrashIcon, UploadIcon } from './icons.js'
 import { DetailHead, Segments, SplitView, useTicks } from './layout.js'
-import { MultiPage, ViewSwitch } from './multi.js'
-import type { ContestsView } from './multi.js'
 import { PickForm, problemFacts } from './pick.js'
-import type { PickStart } from './pick.js'
 import { presetOf, RULE_LABELS } from './presets.js'
 import { ProfilePicker } from './publish.js'
 import { contestStatus, formatTime, splitName } from './shared.js'
@@ -72,7 +69,7 @@ function ContestBar(props: { readonly picked: readonly ContestEntry[]; readonly 
       {!asked ? null : (
         <div className="aho-dock-window">
           <h3>删除 {picked.length} 场比赛？</h3>
-          <p className="aho-hint aho-warn">会删除方案、赛后分析与保存的成绩，不能撤回。题目与 OJ 上的比赛不受影响。</p>
+          <p className="aho-hint aho-warn">会删除方案与赛后分析，不能撤回。题目与 OJ 上的比赛不受影响。</p>
           <p>{picked.map((contest) => contest.title).join('、')}</p>
           <div className="aho-row">
             <button type="button" className="aho-btn danger is-confirm" disabled={disabled} onClick={() => void remove()}>确认删除 {picked.length} 场</button>
@@ -247,8 +244,6 @@ export function ContestsTab(props: {
   const problems = props.state.problems ?? []
   const { profiles } = props.state.oj
   const [draft, setDraft] = useState<ContestDraft | null>(null)
-  const [view, setView] = useState<ContestsView>('plans')
-  const [pickStart, setPickStart] = useState<PickStart | undefined>(undefined)
   const [editing, setEditing] = useState(false)
   const [contestId, setContestId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -262,9 +257,7 @@ export function ContestsTab(props: {
     return () => clearTimeout(timer)
   }, [pendingDelete])
 
-  const openNew = (start?: PickStart): void => {
-    setPickStart(start)
-    setView('plans')
+  const openNew = (): void => {
     setDraft({ id: nextContestId(contests), title: '', problems: [], preset: '', subtitle: '', level: '', time: '' })
     setEditing(false)
     setFormError(null)
@@ -388,7 +381,6 @@ export function ContestsTab(props: {
               topics={topics}
               disabled={disabled}
               run={props.run}
-              start={editing ? undefined : pickStart}
               onPick={(names) => setDraft((current) => (current === null ? current : { ...current, problems: [...names] }))}
             />
           )}
@@ -443,24 +435,11 @@ export function ContestsTab(props: {
         <div className="aho-placeholder">
           <h2>还没有比赛方案</h2>
           <p>把若干题目组合成一个方案，之后可以一键重新构建。</p>
-          <button type="button" className="aho-btn primary" onClick={() => openNew()} disabled={disabled}>
+          <button type="button" className="aho-btn primary" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新建比赛
           </button>
         </div>
       </div>
-    )
-  }
-
-  if (view === 'multi' && form === null) {
-    return (
-      <MultiPage
-        state={props.state}
-        disabled={disabled}
-        run={props.run}
-        onView={setView}
-        onPick={openNew}
-        onOpenContest={(id) => { setContestId(id); setView('plans') }}
-      />
     )
   }
 
@@ -481,8 +460,7 @@ export function ContestsTab(props: {
       onBack={() => setDraft(null)}
       top={(
         <div className="aho-list-top">
-          <ViewSwitch view="plans" onChange={(next) => { setDraft(null); setView(next) }} />
-          <button type="button" className="aho-btn" onClick={() => openNew()} disabled={disabled}>
+          <button type="button" className="aho-btn" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新建比赛
           </button>
         </div>

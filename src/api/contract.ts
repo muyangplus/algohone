@@ -779,54 +779,6 @@ export interface AnalysisJob {
   }
 }
 
-/** User name of a contestant on one OJ. */
-export interface ScoreAccount {
-  /** Id of the OJ connection, or `table` for score tables that belong to none. */
-  readonly source: string
-  readonly account: string
-}
-
-/** One student: the accounts that belong together, and the name to show. */
-export interface ScorePerson {
-  readonly id: string
-  readonly name: string
-  readonly accounts: readonly ScoreAccount[]
-  /** Whether the user named the student or put accounts together; the others are made from one account each. */
-  readonly saved: boolean
-}
-
-/** Saved scores of every contestant of one contest plan. */
-export interface ScoreContest {
-  /** Id of the contest plan. */
-  readonly id: string
-  readonly title: string
-  readonly source: string
-  /** Local date, `YYYY-MM-DD`; contests are shown in this order. */
-  readonly date: string
-  readonly problems: readonly {
-    /** {@link ProblemEntry.name} when the scores were saved. */
-    readonly name: string
-    readonly difficulty?: number
-    /** Knowledge points by their current names. */
-    readonly topics: readonly string[]
-  }[]
-  /** `rates` follows `problems`, each from 0 to 1; `null` has no score yet. Contestants who submitted nothing are left out. */
-  readonly rows: readonly { readonly person: string; readonly rates: readonly (number | null)[] }[]
-}
-
-/** Everything the analysis of several contests needs. It names students, so it is not offered to agents. */
-export interface ScoreBook {
-  /** Oldest first. */
-  readonly contests: readonly ScoreContest[]
-  readonly people: readonly ScorePerson[]
-  readonly sources: readonly { readonly id: string; readonly label: string }[]
-  /** Pairs of {@link ScorePerson.id} that look like one student. */
-  readonly suggestions: readonly { readonly ids: readonly [string, string]; readonly reason: string }[]
-  /** Group of each knowledge point. */
-  readonly groups: Readonly<Record<string, string>>
-  readonly levels: readonly DifficultyLevel[]
-}
-
 /** AI coding agents the system can be connected to besides DeepSeek Harness. */
 export type AgentId = 'claude' | 'codex' | 'cursor' | 'gemini' | 'copilot' | 'opencode'
 
@@ -1198,8 +1150,6 @@ export interface WorkbenchState {
   /** How many remembered passwords sit in a keyring that is not encrypted. */
   readonly exposedPasswords: number
   readonly contests: readonly ContestEntry[]
-  /** Ids of the contests with saved scores of every contestant. */
-  readonly scored: readonly string[]
   readonly presets: {
     /** Id of the preset in use. */
     readonly current: string
@@ -1656,26 +1606,7 @@ export type WorkbenchAction =
     readonly profileId?: string
     /** Address or id of the contest on the OJ. */
     readonly contest?: string
-    /** Also save the scores of every contestant for the analysis of several contests; absent saves no personal data. */
-    readonly keep?: {
-      /** Whose user names a score table holds: id of an OJ connection, or `table`. */
-      readonly source?: string
-      /** Column of the user name in a score table; found by its name when absent. */
-      readonly account?: string
-    }
   }
-  /** Delete the saved scores of one contest, or without `id` all of them and every student. */
-  | { readonly kind: 'scores-delete'; readonly id?: string }
-  | { readonly kind: 'scores-date'; readonly id: string; /** `YYYY-MM-DD`. */ readonly date: string }
-  | { readonly kind: 'people-rename'; readonly id: string; readonly name: string }
-  /** Two entries are one student. */
-  | { readonly kind: 'people-merge'; readonly ids: readonly [string, string] }
-  /** Stop suggesting that two entries are one student. */
-  | { readonly kind: 'people-distinct'; readonly ids: readonly [string, string] }
-  /** Every account of a student becomes an entry of its own again. */
-  | { readonly kind: 'people-split'; readonly id: string }
-  /** CSV with a name column and one column of user names for each source. */
-  | { readonly kind: 'people-import'; readonly text: string }
   | { readonly kind: 'env-install'; readonly agent: EnvironmentEntry['agent']; readonly scope: EnvironmentScope }
   | { readonly kind: 'env-uninstall'; readonly agent: EnvironmentEntry['agent']; readonly scope: EnvironmentScope }
   /** Turn the workbench root into a git repository. */
@@ -1777,8 +1708,6 @@ export interface ActionOutcome {
   readonly nextIds?: NextIds
   /** Answer of `oj-compare`. */
   readonly comparison?: OjComparison
-  /** Answer of the `scores-` and `people-` actions. */
-  readonly scores?: ScoreBook
   /** Answer of `git-push` without `accept`. */
   readonly push?: GitPushPlan
   /** Answer of `git-remote` without `confirm`. */

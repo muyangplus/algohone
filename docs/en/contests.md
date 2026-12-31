@@ -1,6 +1,6 @@
 # Contests
 
-This page explains how to organize a contest: pick problems, build the deliverables, create the contest on a judge, analyze the results, and find weak topics across several contests.
+This page explains how to organize a contest: pick problems, build the deliverables, create the contest on a judge, and analyze the results.
 For `<skill-dir>`, see [Where the skill directory is](installation.md#where-the-skill-directory-is).
 
 Each contest corresponds to a **contest plan** in the panel. It records the order of problems, the text on the paper, and the [template preset](presets.md) used.
@@ -168,53 +168,4 @@ python <skill-dir>/generator/analyze_contest.py results.json --problems apple pe
 
 - Discrimination is the correlation between the score on this problem and the total score on the others. The closer to 1, the better the problem separates contestants of different strength.
 - Contestants who submitted nothing are not counted. With fewer than 10 participants, only statistics are given, without judging difficulty.
-- By default, neither the fetched `results.json` nor the results saved by the panel contain contestants' names or usernames. To compare several contests, see the next section.
-
-## Multi-contest analysis
-
-Put several of your own contests side by side, find the topics with low scores, and build the next contest around them.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/contest-trends-dark.png">
-  <img src="../images/contest-trends-light.png" alt="Score rate of each topic in each contest, and weak topics">
-</picture>
-
-Multi-contest analysis (0.7.0) with mock scores.
-
-### Save individual scores
-
-Multi-contest analysis needs each student's scores. They are not saved by default, so you have to turn this on:
-
-1. In the Contests (比赛) tab, select a finished contest and check "Also save individual scores for multi-contest analysis" (同时保存每个人的成绩，用于多场分析) under Post-contest analysis (赛后分析).
-2. For a score sheet, choose which judge connection the usernames come from (用户名来自). The username column is detected automatically. If it is not found, enter its name.
-3. Click Start analysis (开始分析), and repeat for the other contests.
-
-Contests analyzed earlier have no individual scores and need to be analyzed again.
-
-### Find weak topics
-
-Switch to Multi-contest analysis (多场分析) at the top left of the Contests tab, and check the contests to include on the left.
-
-- The topic table (各知识点的得分率) shows the score rate and problem difficulty of each topic group per contest. Click a group to expand its topics. The score rate is the score divided by the full score, averaged.
-- A problem without a submission counts as 0 if the student took part in the contest. Contests a student missed entirely are not counted.
-- Groups with a total below 40% and at least 2 problems are listed as weak. Those with fewer than 3 problems are marked as having too few problems to be reliable (题少，仅供参考).
-- Click "Build a contest from the selected weak topics" (按选中的薄弱点组卷) to open a new contest with topics, difficulty, and number of problems filled in. Continue with [Pick problems by criteria](#pick-problems-by-criteria).
-- With a group expanded, the score rates of each student appear below. "Change relative to everyone" (相对全体的变化) compares the first two and the last two contests that tested the group, and shows by how many percentage points the student's gap to the average moved. It needs at least 4 such contests, all attended.
-- You can view a single student. When sharing your screen, check Hide names (隐藏姓名) to show students as 学生 1, 学生 2, and so on.
-
-Problems need topics and a difficulty in `spec.json`. Problems without topics are left out of the topic table. Score rates depend on difficulty, so read both when comparing contests.
-
-### Match usernames across judges
-
-A student may have different usernames on different judges. Click Scores and name table (成绩与对照表):
-
-- Equal usernames or names are listed as possibly the same person. You decide whether they are (是同一人) or not (不是). Nothing is merged automatically.
-- You can edit a name or replace it with a code, merge two usernames into one student, or split them.
-- You can import and export CSV. The first column is `姓名` (name), and the other columns are named after the judge connections and hold usernames. Separate several usernames in one cell with `|`.
-
-### Where the data is stored
-
-- Usernames, names, and scores are stored only in `~/.algohone/scores/` on this computer. They are not written to problem directories, so they do not end up in git or problem packages. Only the current user can read the files.
-- The tools available to agents do not provide this data.
-- Deleting a contest plan also deletes its scores. Under Scores and name table, you can delete the scores of one contest or everything.
-- Exported CSV files contain names. Keep them safe.
+- Neither the fetched `results.json` nor the results saved by the panel contain contestants' names or usernames.

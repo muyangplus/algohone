@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
-import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ScoreBook, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type PanelUpdate, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type RenderedMarkdown, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
+import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type PanelUpdate, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type RenderedMarkdown, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
 import { BadRequestError, type WorkbenchService } from './service.js'
 import { renderTemplate } from './statement.js'
 
@@ -105,13 +105,6 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'contest-solutions': true,
   'contest-publish': true,
   'contest-analyze': true,
-  'scores-delete': true,
-  'scores-date': true,
-  'people-rename': true,
-  'people-merge': true,
-  'people-distinct': true,
-  'people-split': true,
-  'people-import': true,
   'env-install': true,
   'env-uninstall': true,
   'git-init': true,
@@ -368,7 +361,6 @@ export function createRoutes(service: WorkbenchService): WebRoute[] {
     readRoute<ProblemFileText>('file', '读取文件失败', (query) => service.fileText(query.get('dir'), query.get('path'))),
     readRoute<string>('program', '读取程序失败', (query) => service.program(query.get('name'))),
     readRoute<PanelUpdate>('update', '读取更新状态失败', async () => service.updateState()),
-    readRoute<ScoreBook>('scores', '读取成绩失败', () => service.scores()),
     readRoute<InboxState>('inbox', '读取指令失败', async () => service.inbox.state()),
     readRoute<GitState>('git', '读取 git 仓库失败', () => service.git()),
     readRoute<readonly GitVersion[]>('git-versions', '读取 git 仓库失败', (query) => service.gitVersions(query.get('dir'))),

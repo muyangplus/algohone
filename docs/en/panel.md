@@ -24,7 +24,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
 | Overview (总览) | Overall progress, problems that need attention, and the status of contests, judge connections, and agent environments |
 | Problems (题目) | Search by name and topic, [filter](#filter-problems) by difficulty and topic, [create](#create-a-problem) or [import](authoring.md#import-existing-problems) problems, see progress and the next step, run checks, package, and publish |
 | OJ | Manage connections to Hydro, HOJ, SyncOJ, DOMjudge, QDUOJ, and UOJ, log in, and test the connection |
-| Contests (比赛) | Save contest plans, [pick problems by criteria](contests.md#pick-problems-by-criteria), build deliverables, export editorials, create contests, run the [post-contest analysis](contests.md#post-contest-analysis), and compare [several contests](contests.md#multi-contest-analysis) |
+| Contests (比赛) | Save contest plans, [pick problems by criteria](contests.md#pick-problems-by-criteria), build deliverables, export editorials, create contests, and run the [post-contest analysis](contests.md#post-contest-analysis) |
 | Templates (模板) | Switch, copy, and edit [template presets](presets.md), and manage topics, their groups, and difficulty |
 | Versions (版本) | [Save problem versions](#save-problem-versions) with git and push them to a remote repository |
 | Environments (环境) | Connect the skill and MCP server to each agent, install the plugin for DeepSeek Harness, or update and uninstall them, and check the compilers on your computer |
@@ -121,7 +121,6 @@ The panel can put instructions, such as completing files or reviewing a problem,
 | Result of a batch operation | Some problems did not pass | Finds the cause of each |
 | Edit difficulty and topics (改难度与知识点) in batch operations | Always | Judges the difficulty and topics of the selected problems and [hands in suggestions](#confirm-suggestions-from-an-agent) |
 | Topics and difficulty (知识点与难度) | Problems have [tags that are not in the list](presets.md#topics-and-difficulty) | Judge whether to merge, add, or only change the problems, and [hand in suggestions](#confirm-suggestions-from-an-agent) |
-| Multi-contest analysis | Some problems have no topics | Judge the difficulty and topics and hand in suggestions |
 | Post-contest analysis | It found something | Suggests changes to the problems. Only the findings are sent, without names or scores of contestants |
 
 Except for completing missing files and drafting the search text, every instruction asks the agent to list the planned changes first and to wait for your approval in the conversation.
@@ -166,7 +165,7 @@ The buttons next to the title are always available: [check the problem](checking
 - Publishing records are kept in `.aho/` in the problem directory and only apply to this computer. A problem published from the command line or the website is recorded after you compare it with the online version once.
 - Packages are generated next to the problem directory, and contest deliverables in `dist/<contest-id>/` under the root.
 - Import package (导入题目包) accepts zip files up to 1 GB. Import larger ones with `algohone import`.
-- Each contest plan keeps its latest post-contest analysis, which is deleted together with the plan. If you turn it on, individual scores are saved too, see [Where the data is stored](contests.md#where-the-data-is-stored).
+- Each contest plan keeps its latest post-contest analysis, which is deleted together with the plan.
 
 ## Batch operations
 

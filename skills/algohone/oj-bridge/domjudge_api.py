@@ -248,12 +248,6 @@ class Domjudge:
         if not listed:
             raise OjError("这场比赛没有题目")
         ranked = self.call("GET", path + "/scoreboard").get("rows") or []
-        teams = {team["id"]: team for team in self.call("GET", path + "/teams")}
-        # 一个队伍只有一个账号时用它的用户名，与其他 OJ 的成绩一致
-        users = {}
-        for user in self.call("GET", "/users"):
-            if user.get("team_id"):
-                users.setdefault(user["team_id"], []).append(user["username"])
         verdicts, tried = {}, {}
         for judged in self.call("GET", path + "/judgements"):
             if judged.get("valid") is not False:
@@ -265,8 +259,7 @@ class Domjudge:
         for ranked_row in ranked:
             team = ranked_row["team_id"]
             cells = {cell["problem_id"]: cell for cell in ranked_row["problems"]}
-            row = {"account": users[team][0] if len(users.get(team, ())) == 1 else str(team),
-                   "name": (teams.get(team) or {}).get("name") or "", "scores": [], "judged": []}
+            row = {"scores": [], "judged": []}
             for problem in listed:
                 cell, sent = cells.get(problem["id"]) or {}, tried.get((team, problem["id"]), [])
                 done = [judged for judged in sent if judged and judged.get("judgement_type_id")]

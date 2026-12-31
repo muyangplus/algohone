@@ -42,16 +42,6 @@ function parseDraft(draft: GroupDraft): PickGroup | string {
   return { count, ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }), tags: draft.tags }
 }
 
-/** Conditions to start from, and where they come from. */
-export interface PickStart {
-  readonly groups: readonly PickGroup[]
-  readonly note: string
-}
-
-function toDraft({ count, min, max, tags = [] }: PickGroup, key: number): GroupDraft {
-  return { key, count: String(count), min: min === undefined ? '' : String(min), max: max === undefined ? '' : String(max), tags }
-}
-
 /** Groups of conditions and the button that picks; `onPick` receives the problems in contest order. */
 export function PickForm(props: {
   readonly problems: readonly ProblemEntry[]
@@ -64,9 +54,8 @@ export function PickForm(props: {
   readonly disabled: boolean
   readonly run: RunAction
   readonly onPick: (problems: readonly string[]) => void
-  readonly start?: PickStart | undefined
 }): ReactElement {
-  const [groups, setGroups] = useState<readonly GroupDraft[]>(props.start?.groups.map(toDraft) ?? [{ key: 0, count: '4', min: '', max: '', tags: [] }])
+  const [groups, setGroups] = useState<readonly GroupDraft[]>([{ key: 0, count: '4', min: '', max: '', tags: [] }])
   const [repeat, setRepeat] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [shortages, setShortages] = useState<readonly string[]>([])
@@ -105,7 +94,6 @@ export function PickForm(props: {
   return (
     <div className="aho-field">
       <span>按条件选题</span>
-      {props.start === undefined ? null : <div className="aho-banner"><span>{props.start.note}</span></div>}
       <div className="aho-pick-groups">
         {groups.map((group, index) => (
           <div className="aho-fields" key={group.key} role="group" aria-label={`第 ${index + 1} 组条件`}>
