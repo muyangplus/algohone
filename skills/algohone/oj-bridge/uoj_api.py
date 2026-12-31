@@ -329,7 +329,7 @@ class Uoj:
             cells = score[user]
             # 题号正好从 0 连续时，PHP 写成数组
             cells = dict(enumerate(cells)) if isinstance(cells, list) else {int(at): cell for at, cell in cells.items()}
-            rows.append({"account": user, "name": "", "scores": [cells[at][0] if at in cells else None for at in range(len(listed))],
+            rows.append({"scores": [cells[at][0] if at in cells else None for at in range(len(listed))],
                          "judged": [cells[at][2] if at in cells else None for at in range(len(listed))]})
         problems = [{"label": letter(at), "title": plain(titles.get(str(pid), "")), "full": 100} for at, pid in enumerate(listed)]
         return Board(plain(name.group(1)) if name else "", start.group(1) if start else "", problems, rows, self._cases)

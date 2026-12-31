@@ -124,7 +124,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/oj.json` | OJ 连接档案，只记录凭据名 |
 | `~/.algohone/contests.json` | 比赛计划 |
 | `~/.algohone/analysis/` | 各比赛计划最近一次赛后分析的结果，不含选手信息 |
-| `~/.algohone/scores/` | [多场分析](contests.md#多场分析)用的每个人的成绩与用户名对照表，主动开启后才有，只有当前用户能读取 |
+| `~/.algohone/scores/` | 0.7.0 与 0.8.0 的多场分析保存的成绩与用户名对照表，含有姓名。当前版本不读取，也不会删除，不需要时可以自己删除 |
 | `~/.algohone/backups/` | 更新已发布的题目之前，备份的线上内容，不会自动清理 |
 | `~/.algohone/inbox/`、`inbox.json` | 从面板[发送给 agent 的指令](panel.md#把指令发送给-agent)与结果，只有当前用户能读取，完成七天后清理；发送前是否确认 |
 | `~/.algohone/proposals/` | agent 提交、还没有[确认](panel.md#确认-agent-的建议)的修改建议，只有当前用户能读取 |

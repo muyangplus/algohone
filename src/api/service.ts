@@ -48,7 +48,6 @@ import type {
   PublishJob,
   SavedCheck,
   ReviewState,
-  ScoreBook,
   SimilarReport,
   SpeedReport,
   SyncojContest,
@@ -94,7 +93,6 @@ import { Running } from './running.js'
 import { updateSummary, Updater } from './update.js'
 import { listNames, packagePath, problemStages } from './progress.js'
 import { replaceDifficulty, replaceStatement, replaceTags, writeSpec } from './spec-text.js'
-import { localDate, ScoreError, ScoreStore, TABLE_SOURCE, type BookContext, type SavedScores } from './scores.js'
 import { listProblemFiles, readProblemFile } from './files.js'
 import { LOCAL_LANGUAGES, allowsAny, keepOnline, readChoice, suggestLanguages } from './languages.js'
 import { DEFAULT_RULE, assignIds, detectRule, ruleProblem } from './numbering.js'
@@ -430,7 +428,6 @@ export class WorkbenchService {
   readonly proposals: ProposalStore
   private readonly environments: EnvironmentManager
   private readonly history: ProblemHistory
-  private readonly scoreStore: ScoreStore
   private readonly credentials: CredentialStore
   /** DOMjudge passwords by {@link tokenName}, in memory only: its sessions end too soon to keep one instead. */
   private readonly passwords = new Map<string, string>()
@@ -468,7 +465,6 @@ export class WorkbenchService {
     this.history = new ProblemHistory(this.rootDir)
     this.vault = new PasswordVault(join(this.homeDir, 'passwords.json'), (args, env) =>
       this.runPython(this.requireScript(join(this.skillsDir, 'generator', 'password_vault.py')), args, { env, timeoutMs: 90_000 }))
-    this.scoreStore = new ScoreStore(this.homeDir)
     this.running = new Running(this.homeDir)
     this.restart = options.restart
     this.updater = new Updater({ homeDir: this.homeDir })
@@ -495,7 +491,6 @@ export class WorkbenchService {
       rememberProblem: this.vault.problem(),
       exposedPasswords: this.vault.exposed().length,
       contests,
-      scored: contests.filter(({ id }) => this.scoreStore.has(id)).map(({ id }) => id),
       presets: { current: this.presets.current(), list: this.presets.list() },
       host: this.host,
       environments: [new HarnessPlugin().entry(), ...this.environments.list()],
@@ -848,13 +843,6 @@ export class WorkbenchService {
       case 'contest-build': return this.contestBuild(action)
       case 'contest-publish': return this.contestPublish(action)
       case 'contest-analyze': return this.contestAnalyze(action)
-      case 'scores-delete':
-      case 'scores-date':
-      case 'people-rename':
-      case 'people-merge':
-      case 'people-distinct':
-      case 'people-split':
-      case 'people-import': return configTurn(() => this.changeScores(action))
       case 'env-install':
       case 'env-uninstall': return this.changeEnvironment(action)
       case 'git-init':
@@ -2163,20 +2151,13 @@ export class WorkbenchService {
     const contest = await this.requireContest(action.id)
     const dirs = await Promise.all(contest.problems.map((dir) => this.requireProblemDir(dir)))
     const script = this.requireScript(join(this.skillsDir, 'generator', 'analyze_contest.py'))
-    const { table, keep } = action
-    if (keep !== undefined && !isRecord(keep)) throw new BadRequestError('keep 必须是 JSON 对象')
+    const { table } = action
     let source: string
-    // Whose user names the scores carry.
-    let owner = { id: TABLE_SOURCE, label: '成绩表格' }
     let fetchResults: ((file: string) => Promise<CommandResult>) | undefined
     if (table !== undefined) {
       if (!isRecord(table) || typeof table.data !== 'string') throw new BadRequestError('缺少成绩表内容')
       source = basename(requireString(table.name, 'table.name'))
       if (!SCORE_TABLE.test(source)) throw new BadRequestError('只支持 .csv 与 .xlsx 成绩表，旧版 .xls 请先另存为 .xlsx')
-      if (keep?.source !== undefined && keep.source !== TABLE_SOURCE) {
-        const profile = await this.requireOjProfile(keep.source)
-        owner = { id: profile.id, label: profile.name || profile.id }
-      }
     } else {
       const profile = await this.requireOjProfile(action.profileId)
       if (profile.kind === 'syncoj') throw new BadRequestError('SyncOJ 没有读取成绩的接口，请在它的「成绩」页导出 CSV 后选择文件')
@@ -2184,8 +2165,7 @@ export class WorkbenchService {
       const target = requireString(action.contest, 'contest').trim()
       const secret = await this.requireSecret(profile)
       source = profile.name || profile.id
-      owner = { id: profile.id, label: source }
-      fetchResults = (file) => this.runPublisher(profile, [`--contest=${target}`, ...(keep === undefined ? [] : ['--names']), '--out', file], secret, {
+      fetchResults = (file) => this.runPublisher(profile, [`--contest=${target}`, '--out', file], secret, {
         timeoutMs: RESULTS_TIMEOUT_MS,
         onStdout: stepListener((_step, _steps, message) => update({ message })),
       }, 'fetch_results.py')
@@ -2203,93 +2183,27 @@ export class WorkbenchService {
     const token = join(tmpdir(), `aho-analysis-${randomUUID()}`)
     const results = `${token}${table === undefined ? '.json' : extname(source).toLowerCase()}`
     const reportFile = `${token}-report.json`
-    const scoresFile = `${token}-scores.json`
     try {
       // The scripts write into existing files, which keeps them unreadable for other users.
       await writeFile(results, table === undefined ? '' : Buffer.from(table.data, 'base64'), { mode: 0o600 })
-      if (keep !== undefined) await writeFile(scoresFile, '', { mode: 0o600 })
       if (fetchResults !== undefined) {
         const fetched = await fetchResults(results)
         if (!fetched.ok) return this.failAnalysis(update, resultLine(fetched, '读取成绩失败'), fetched)
         update({ message: '统计成绩' })
       }
-      const command = await this.runPython(script, [results, ...(dirs.length === 0 ? [] : ['--problems', ...dirs]), '--json', reportFile,
-        ...(keep === undefined ? [] : ['--scores', scoresFile, ...(keep.account?.trim() ? [`--account=${keep.account.trim()}`] : [])])])
+      const command = await this.runPython(script, [results, ...(dirs.length === 0 ? [] : ['--problems', ...dirs]), '--json', reportFile])
       const report = await readJsonFile(reportFile) as ContestAnalysis | undefined
       if (!command.ok || report === undefined) return this.failAnalysis(update, resultLine(command, '分析失败'), command)
-      let message = resultLine(command, '分析完成')
-      if (keep !== undefined) {
-        const personal = await readJsonFile(scoresFile) as { readonly date: string; readonly contestants: SavedScores['contestants'] } | undefined
-        if (personal === undefined) throw new Error('没有读到每个人的成绩')
-        await configTurn(async () => {
-          // A plan deleted in the meantime must not leave its scores behind.
-          if (!(await this.readContests()).some(({ id }) => id === contest.id)) return
-          const today = localDate(new Date().toISOString())!
-          await this.scoreStore.save({
-            contest: contest.id, source: owner.id, label: owner.label, problems: contest.problems, contestants: personal.contestants,
-            date: localDate(personal.date) ?? localDate(contest.time) ?? today,
-          })
-        })
-        message += '，每个人的成绩已保存在本机'
-      }
+      const message = resultLine(command, '分析完成')
       update({ status: 'ok', message, last: { source, at: new Date().toISOString(), report } })
       await mkdir(join(this.homeDir, 'analysis'), { recursive: true })
       await this.writeJsonAtomic(this.analysisFile(contest.id), job)
-      return { ok: true, message, command, ...(keep === undefined ? {} : { state: await this.state() }) }
+      return { ok: true, message, command }
     } catch (error) {
       update({ status: 'failed', message: error instanceof Error ? error.message : String(error) })
       throw error
     } finally {
-      await Promise.all([results, reportFile, scoresFile].map((file) => unlink(file).catch(() => undefined)))
-    }
-  }
-
-  /** What the scores of several contests are read with. */
-  private async bookContext(): Promise<BookContext> {
-    const [oj, problems, contests, { topics, levels }] = await Promise.all([this.readOjConfig(), this.problems(), this.readContests(), this.preset(undefined)])
-    return { contests, problems, topics, levels, sources: [...oj.profiles.map(({ id, name }) => ({ id, label: name || id })), { id: TABLE_SOURCE, label: '成绩表格' }] }
-  }
-
-  /** Saved scores of all contests, with the students they belong to. */
-  async scores(): Promise<ScoreBook> {
-    const context = await this.bookContext()
-    return this.scoreStore.book(context).catch((error: unknown) => {
-      throw error instanceof ScoreError ? new BadRequestError(error.message) : error
-    })
-  }
-
-  /** Change the saved scores or who the students are. Messages name nobody, because they end up in the log. */
-  private async changeScores(action: Extract<WorkbenchAction, { kind: `scores-${string}` | `people-${string}` }>): Promise<ActionOutcome> {
-    const context = await this.bookContext()
-    const { contests } = context
-    const pair = (value: unknown): string[] => {
-      if (!Array.isArray(value) || value.length !== 2) throw new BadRequestError('ids 必须是两个学生')
-      return value.map((id) => requireString(id, 'ids[]'))
-    }
-    let message = '已保存对照表'
-    try {
-      switch (action.kind) {
-        case 'scores-delete':
-          await this.scoreStore.remove(action.id === undefined ? undefined : requireString(action.id, 'id'))
-          message = action.id === undefined ? '已删除全部成绩与对照表' : '已删除这场比赛的成绩'
-          break
-        case 'scores-date':
-          await this.scoreStore.setDate(requireString(action.id, 'id'), requireString(action.date, 'date'))
-          message = '已保存日期'
-          break
-        case 'people-rename': await this.scoreStore.rename(contests, requireString(action.id, 'id'), requireString(action.name, 'name')); break
-        case 'people-merge': await this.scoreStore.merge(contests, pair(action.ids)); break
-        case 'people-distinct': await this.scoreStore.keepApart(contests, pair(action.ids)); break
-        case 'people-split': await this.scoreStore.split(contests, requireString(action.id, 'id')); break
-        case 'people-import': message = `已导入 ${await this.scoreStore.import(contests, requireString(action.text, 'text'), context.sources)} 个学生`; break
-      }
-      return {
-        ok: true, message, scores: await this.scoreStore.book(context),
-        ...(action.kind === 'scores-delete' ? { state: await this.state() } : {}),
-      }
-    } catch (error) {
-      if (error instanceof ScoreError) throw new BadRequestError(error.message)
-      throw error
+      await Promise.all([results, reportFile].map((file) => unlink(file).catch(() => undefined)))
     }
   }
 
@@ -2461,7 +2375,6 @@ export class WorkbenchService {
     await this.writeContests(kept)
     this.analyses.delete(id)
     await unlink(this.analysisFile(id)).catch(() => undefined)
-    await this.scoreStore.remove(id)
     return { ok: true, message: `已删除比赛：${id}`, state: await this.state() }
   }
 

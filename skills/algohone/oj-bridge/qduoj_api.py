@@ -308,7 +308,7 @@ class Qduoj:
         rows = []
         for ranked in self._pages("/contest_rank", {"contest_id": cid, "force_refresh": 1}):
             user = ranked["user"]
-            row = {"account": user["username"], "name": user.get("real_name") or "", "scores": [], "judged": []}
+            row = {"scores": [], "judged": []}
             for problem in listed:
                 shown = ranked["submission_info"].get(str(problem["id"]))
                 records = sent.get((user["id"], problem["_id"]), [])

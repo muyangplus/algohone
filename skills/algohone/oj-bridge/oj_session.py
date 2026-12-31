@@ -121,7 +121,7 @@ COMPILE_FAILED = {}      # 编译失败，每个测试点都算没有通过
 class Board:
     """一场比赛的成绩。
 
-    problems 是 [{label, title, full}]；rows 是 [{account, name, scores, judged}]，后两项按题目排列。
+    problems 是 [{label, title, full}]；rows 是 [{scores, judged}]，都按题目排列。
     得分为 None 表示没有提交，"unknown" 表示还没有评测完。judged 是取逐点结果用的记录，没有时为 None。
     cases(记录) 返回 {(子任务, 序号): 1 通过 / 0 未通过 / -1 未运行}，没有逐点信息时为 None；names(题目序号) 是测试点的名称。
     """

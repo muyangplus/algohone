@@ -91,7 +91,7 @@
 | 命令、选项、环境变量、MCP 工具、脚本 | `docs/reference.md` |
 | `spec.json` 的字段 | `docs/spec.md`、`skills/algohone/templates/problem.yaml` |
 | 检查、验题与数据工具 | `docs/checking.md`、`skills/algohone/generator/README.md` |
-| 组卷、整场构建、赛后分析与多场分析 | `docs/contests.md` |
+| 组卷、整场构建与赛后分析 | `docs/contests.md` |
 | 模板预设与知识点 | `docs/presets.md` |
 | 新的名称 | `docs/glossary.md` |
 | 安装方式、支持的 agent | `README.md`、`docs/installation.md` |

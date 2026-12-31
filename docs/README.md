@@ -14,7 +14,7 @@ English documentation: [docs/en/](en/README.md).
 | [出题指南](authoring.md) | 让 agent 出题，题目目录，导入已有题目，自定义知识库 |
 | [检查与评测](checking.md) | 检查、评测、校验、对拍、验题、题目审查与原题查重 |
 | [模板预设与知识点](presets.md) | 计分方式、代码与题面模板、出题要求、知识点与难度 |
-| [整场比赛](contests.md) | 选题、整卷 PDF 与题目包、创建比赛、赛后分析、多场分析 |
+| [整场比赛](contests.md) | 选题、整卷 PDF 与题目包、创建比赛、赛后分析 |
 | [打包与发布](publishing.md) | 九种 OJ 的支持范围，发布、核对与更新题目 |
 | [管理面板](panel.md) | 九个标签页、agent 内的精简面板与安全限制 |
 
