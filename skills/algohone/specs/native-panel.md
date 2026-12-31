@@ -169,7 +169,7 @@
 | `contest-build` | `id` | 按比赛采用的预设与封面文字构建交付物 | `python generator/build_contest.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-solutions` | `id` | 按比赛顺序合并各题题解，缺题解等提醒写在 `message` 中 | `python generator/merge_solutions.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-publish` | `id`、`profileId`、`team`、`start`、`durationHours`、`rule`、`pids`、`dryRun` | 用已发布的题目在 OJ 上创建比赛；`pids` 缺省取各题发布时的编号，没有记录时取 `spec.json` 的 `pid`（UOJ 除外），`dryRun` 缺省为真。比赛说明由预设的 `contest` 模板填写，预演时显示。实际创建在后台进行，用 §3.3 查询 | `publish_contest.py --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号> [--dry-run]` |
-| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从 Hydro、HOJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询。给出 `keep`（表格可带 `source` 与 `account`）时另外保存每个人的成绩，缺省不保存 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
+| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从 SyncOJ 以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询。给出 `keep`（表格可带 `source` 与 `account`）时另外保存每个人的成绩，缺省不保存 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
 | `scores-delete` | `id`（可选） | 删除一场的成绩；没有 `id` 时删除全部成绩与对照表 | 无 |
 | `scores-date` | `id`、`date` | 修改一场比赛的日期 | 无 |
 | `people-rename`、`people-split` | `id`（`people-rename` 另有 `name`） | 修改姓名，或把一人的各个用户名拆开 | 无 |

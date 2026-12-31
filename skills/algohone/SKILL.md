@@ -345,7 +345,7 @@ DeepSeek Harness 的会话工具只有 `algohone_status`，其余操作使用脚
 | 保存比赛计划 | `algohone_contest_save` | 选题时加 `--save <标题>` |
 | 比赛一键构建 | `algohone_contest_build` | `python generator/build_contest.py --contest <标题> --problems <题目列表> --out dist/<id>` |
 | 导出合并的题解 | `algohone_contest_solutions` | `python generator/merge_solutions.py --contest <标题> --problems <题目列表> --out dist/<id>`，缺题解的题要转告用户 |
-| 赛后分析 | 无 | `python generator/analyze_contest.py <成绩表或 results.json> --problems <题目列表>`；从 Hydro、HOJ 取回成绩用各 bridge 的 `fetch_results.py` |
+| 赛后分析 | 无 | `python generator/analyze_contest.py <成绩表或 results.json> --problems <题目列表>`；从 OJ 取回成绩用各 bridge 的 `fetch_results.py` |
 
 - 面板只是安全封装：路径限定在工作台 root 内，凭据只以环境变量名引用、不保存明文，批量/远程操作先 `--dry-run`。
 - 面板不替代出题流程：产物与校验标准同 §5-§8，盲审与题面自检仍是打包前闸口。

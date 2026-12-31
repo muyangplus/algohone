@@ -477,7 +477,7 @@ python hydro-bridge/fetch_results.py --base <实例> --user <账号> --contest <
 python generator/analyze_contest.py results.json --problems <题目目录>... --json report.json
 ```
 
-- 读取 `.csv`、`.xlsx` 成绩表，或两个 bridge 的 `fetch_results.py` 取回的 `.json`。成绩表的格式：每行一名选手，每题一列得分，
+- 读取 `.csv`、`.xlsx` 成绩表，或各 bridge 的 `fetch_results.py` 取回的 `.json`。成绩表的格式：每行一名选手，每题一列得分，
   逐点结果用 `<题目列名>#<序号>` 列。
 - `--problems` 按比赛顺序给出题目目录，用来显示测试点名称并统计子任务；`--columns` 指定得分列，`--full` 指定每题满分，缺省为 100。
 - `--scores 文件` 另外写出每个人的用户名与各题得分率，供面板的多场分析使用，`--account` 指定用户名所在的列；`fetch_results.py` 取成绩时要加 `--names`。

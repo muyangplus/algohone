@@ -196,7 +196,7 @@ python <skill-dir>/oj-bridge/publish_problem.py --oj domjudge \
 - You can also use the cookie from a browser login, in the variable `DOMJUDGE_COOKIE`, `QDUOJ_COOKIE`, or `UOJ_COOKIE`. You then need no `--user`.
 - QDUOJ does not support problems with a checker or subtasks, or interactive problems, and packaging them fails with an error. DOMjudge has no partial scores.
 - For support of scores, formulas, and attachments, see the [generator notes](../../skills/algohone/generator/README.md#其他-ojbuild_oj_packagepy) (Chinese).
-- Reading results from these judges is not supported. Export them on the judge's website.
+- After a contest, the results can be read directly, see [Post-contest analysis](contests.md#post-contest-analysis).
 - For version differences and what to do after a failure, see the [integration notes](../../skills/algohone/oj-bridge/README.md) (Chinese).
 
 ## Check after publishing
