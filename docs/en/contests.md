@@ -122,12 +122,16 @@ The result shows the mean, median, standard deviation, score distribution, and d
 |---|---|---|
 | Hydro | Score per problem and result per test | CSV exported from the scoreboard, score per problem only |
 | HOJ | Score per problem and result per test, if test results are public for the problem | xlsx exported from the contest ranking, score per problem only |
-| DOMjudge, QDUOJ, UOJ | Not supported | A sheet with one contestant per row and one score column per problem |
+| DOMjudge | Accepted or not per problem and result per test | A sheet with one contestant per row and one score column per problem |
+| QDUOJ | Score per problem and result per test, if the contest is visible to contestants | Same as above |
+| UOJ | Score per problem and result per test, after the results are published | Same as above |
 | SyncOJ | Not supported, access tokens cannot read results | CSV exported from the results (成绩) page, score per problem only |
 | Others | Not supported | CSV or xlsx in the format below |
 
 To read results directly, the credential needs permission to view results and all submissions. In ACM contests, an accepted problem counts as full score and any other as 0.
-Reading has been verified on locally hosted Hydro 5.1.5 and HOJ (April 2024 version) with test scores written into the database, not on production sites.
+DOMjudge, QDUOJ, and UOJ use the administrator account of the connection. By default DOMjudge stops judging at the first failure, and the tests after it count as not run. If a team has several accounts, the team ID is used as the username. The UOJ standings leave out submissions that failed to compile, so they count as not submitted.
+
+Reading has been verified on locally hosted Hydro 5.1.5, HOJ (April 2024 version), DOMjudge 9.0.3, QDUOJ (2021 image), and UOJ community edition (2019 image), not on production sites. Only the UOJ scores came from its own judging, the others were written as test data.
 
 Format of the score sheet:
 
@@ -139,7 +143,8 @@ Format of the score sheet:
 On the command line:
 
 ```bash
-# Fetch results from the judge; for HOJ use the script with the same name in hoj-bridge
+# Fetch results from the judge; for HOJ use the script with the same name in hoj-bridge,
+# for DOMjudge, QDUOJ, and UOJ the one in oj-bridge with --oj
 python <skill-dir>/hydro-bridge/fetch_results.py --base https://hydro.example.com --user <account> \
     --contest <contest-url-or-id> --out results.json
 

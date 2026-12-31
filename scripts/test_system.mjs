@@ -2631,7 +2631,7 @@ test('批量检查：汇总、续跑与中断', posix, async (t) => {
   // 第一题做完后中断：不留下进程与临时文件，再次运行时沿用做完的。
   const temporary = join(home, 'tmp')
   mkdirSync(temporary)
-  const args = ['--steps', 'stress', '--jobs', '1', '--rounds', '150', '--json', report]
+  const args = ['--steps', 'stress', '--jobs', '1', '--rounds', '150', '--events', '--json', report]
   const child = spawn(process.execPath, [CLI, 'batch', library, ...args], { env: { ...env, TMPDIR: temporary } })
   let output = ''
   const closed = new Promise((done) => child.on('close', done))
@@ -2644,8 +2644,10 @@ test('批量检查：汇总、续跑与中断', posix, async (t) => {
   assert.equal(json(report).interrupted, true)
   assert.deepEqual(readdirSync(temporary), [])
   const resumed = json(report).problems.filter((problem) => problem.results.stress?.status === '通过').map((problem) => problem.dir)
-  // 中断信号到达之前，第二题在很忙的机器上可能也已做完。
+  // 中断信号到达之前，第二题在很忙的机器上可能也已做完。做完的都要进入汇总。
   assert.ok(resumed[0] === 'set/apple' && resumed.length < 4, resumed.join(' '))
+  const finished = output.split('\n').filter((line) => line.startsWith('[event] ')).map((line) => JSON.parse(line.slice(8))).filter((event) => event.status === '通过')
+  assert.deepEqual(finished.map((event) => event.dir.slice(event.dir.lastIndexOf('/lib/') + 5)).sort(), resumed)
   const third = run('batch', library, ...args)
   assert.equal(third.code, 1, third.out)
   assert.deepEqual(json(report).problems.filter((problem) => problem.results.stress.reused).map((problem) => problem.dir), resumed)

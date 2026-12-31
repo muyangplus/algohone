@@ -11,7 +11,7 @@ analyze_contest.py —— 赛后分析：统计每题平均分、得分分布、
 成绩来源:
     .csv / .xlsx  每行一名选手，每题一列得分。Hydro、HOJ、SyncOJ 导出的 OI 成绩表可以直接使用。
                   逐点结果写在「题目#测试点」列中，例如 A#1，通过写 1 或 AC，没有通过写 0。
-    .json         hydro-bridge/fetch_results.py 或 hoj-bridge/fetch_results.py 取回的成绩，含逐点结果。
+    .json         各 bridge 的 fetch_results.py 取回的成绩，含逐点结果。
 
 --problems 按比赛顺序给出题目目录，用来取得满分、测试点名称与子任务划分，可以不写。
 报告只有统计数字，不包含选手的姓名与账号。

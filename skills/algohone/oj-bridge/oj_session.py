@@ -115,6 +115,30 @@ class Session:
         return OjError("返回的内容不是 %s 的接口数据，请确认连接地址" % self.label)
 
 
+COMPILE_FAILED = {}      # 编译失败，每个测试点都算没有通过
+
+
+class Board:
+    """一场比赛的成绩。
+
+    problems 是 [{label, title, full}]；rows 是 [{account, name, scores, judged}]，后两项按题目排列。
+    得分为 None 表示没有提交，"unknown" 表示还没有评测完。judged 是取逐点结果用的记录，没有时为 None。
+    cases(记录) 返回 {(子任务, 序号): 1 通过 / 0 未通过 / -1 未运行}，没有逐点信息时为 None；names(题目序号) 是测试点的名称。
+    """
+
+    def __init__(self, title, date, problems, rows, cases, names=None, warnings=()):
+        self.title, self.date, self.problems, self.rows = title, date, problems, rows
+        self.cases, self.names, self.warnings = cases, names or [{} for _ in problems], list(warnings)
+
+
+def contest_number(text):
+    """比赛网址或 id 中的数字 id。"""
+    match = re.search(r"(?:^|/contest/)(\d+)(?:[/?#]|$)", text.strip())
+    if not match:
+        raise OjError("请填写比赛页面的网址，或网址中的比赛 id")
+    return int(match.group(1))
+
+
 def multipart(form, files):
     """返回 (请求体, Content-Type)。文件名只用 ASCII。"""
     boundary = "algohone-" + uuid.uuid4().hex

@@ -196,7 +196,7 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 - 也可以用网页登录后的 Cookie，变量名为 `DOMJUDGE_COOKIE`、`QDUOJ_COOKIE` 或 `UOJ_COOKIE`，这时不需要 `--user`。
 - QDUOJ 不支持带 checker、捆绑计分的题目与交互题，打包时会报错。DOMjudge 没有部分分。
 - 分值、公式与附件的支持范围见[生成器说明](../skills/algohone/generator/README.md#其他-ojbuild_oj_packagepy)。
-- 不支持读取这些 OJ 的成绩，请在 OJ 网页上导出。
+- 比赛结束后可以直接读取成绩，见[赛后分析](contests.md#赛后分析)。
 - 各 OJ 的版本差异与失败时的处理见[对接说明](../skills/algohone/oj-bridge/README.md)。
 
 ## 发布后核对

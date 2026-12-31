@@ -182,7 +182,7 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `generator/story_card.py`, `story_continuity.py` | Story cards and checks for continuous stories |
 | `generator/regenerate_reference.py`, `build_all_reference.py` | Generate the data of the built-in reference problems on your computer, and build and verify all of them |
 | `hydro-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_contest.py` | Manage Hydro |
-| `hydro-bridge/fetch_results.py`, `hoj-bridge/fetch_results.py` | Fetch contest results and results per test |
+| `hydro-bridge/fetch_results.py`, `hoj-bridge/fetch_results.py`, `oj-bridge/fetch_results.py` | Fetch contest results and results per test |
 | `hoj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_hoj.py` | Manage HOJ. All except `list_languages.py` and `manage_hoj.py` take `--gid` for a [team](publishing.md#publish-to-a-team) |
 | `syncoj-bridge/publish_problem.py` | Publish to a SyncOJ session |
 | `oj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py` | Manage DOMjudge, QDUOJ, and UOJ |

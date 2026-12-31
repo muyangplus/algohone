@@ -386,7 +386,7 @@ export function ContestsTab(props: {
           {draft.problems.length === 0 ? null : (
             <div className="aho-field">
               <span>已选 {draft.problems.length} 道，按出场顺序</span>
-              <ol className="aho-rows">
+              <ol className="aho-rows is-chosen">
                 {draft.problems.map((name, index) => (
                   <li key={name}>
                     <strong title={name}>{index + 1}. {splitName(name).title}</strong>
