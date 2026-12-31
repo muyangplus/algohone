@@ -93,7 +93,7 @@ import { isUpdateSource, normalizeProxy, UPDATE_SOURCES } from './update-source.
 import { Running } from './running.js'
 import { updateSummary, Updater } from './update.js'
 import { listNames, packagePath, problemStages } from './progress.js'
-import { replaceDifficulty, replaceStatement, replaceTags } from './spec-text.js'
+import { replaceDifficulty, replaceStatement, replaceTags, writeSpec } from './spec-text.js'
 import { localDate, ScoreError, ScoreStore, TABLE_SOURCE, type BookContext, type SavedScores } from './scores.js'
 import { listProblemFiles, readProblemFile } from './files.js'
 import { LOCAL_LANGUAGES, allowsAny, keepOnline, readChoice, suggestLanguages } from './languages.js'
@@ -562,17 +562,24 @@ export class WorkbenchService {
     if (file === undefined) throw new BadRequestError('还没有题面：题目目录下没有 problem.md')
     if (!await this.isInsideRoot(file)) throw new BadRequestError('problem.md 指向工作台根目录之外')
     if ((await stat(file)).size > MAX_STATEMENT_BYTES) throw new BadRequestError('problem.md 超过 1 MB，无法预览')
-    const output = join(tmpdir(), `aho-statement-${randomUUID()}.json`)
     try {
-      const command = await this.runPython(this.requireScript(join(this.skillsDir, 'generator', 'statement_parts.py')), [path, '--json', output])
-      if (!command.ok) throw new Error(command.stderr.trim().split('\n').at(-1) || `exit ${command.exitCode}`)
-      const { text, errors, ...parts } = JSON.parse(await readFile(output, 'utf8')) as Pick<ProblemStatement, 'parts' | 'misleading' | 'trap'> & { readonly text: string; readonly errors: readonly string[] }
+      const { text, errors, ...parts } = await this.analyseStatement(path)
       const rendered = await renderStatement(text, path)
       return { ...rendered, warnings: [...errors, ...rendered.warnings], ...parts }
     } catch (error) {
       // Without Python the whole text is still worth reading.
       const rendered = await renderStatement(await readFile(file, 'utf8'), path)
       return { ...rendered, warnings: [`不能识别题面的各部分，下面是 problem.md 的全部内容：${error instanceof Error ? error.message : String(error)}`, ...rendered.warnings], parts: [], misleading: false, trap: null }
+    }
+  }
+
+  /** Run `generator/statement_parts.py` for one problem. */
+  private async analyseStatement(dir: string): Promise<Pick<ProblemStatement, 'parts' | 'misleading' | 'trap'> & { readonly text: string; readonly errors: readonly string[] }> {
+    const output = join(tmpdir(), `aho-statement-${randomUUID()}.json`)
+    try {
+      const command = await this.runPython(this.requireScript(join(this.skillsDir, 'generator', 'statement_parts.py')), [dir, '--json', output])
+      if (!command.ok) throw new Error(command.stderr.trim().split('\n').at(-1) || `exit ${command.exitCode}`)
+      return JSON.parse(await readFile(output, 'utf8'))
     } finally {
       await unlink(output).catch(() => undefined)
     }
@@ -623,12 +630,30 @@ export class WorkbenchService {
     } catch {
       throw new BadRequestError('spec.json 不是有效的 JSON，请先修正')
     }
-    if (next !== text) {
-      const temporary = `${file}.${process.pid}.tmp`
-      await writeFile(temporary, next)
-      await rename(temporary, file)
-    }
+    await this.requireStatementParts(dir, action.hide, text)
+    if (next !== text) await writeSpec(file, next)
     return { ok: true, message: `已保存 ${basename(dir)} 的题面设置`, state: await this.state() }
+  }
+
+  /**
+   * Refuse names that hide nothing. Names already in `spec.json` may stay: their section may be gone from the
+   * statement, and that must not get in the way of changing the other parts.
+   */
+  private async requireStatementParts(dir: string, hide: readonly string[], spec: string): Promise<void> {
+    const { statement } = JSON.parse(spec.replace(/^\uFEFF/, '')) as { statement?: { hide?: unknown } | null }
+    const kept: readonly unknown[] = Array.isArray(statement?.hide) ? statement.hide : []
+    const added = hide.filter((name) => !Object.hasOwn(STATEMENT_PARTS, name) && !kept.includes(name))
+    if (added.length === 0) return
+    let sections: string[]
+    try {
+      sections = (await this.analyseStatement(dir)).parts.map((part) => part.key).filter((key) => !Object.hasOwn(STATEMENT_PARTS, key))
+    } catch (error) {
+      throw new BadRequestError(`不能核对「${added.join('」「')}」是不是题面中的小节：${error instanceof Error ? error.message : String(error)}`)
+    }
+    const unknown = added.filter((name) => !sections.includes(name))
+    if (unknown.length === 0) return
+    const known = Object.entries(STATEMENT_PARTS).map(([key, label]) => `${key}（${label}）`).join('、')
+    throw new BadRequestError(`题面中没有可以去掉的「${unknown.join('」「')}」，可以写 ${known}${sections.length === 0 ? '' : `，或自己增加的小节：${sections.join('、')}`}`)
   }
 
   /** Create the directory and the first files of a problem. */
@@ -1203,9 +1228,7 @@ export class WorkbenchService {
     if (!retagged && !regraded) return undefined
     if (write) {
       const tagged = retagged ? replaceTags(text, next) : text
-      const temporary = `${file}.${process.pid}.tmp`
-      await writeFile(temporary, regraded ? replaceDifficulty(tagged, difficulty) : tagged)
-      await rename(temporary, file)
+      await writeSpec(file, regraded ? replaceDifficulty(tagged, difficulty) : tagged)
     }
     return { before, after: { ...(difficulty === undefined ? {} : { difficulty }), tags: next } }
   }
@@ -1551,9 +1574,7 @@ export class WorkbenchService {
         if (!Array.isArray(tags)) continue
         const next = change(tags.filter((tag): tag is string => typeof tag === 'string'))
         if (JSON.stringify(next) === JSON.stringify(tags)) continue
-        const temporary = `${file}.${process.pid}.tmp`
-        await writeFile(temporary, replaceTags(text, next))
-        await rename(temporary, file)
+        await writeSpec(file, replaceTags(text, next))
         count += 1
       } catch {
         failed.push(basename(dir))

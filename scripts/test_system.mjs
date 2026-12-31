@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
@@ -413,6 +413,32 @@ test('改写 spec.json：只改对应的字段，其余的换行、缩进与空�
   assert.throws(() => replaceTags('{ "tags": [', ['a']))
 })
 
+test('在面板中修改 spec.json 后，文件权限不变', posix, async (t) => {
+  const { home, env } = sandbox(t)
+  const root = join(home, 'bank')
+  const { WorkbenchService } = await import(pathToFileURL(join(ROOT, 'lib/api/service.js')))
+  bankProblem(home, 'a', { tags: ['旧'], difficulty: 3 })
+  const file = join(root, 'a/spec.json')
+  const service = new WorkbenchService({ rootDir: root, skillsDir: join(ROOT, 'skills/algohone'), homeDir: join(home, '.algohone'), python: 'python3', env })
+  const actions = {
+    题面设置: { kind: 'statement-save', dir: 'a', hide: ['notes'], misleading: false },
+    难度与标签: { kind: 'problems-edit', dirs: ['a'], difficulty: 5, dryRun: false },
+    整理标签: { kind: 'tag-settle', tag: '旧', change: { how: 'replace', topics: ['贪心'] } },
+  }
+  for (const [name, action] of Object.entries(actions)) {
+    // 0o775 含有常见 umask 会去掉的位。
+    for (const mode of [0o775, 0o644]) {
+      const before = readFileSync(file, 'utf8')
+      chmodSync(file, mode)
+      await service.act(action)
+      assert.notEqual(readFileSync(file, 'utf8'), before, `${name}：内容已修改`)
+      assert.equal(statSync(file).mode & 0o777, mode, name)
+      writeFileSync(file, before)
+    }
+  }
+  assert.deepEqual(readdirSync(join(root, 'a')).filter((entry) => entry.endsWith('.tmp')), [])
+})
+
 test('题面包含的部分：预设决定新题，单题可以单独选择，不改 problem.md', posix, async (t) => {
   const { home, env } = sandbox(t)
   const root = join(home, 'bank')
@@ -447,6 +473,19 @@ test('题面包含的部分：预设决定新题，单题可以单独选择，�
   assert.equal(read(), spec)
   assert.equal(readFileSync(join(root, 'a/problem.md'), 'utf8'), text)
   await assert.rejects(service.act({ kind: 'statement-save', dir: 'a', hide: 'explanation', misleading: false }), /hide/)
+
+  // 写错的名称不保存：不认识的名称、显示的名字与不能去掉的部分。
+  for (const wrong of ['explanations', '样例解释', '题目描述', '出处']) {
+    await assert.rejects(save(['explanation', wrong]), (error) => error.message.includes(wrong) && error.message.includes('explanation（样例解释）') && error.message.includes('来源'), wrong)
+  }
+  assert.equal(read(), spec)
+  // 已经写在 spec.json 中的名称可以保留：小节可能已从题面删去，不能因此改不了其他部分。
+  put(join(root, 'a/spec.json'), spec.replace('  ]\n}', '  ],\n  "statement": { "hide": ["出处"] }\n}'))
+  await save(['出处', 'notes'])
+  assert.deepEqual(json(join(root, 'a/spec.json')).statement.hide, ['出处', 'notes'])
+  await save(['notes'])
+  await assert.rejects(save(['出处', 'notes']), /出处/)
+  put(join(root, 'a/spec.json'), spec)
 
   // 预设：复制时带上部分的选择与提示词。
   const act = (item, value, id = 'mine') => service.act({ kind: 'preset-save', id, item, value })
