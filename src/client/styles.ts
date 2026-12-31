@@ -3436,8 +3436,80 @@ ${CODE_COLORS}
     border-right: none;
     border-bottom: 1px solid var(--aho-border);
   }
+  /* Every page stays in view, down to the narrowest phones. */
   .aho-tabs {
     flex-direction: row;
+    gap: 0;
+  }
+  .aho-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .aho-btn.aho-refresh {
+    padding: 0 6px;
+  }
+  .aho-tab-new {
+    position: absolute;
+    top: 4px;
+    right: 1px;
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+  }
+  .aho-views.is-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .aho-views.is-steps button {
+    min-width: 0;
+    padding: 8px 10px;
+  }
+  /* A wide table still scrolls, but its row names stay. */
+  .aho-heat {
+    border-spacing: 2px;
+  }
+  .aho-heat :is(thead th:first-child, tbody th) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: linear-gradient(var(--aho-lift), var(--aho-lift)), var(--aho-base);
+  }
+  .aho-heat td {
+    min-width: 48px;
+    padding: 5px 6px;
+  }
+  .aho-heat td small,
+  .aho-heat tbody th small {
+    display: block;
+    margin-left: 0;
+  }
+  /* The full name first, the facts below it. */
+  .aho-pick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .aho-pick > .aho-hint {
+    grid-column: 2;
+  }
+  .aho-rows.is-chosen > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 10px;
+  }
+  .aho-rows.is-chosen > li > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .aho-rows.is-chosen > li > .aho-hint {
+    grid-row: 2;
+  }
+  .aho-rows.is-chosen > li > .aho-btn {
+    grid-area: 1 / 2 / 3 / 3;
   }
   .aho-title,
   .aho-tab > svg,
