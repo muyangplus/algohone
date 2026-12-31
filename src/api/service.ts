@@ -3022,10 +3022,10 @@ export function presetSummary({ id, name, series, rules, parts, levels, texts }:
   }
 }
 
-/** Topics that new problems may use, one line per group with the difficulty after each name. */
+/** Topics that new problems may use, one line per group with the difficulty and the aliases after each name. */
 export function topicLines(topics: readonly Topic[]): string[] {
   const groups = new Map<string, string[]>()
-  for (const topic of topics) if (topic.included) groups.set(topic.group, [...groups.get(topic.group) ?? [], `${topic.name} ${topic.difficulty}`])
+  for (const topic of topics) if (topic.included) groups.set(topic.group, [...groups.get(topic.group) ?? [], `${topic.name} ${topic.difficulty}${topic.aliases.length === 0 ? '' : `（别名 ${topic.aliases.join('、')}）`}`])
   return [...groups].map(([group, names]) => `${group}：${names.join('、')}`)
 }
 

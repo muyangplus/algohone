@@ -1780,7 +1780,7 @@ test('列表里没有的标签：并入、添加、只改题目，确认前看�
 
   bankProblem(home, 'd', { tags: ['待定', '贪心'] })
   for (const [tag, change, reason] of [
-    ['贪心', { how: 'replace', topics: [] }, /已经在知识点列表里/], ['没人用', { how: 'replace', topics: [] }, /没有题目在用/],
+    ['贪心', { how: 'replace', topics: [] }, /已经在知识点列表里/], ['计数', { how: 'replace', topics: [] }, /是知识点「排列组合」的别名/], ['没人用', { how: 'replace', topics: [] }, /没有题目在用/],
     ['待定', { how: 'alias', into: '没有这个' }, /列表里没有知识点/], ['待定', { how: 'add', name: 'BIT', group: '数论', difficulty: 4 }, /已经是知识点/],
     ['待定', { how: 'add', name: '待定', group: '没有', difficulty: 4 }, /没有大类/], ['待定', { how: 'add', name: '待定', group: '数论', difficulty: 11 }, /难度需为/],
     ['待定', { how: 'x' }, /change 无效/],
@@ -1846,7 +1846,7 @@ test('MCP：列出、检查、评测、打包与比赛计划', async (t) => {
   assert.equal((await client.call('algohone_check', { dir: 'apple' })).isError, false)
   assert.equal(status.preset.name, '我的预设')
   const preset = await client.call('algohone_preset', { preset: 'xcpc' })
-  assert.ok(!preset.isError && preset.text.includes('树状数组 6'), preset.text)
+  assert.ok(!preset.isError && preset.text.includes('树状数组 6（别名 BIT）'), preset.text)
   assert.equal((await client.call('algohone_preset', { preset: 'nope' })).isError, true)
   const judged = await client.call('algohone_judge', { dir: 'apple', timeLimitMs: 5000 })
   assert.match(judged.text, /100\/100/)
