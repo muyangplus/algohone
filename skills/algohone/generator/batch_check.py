@@ -499,9 +499,11 @@ def run_step(runner, step, problems, jobs, results):
                 waiting[0] -= 1
 
     print("\n== %s：%d 题%s ==" % (label, total, "，逐题进行" if step == "verify" else "，最多同时 %d 题" % workers), flush=True)
+    futures = {}
     with ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(one, pdir): runner.name(pdir) for pdir in problems}
         try:
+            for pdir in problems:
+                futures[pool.submit(one, pdir)] = runner.name(pdir)
             for index, future in enumerate(as_completed(futures), 1):
                 result, name = future.result(), futures[future]
                 if result is None:
@@ -521,6 +523,11 @@ def run_step(runner, step, problems, jobs, results):
                 pool.submit(retest, runner, problems, jobs, results).result()
         except BaseException:
             runner.stop()
+            pool.shutdown(cancel_futures=True)
+            # 有的题已经做完并保存，只是还没有轮到上面登记。不补上的话，汇总会漏掉它们。
+            for future, name in futures.items():
+                if not future.cancelled() and future.exception() is None and future.result() is not None:
+                    results.setdefault((name, step), future.result())
             raise
     print("%s用时 %s" % (label, duration(time.monotonic() - began)), flush=True)
 
