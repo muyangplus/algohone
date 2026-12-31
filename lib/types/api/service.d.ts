@@ -120,6 +120,8 @@ export declare class WorkbenchService {
      * @throws {BadRequestError} when the directory is not a problem or has no readable `problem.md`.
      */
     statement(dir: unknown): Promise<ProblemStatement>;
+    /** Run `generator/statement_parts.py` for one problem. */
+    private analyseStatement;
     /**
      * Files of one problem, for the panel.
      * @param dir - problem directory, absolute or relative to the root.
@@ -136,6 +138,11 @@ export declare class WorkbenchService {
     program(name: unknown): Promise<string>;
     /** Choose what the statement of a problem shows. */
     private saveStatement;
+    /**
+     * Refuse names that hide nothing. Names already in `spec.json` may stay: their section may be gone from the
+     * statement, and that must not get in the way of changing the other parts.
+     */
+    private requireStatementParts;
     /** Create the directory and the first files of a problem. */
     private createProblem;
     /**
