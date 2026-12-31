@@ -24,7 +24,7 @@ import type {
   PresetDetail,
   ProblemFiles,
   ProblemFileText,
-  ScoreBook, ProblemStatement,
+  ProblemStatement,
   PublishJob,
   RenderedMarkdown,
   SavedCheck,
@@ -216,11 +216,6 @@ export function fetchVerifyJobs(): Promise<ApiResult<readonly VerifyJob[]>> {
 /** Read the running or most recent analysis of one contest plan. */
 export function fetchAnalysis(id: string): Promise<ApiResult<AnalysisJob | null>> {
   return request<AnalysisJob | null>(`/analysis?id=${encodeURIComponent(id)}`, { method: 'GET' }, STATE_TIMEOUT_MS)
-}
-
-/** Read the saved scores of all contests and the students they belong to. */
-export function fetchScores(): Promise<ApiResult<ScoreBook>> {
-  return request<ScoreBook>('/scores', { method: 'GET' }, STATE_TIMEOUT_MS)
 }
 
 /** Read what changed since the last saved version of each problem. */

@@ -2420,46 +2420,7 @@ export const STYLES = `
   color: var(--aho-text);
 }
 
-/* --- narrower panels ------------------------------------------------------- */
-/* A rail of icons; the names stay readable for screen readers and as tooltips. */
-/* --- several contests -------------------------------------------------------- */
-.aho-list-top > .aho-views button {
-  flex: 1 1 0;
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12.5px;
-}
-.aho-include {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  padding: 4px 14px 14px;
-  overflow: auto;
-}
-.aho-include label {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 4px;
-}
-.aho-include input {
-  flex: none;
-  margin: 4px 0 0;
-}
-.aho-include label > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.aho-include strong {
-  font-weight: 600;
-}
-.aho-include .aho-hint {
-  display: block;
-}
-.aho-weak > li > strong {
-  flex: none;
-}
+/* --- languages of a judge -------------------------------------------------- */
 .aho-section-head {
   display: flex;
   align-items: center;
@@ -2513,144 +2474,6 @@ export const STYLES = `
   padding-block: 0;
   font-size: 12.5px;
 }
-.aho-scale {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--aho-text-2);
-}
-.aho-scale i {
-  width: 18px;
-  height: 11px;
-  border-radius: 3px;
-}
-.aho-scale .aho-weak-key {
-  margin-left: 10px;
-}
-.aho-heat-wrap {
-  overflow-x: auto;
-}
-.aho-heat {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 3px;
-  font-variant-numeric: tabular-nums;
-}
-.aho-heat th {
-  padding: 2px 6px;
-  font-size: 12.5px;
-  font-weight: 400;
-  color: var(--aho-text-2);
-  white-space: nowrap;
-}
-.aho-heat thead small {
-  display: block;
-  font-size: 11.5px;
-}
-.aho-heat tbody th {
-  font-size: 13.5px;
-  color: var(--aho-text);
-  text-align: left;
-}
-.aho-heat tbody th small {
-  margin-left: 6px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--aho-text-2);
-}
-.aho-heat tr.is-part th {
-  padding-left: 27px;
-  color: var(--aho-text-2);
-}
-.aho-heat th button {
-  appearance: none;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.aho-heat th button::before {
-  content: "";
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin: 0 9px 2px 3px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-  transition: transform 0.15s;
-}
-.aho-heat th button[aria-expanded="true"]::before {
-  transform: rotate(45deg);
-}
-.aho-heat td {
-  position: relative;
-  min-width: 62px;
-  padding: 5px 12px;
-  border-radius: 6px;
-  text-align: center;
-  white-space: nowrap;
-}
-.aho-heat td small {
-  margin-left: 5px;
-  font-size: 11.5px;
-  color: var(--aho-text-2);
-}
-.aho-heat td:not([style]) {
-  color: var(--aho-text-2);
-}
-:is(.aho-heat td, .aho-scale i)[style] {
-  background: color-mix(in srgb, var(--aho-blue) calc(var(--aho-rate) * 42%), var(--aho-subtle));
-}
-.aho-heat td.is-weak::after,
-.aho-weak-key::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--aho-warning);
-}
-.aho-heat td.is-weak::after {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-}
-.aho-weak-key::before {
-  display: inline-block;
-  margin-right: 5px;
-}
-.aho-people {
-  width: 100%;
-  border-collapse: collapse;
-}
-.aho-people :is(th, td) {
-  padding: 7px 12px 7px 0;
-  border-top: 1px solid var(--aho-border);
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.aho-people th {
-  border-top: none;
-  font-size: 12.5px;
-  font-weight: 400;
-  color: var(--aho-text-2);
-}
-.aho-people td:last-child {
-  text-align: right;
-}
-.aho-people .aho-input {
-  width: 100%;
-  min-width: 90px;
-  max-width: 180px;
-}
-.aho-people .aho-select {
-  max-width: 150px;
-}
-
 /* --- operations on several entries ----------------------------------------- */
 .aho-items > li.has-tick {
   position: relative;
@@ -3467,25 +3290,6 @@ ${CODE_COLORS}
   .aho-views.is-steps button {
     min-width: 0;
     padding: 8px 10px;
-  }
-  /* A wide table still scrolls, but its row names stay. */
-  .aho-heat {
-    border-spacing: 2px;
-  }
-  .aho-heat :is(thead th:first-child, tbody th) {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: linear-gradient(var(--aho-lift), var(--aho-lift)), var(--aho-base);
-  }
-  .aho-heat td {
-    min-width: 48px;
-    padding: 5px 6px;
-  }
-  .aho-heat td small,
-  .aho-heat tbody th small {
-    display: block;
-    margin-left: 0;
   }
   /* The full name first, the facts below it. */
   .aho-pick {

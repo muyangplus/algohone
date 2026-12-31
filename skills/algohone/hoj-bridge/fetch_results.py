@@ -13,7 +13,7 @@ fetch_results.py —— 从 HOJ 取回一场比赛的成绩与逐点结果，供
     - 凭据用环境变量 HOJ_PASSWORD 或 HOJ_TOKEN 提供，不要写在命令行里。
     - 账号应为创建比赛的账号或 root。比赛在后台隐藏时，HOJ 不允许读取，要先打开可见。
     - 题目关闭了「公开测试点结果」时，HOJ 不返回逐点结果，只有每题得分。
-    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码；加 --names 才写出用户名。
+    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码与用户名。
     - 每人每题一次请求。--no-cases 只读每题得分。
 """
 
@@ -113,8 +113,6 @@ def fetch(args):
     missing = [0] * len(problems)
     for row in rows:
         contestant = {"scores": [], "cases": [None] * len(problems)}
-        if args.names:
-            contestant["account"] = str(row.get("username") or "")
         for at, problem in enumerate(problems):
             shown = (row.get("submissionInfo") or {}).get(problem["label"])
             if acm and shown is not None:
@@ -174,7 +172,6 @@ def main():
     ap.add_argument("--cookie", default=None)
     ap.add_argument("--contest", required=True, help="比赛网址或 id")
     ap.add_argument("--no-cases", action="store_true", help="只读每题得分，不读逐点结果")
-    ap.add_argument("--names", action="store_true", help="同时写出每个人的用户名")
     ap.add_argument("--out", required=True, help="输出的 JSON 文件")
     args = ap.parse_args()
     try:

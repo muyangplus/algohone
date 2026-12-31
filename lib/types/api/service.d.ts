@@ -1,4 +1,4 @@
-import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, ScoreBook, SimilarReport, PanelUpdate, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
+import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, SimilarReport, PanelUpdate, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
 import { type CredentialStore } from './credentials.js';
 import { BatchRunner } from './batch.js';
 import { Inbox } from './inbox.js';
@@ -75,7 +75,6 @@ export declare class WorkbenchService {
     readonly proposals: ProposalStore;
     private readonly environments;
     private readonly history;
-    private readonly scoreStore;
     private readonly credentials;
     /** DOMjudge passwords by {@link tokenName}, in memory only: its sessions end too soon to keep one instead. */
     private readonly passwords;
@@ -331,12 +330,6 @@ export declare class WorkbenchService {
     private analysisFile;
     /** Analyze a score table, or the results read from an OJ, with `generator/analyze_contest.py`. */
     private contestAnalyze;
-    /** What the scores of several contests are read with. */
-    private bookContext;
-    /** Saved scores of all contests, with the students they belong to. */
-    scores(): Promise<ScoreBook>;
-    /** Change the saved scores or who the students are. Messages name nobody, because they end up in the log. */
-    private changeScores;
     private failAnalysis;
     /** Problem ids of a contest on the OJ, in contest order. */
     private contestPids;

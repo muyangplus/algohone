@@ -124,7 +124,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/oj.json` | Judge connections, with credential names only |
 | `~/.algohone/contests.json` | Contest plans |
 | `~/.algohone/analysis/` | Latest post-contest analysis of each contest plan, without contestant information |
-| `~/.algohone/scores/` | Individual scores and the name table for [multi-contest analysis](contests.md#multi-contest-analysis). Exists only after you turn it on, readable only by the current user |
+| `~/.algohone/scores/` | Individual scores and the name table saved by the multi-contest analysis of 0.7.0 and 0.8.0, including names. The current version neither reads nor deletes it. Delete it yourself if you do not need it |
 | `~/.algohone/backups/` | Online content backed up before updating published problems, never cleaned automatically |
 | `~/.algohone/inbox/`, `inbox.json` | [Instructions sent to agents](panel.md#send-instructions-to-an-agent) from the panel and their results, readable only by the current user and removed seven days after they are done, and whether to ask before sending |
 | `~/.algohone/proposals/` | Suggested changes from agents that you have not [confirmed](panel.md#confirm-suggestions-from-an-agent) yet, readable only by the current user |

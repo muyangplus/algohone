@@ -16,7 +16,7 @@
 | 总览 | 整体进度、各阶段完成情况、接下来要处理的题目、比赛、OJ 凭据与 agent 接入状态、工作台根目录与版本；`algohone` 技能未注册时给出提示 | 打开题目、构建整场 |
 | 题目 | 左侧列出 root 下所有含 `spec.json` 的题目目录与进度，右侧是所选题目的文件、下一步、各阶段状态与命令输出 | 查看文件与预览题面、检查、把指令发送给 agent 或复制提示词、构建（Hydro、HOJ 与其他七种 OJ）、本地评测、一键验题、数据校验、自动对拍、原题查重、打开目录、发布（先预演再确认） |
 | OJ | Hydro/HOJ 连接档案列表、默认档案与凭据状态 | 新增/编辑/删除、设为默认、连接测试、登录（账号密码，或粘贴登录信息）、登录检查 |
-| 比赛 | 已保存的比赛计划（标题 + 题目列表） | 新增/编辑/删除、选择模板预设与封面文字、按条件选题、一键构建、一次发布还没有发布的题目、导出合并的题解、在 OJ 上创建比赛、赛后分析、多场分析 |
+| 比赛 | 已保存的比赛计划（标题 + 题目列表） | 新增/编辑/删除、选择模板预设与封面文字、按条件选题、一键构建、一次发布还没有发布的题目、导出合并的题解、在 OJ 上创建比赛、赛后分析 |
 | 模板 | 全部模板预设、每一项是否修改过、知识点与难度 | 使用、复制、重命名、删除预设，修改或恢复每一项；添加、改名、合并、停用知识点，调整难度等级 |
 | 版本 | 工作台所在的 git 仓库、未保存的题目、未推送的版本数 | 创建仓库、保存全部题目、核对并推送；单题的保存与退回在「题目」页 |
 | 环境 | 各 agent 的技能与 MCP 接入状态、是否可更新 | 接入、更新、卸载，范围可选当前用户或当前工作台目录；体检本机环境 |
@@ -101,12 +101,6 @@
 以及最近一次成功的 `last`：来源 `source`、时间 `at` 与 `report`（总分与各题的统计、测试点与子任务通过率、结论）。
 结果保存在系统数据目录的 `analysis/` 中，不含选手信息。
 
-### 3.7 GET /algohone/api/scores
-
-返回多场分析用的数据：`contests`（每场的来源、日期、题目与每人的得分率）、`people`（学生与各来源的用户名）、`sources`、`suggestions`（可能是同一人的）。
-数据保存在系统数据目录的 `scores/` 中，目录权限为 0700，文件为 0600，另有内容为 `*` 的 `.gitignore`。
-其中有姓名与用户名，因此只供面板使用，不提供对应的 MCP 工具，运行日志与提示信息也不写出姓名与用户名。
-
 ### GET /algohone/api/inbox
 
 返回发送给 agent 的指令：`confirm`（发送前是否确认）、`listeners`（正在等待的 agent）、`items`（最近的在前，状态为 `waiting`、`running`、`done` 或 `failed`）。
@@ -165,16 +159,11 @@
 | `syncoj-publish` | `profileId`、`contestId`、`dir` 或 `plan`、`ident`、`overwrite`、`running`、`dryRun` | 把一道题或比赛计划中的全部题目导入 SyncOJ 场次。`dryRun` 缺省为真，会上传题目包取得预览，结果在 `preview`，不改动场次。覆盖同名题目与修改进行中的场次分别需要 `overwrite` 与 `running` | `syncoj-bridge/publish_problem.py --contest <场次> --problem-dir <题目>... [--dry-run]` |
 | `contest-save` | `contest`（`id`/`title`/`problems`，可选 `preset`/`subtitle`/`level`/`time`） | 保存比赛计划。没有给出的可选项保持不变，空字符串清除 | 写入比赛配置 |
 | `contest-pick` | `groups`（每组 `count`、`min`、`max`、`tags`，或用难度等级名称 `level` 代替范围）、`repeat`、`id`、`preset`（取难度等级的预设） | 按条件随机选题，结果在 `picked`，不保存。`repeat` 缺省为假，不选其他比赛计划中已有的题；`id` 是正在编辑的计划，它自己的题目不算用过。题目不够时 `ok` 为假，仍返回已选到的题 | 只读取题目与比赛配置 |
-| `contest-delete` | `id` | 删除比赛计划，以及它的赛后分析与每个人的成绩 | 写入比赛配置 |
+| `contest-delete` | `id` | 删除比赛计划，以及它的赛后分析 | 写入比赛配置 |
 | `contest-build` | `id` | 按比赛采用的预设与封面文字构建交付物 | `python generator/build_contest.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-solutions` | `id` | 按比赛顺序合并各题题解，缺题解等提醒写在 `message` 中 | `python generator/merge_solutions.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-publish` | `id`、`profileId`、`team`、`start`、`durationHours`、`rule`、`pids`、`dryRun` | 用已发布的题目在 OJ 上创建比赛；`pids` 缺省取各题发布时的编号，没有记录时取 `spec.json` 的 `pid`（UOJ 除外），`dryRun` 缺省为真。比赛说明由预设的 `contest` 模板填写，预演时显示。实际创建在后台进行，用 §3.3 查询 | `publish_contest.py --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号> [--dry-run]` |
-| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从 SyncOJ 以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询。给出 `keep`（表格可带 `source` 与 `account`）时另外保存每个人的成绩，缺省不保存 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
-| `scores-delete` | `id`（可选） | 删除一场的成绩；没有 `id` 时删除全部成绩与对照表 | 无 |
-| `scores-date` | `id`、`date` | 修改一场比赛的日期 | 无 |
-| `people-rename`、`people-split` | `id`（`people-rename` 另有 `name`） | 修改姓名，或把一人的各个用户名拆开 | 无 |
-| `people-merge`、`people-distinct` | `ids` | 合并为同一人，或记下不是同一人 | 无 |
-| `people-import` | `text` | 用 CSV 更新对照表 | 无 |
+| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从 SyncOJ 以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
 | `env-install` | `agent`、`scope=user/project` | 接入或更新一个 agent | `algohone install --agent <agent>` |
 | `env-uninstall` | `agent`、`scope` | 断开一个 agent | `algohone uninstall --agent <agent>` |
 | `git-init` | 无 | 把 root 变成 git 仓库，并写入缺少的 `.gitignore` 与 `.gitattributes` | `git init` |

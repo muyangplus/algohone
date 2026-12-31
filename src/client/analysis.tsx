@@ -57,10 +57,6 @@ export function AnalysisSection(props: {
   const [error, setError] = useState<string | null>(null)
   const [job, setJob] = useState<AnalysisJob | null>(null)
   const [started, setStarted] = useState(false)
-  // Keeping personal data is the user's decision; once made, it holds for the next contests too.
-  const [keep, setKeep] = useState(props.state.scored.length > 0)
-  const [owner, setOwner] = useState('table')
-  const [account, setAccount] = useState('')
   const active = started || job?.status === 'running'
 
   useEffect(() => {
@@ -87,12 +83,12 @@ export function AnalysisSection(props: {
     setError(null)
     let action: WorkbenchAction
     if (profile !== undefined) {
-      action = { kind: 'contest-analyze', id: contest.id, profileId: profile.id, contest: target.trim(), ...(keep ? { keep: {} } : {}) }
+      action = { kind: 'contest-analyze', id: contest.id, profileId: profile.id, contest: target.trim() }
     } else {
       if (file === null) return
       if (file.size > MAX_TABLE_BYTES) return setError('成绩表超过 2.9 MB，请只保留成绩后另存，或改用脚本分析')
       try {
-        action = { kind: 'contest-analyze', id: contest.id, table: { name: file.name, data: await readBase64(file) }, ...(keep ? { keep: { source: owner, account: account.trim() } } : {}) }
+        action = { kind: 'contest-analyze', id: contest.id, table: { name: file.name, data: await readBase64(file) } }
       } catch {
         return setError('无法读取这个文件，请重新选择')
       }
@@ -130,30 +126,6 @@ export function AnalysisSection(props: {
           <PlayIcon size={13} />{active ? '正在分析' : '开始分析'}
         </button>
       </div>
-      <label className="aho-check">
-        <input type="checkbox" checked={keep} disabled={disabled} onChange={(event) => setKeep(event.target.checked)} />
-        同时保存每个人的成绩，用于多场分析
-      </label>
-      {!keep ? null : (
-        <>
-          {profile !== undefined ? null : (
-            <div className="aho-fields">
-              <label className="aho-field">
-                <span>用户名来自</span>
-                <select className="aho-select" value={owner} disabled={disabled} onChange={(event) => setOwner(event.target.value)}>
-                  <option value="table">不属于任何 OJ 连接</option>
-                  {props.state.oj.profiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name || entry.id}</option>)}
-                </select>
-              </label>
-              <label className="aho-field">
-                <span>用户名所在的列</span>
-                <input className="aho-input" value={account} disabled={disabled} placeholder="自动识别" onChange={(event) => setAccount(event.target.value)} />
-              </label>
-            </div>
-          )}
-          <p className="aho-hint">用户名与得分只保存在这台电脑的数据目录，不进入题目目录、git 与题目包，可以随时在「多场分析」中删除。</p>
-        </>
-      )}
       {error === null ? null : <p className="aho-form-error">{error}</p>}
       <p className="aho-hint" aria-live="polite">
         {active ? job?.status === 'running' ? job.message : '准备分析'

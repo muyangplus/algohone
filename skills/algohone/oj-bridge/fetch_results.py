@@ -10,10 +10,9 @@ fetch_results.py —— 从 DOMjudge、QDUOJ 或 UOJ 社区版取回一场比赛
 
 提示:
     - 密码只用环境变量提供。也可以改用网页登录后的 Cookie，见 publish_problem.py。
-    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码；加 --names 才写出用户名。
+    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码与用户名。
     - QDUOJ 与 UOJ 每人每题一次请求。--no-cases 只读每题得分。
     - DOMjudge 默认遇到第一个错误就停止评测，之后的测试点记为没有运行。
-    - DOMjudge 的队伍只有一个账号时，用户名取这个账号，否则取队伍的标识。
     - UOJ 要在公布成绩之后读取。编译失败的提交不在它的榜单上，按没有提交计算。
 """
 
@@ -36,8 +35,6 @@ def fetch(args):
     contestants, wanted, missing = [], [], [0] * count
     for row in board.rows:
         contestant = {"scores": row["scores"], "cases": [None] * count}
-        if args.names:
-            contestant.update(account=row["account"], name=row["name"])
         contestants.append(contestant)
         for at, (score, judged) in enumerate(zip(row["scores"], row["judged"])):
             if judged is not None:
@@ -70,7 +67,6 @@ def main():
     add_account_arguments(ap)
     ap.add_argument("--contest", required=True, help="比赛网址或 id")
     ap.add_argument("--no-cases", action="store_true", help="只读每题得分，不读逐点结果")
-    ap.add_argument("--names", action="store_true", help="同时写出每个人的用户名")
     ap.add_argument("--out", required=True, help="输出的 JSON 文件")
     args = ap.parse_args()
     try:
