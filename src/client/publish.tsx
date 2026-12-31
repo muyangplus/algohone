@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { choosesIds, hasTeams, isPublishedAt, OJ_LABELS, placeName } from '../api/contract.js'
+import { choosesIds, hasTeams, isPublishedAt, OJ_LABELS, placeName, teamWord } from '../api/contract.js'
 import type { NextIds, OjProfile, ProblemEntry, TeamRef, WorkbenchAction, WorkbenchState } from '../api/contract.js'
 import { runAction } from './api.js'
 import { CredentialForm } from './credential.js'
@@ -205,7 +205,8 @@ export function PublishForm(props: {
       <p className="aho-hint">
         {configured ? '先预演核对标题与编号，再确认发布。预演不会发送任何内容。' : '此连接还没有登录：可以先预演，在下面登录后再发布。'}
         {profile.kind === 'domjudge' ? '题目会进入题库，加入比赛之前参赛队看不到。' : numbered ? '新题目的编号由 UOJ 分配。' : ''}
-        {team !== undefined ? `只有「${team.name}」的成员能看到，HOJ 会在题目编号前面加上团队简称。` : hasTeams(profile.kind) ? '要放进团队，先读取团队再选择。' : ''}
+        {team === undefined ? (hasTeams(profile.kind) ? `要放进${profile.kind === 'hydro' ? '其他域' : '团队'}，先读取${teamWord(profile.kind)}再选择。` : '')
+          : profile.kind === 'hydro' ? `题目建在域「${team.name}」中，谁能看到由这个域的权限决定。` : `只有「${team.name}」的成员能看到，HOJ 会在题目编号前面加上团队简称。`}
       </p>
       {configured ? null : <CredentialForm profile={profile} disabled={disabled} run={props.run} />}
       {/* An id that was only suggested names no problem on the OJ. */}

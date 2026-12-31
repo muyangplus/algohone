@@ -218,7 +218,7 @@ function ContestPublishForm(props: {
         {configured ? '题目要先发布到这个 OJ。先预演核对，再确认创建，预演不会发送任何内容。' : '此连接还没有登录：可以先预演，在下面登录后再创建。'}
         {`赛制默认取自模板预设「${preset.name}」。`}
         {CONTEST_HINTS[profile.kind]}
-        {team === undefined ? '' : `只有「${team.name}」的成员能参加，题目从这个团队和全站公开的题目中查找。`}
+        {team === undefined ? '' : profile.kind === 'hydro' ? `比赛建在域「${team.name}」中，题目只从这个域中查找。` : `只有「${team.name}」的成员能参加，题目从这个团队和全站公开的题目中查找。`}
       </p>
       {rule === 'acm' ? <PartialScoreWarning names={contest.problems} problems={props.state.problems} reason=" ACM 赛制" /> : null}
       {configured ? null : <CredentialForm profile={profile} disabled={disabled} run={props.run} />}

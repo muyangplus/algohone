@@ -25,7 +25,7 @@ import re
 import sys
 from datetime import datetime
 
-from hydro_api import HydroError
+from hydro_api import HydroError, locate
 from publish_problem import client
 
 RULES = {"oi": "OI", "ioi": "IOI", "acm": "ACM/ICPC", "strictioi": "严格 IOI", "ledo": "乐多"}
@@ -37,7 +37,7 @@ def publish(args, start):
     print(f"[plan] 开始: {start:%Y-%m-%d %H:%M}（Hydro 账号设置的时区）")
     print(f"[plan] 题目: {'、'.join(args.pids)}")
     print(f"[plan] 说明: {args.content or args.title}")
-    print(f"[plan] 目标: {args.base}")
+    print("[plan] 目标: %s  域 %s" % locate(args.base, args.domain))
     if args.dry_run:
         print("[dry-run] 未发送任何请求")
         return
@@ -70,7 +70,7 @@ def main():
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default="system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；缺省为 --base 中的域或 system")
     ap.add_argument("--title", required=True)
     ap.add_argument("--start", required=True, help="开始时间 YYYY-MM-DDTHH:MM")
     ap.add_argument("--duration", type=float, required=True, help="时长（小时）")

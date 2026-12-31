@@ -156,7 +156,7 @@
 | `oj-credential-set` | `id`、`value`、`token` | 保存凭据；`token` 为真时 `value` 是从浏览器复制的内容，从中识别 Cookie 或 Token，见 §4 | 设置同名环境变量 |
 | `oj-exposed-clear` | 无 | 清除未加密钥匙串中记住的密码，见 §4 | 无 |
 | `oj-credential-clear` | `id` | 清除登录状态与已保存的凭据 | 无 |
-| `oj-teams` | `id` | 列出当前账号可以管理的团队，结果在 `teams`。目前只有 HOJ | `hoj-bridge/publish_problem.py --list-teams` |
+| `oj-teams` | `id` | 列出当前账号可以管理的团队，结果在 `teams`。Hydro 列出可以建题的其他域 | `hoj-bridge/publish_problem.py --list-teams`、`hydro-bridge/publish_problem.py --list-domains` |
 | `publish` | `dir`、`profileId`、`team`、`pid`、`hidden`、`dryRun` | 检查题目后发布；`hidden` 与 `dryRun` 缺省为真。实际发布在后台进行，用 §3.3 查询 | `publish_problem.py --problem-dir <dir> [--dry-run]` |
 | `oj-next-ids` | `profileId`、`team`、`dirs` | 给新题目编排编号，结果在 `nextIds`。连接已登录时读取 OJ 上已有的编号（缓存一分钟），不改动线上。连接有 `idRule` 时按规则编排，否则先用 `spec.json` 的 `pid`，其余接着线上的编号。团队中的编号不含团队简称。不用于 UOJ 与 SyncOJ | `list_ids.py` |
 | `oj-compare` | `dir`、`profileId`、`team`、`pid` | 检查题目后取回 OJ 上的同一道题（SyncOJ 除外）并比较，结果在 `comparison`，不改动线上 | `update_problem.py --problem-dir <dir>` |
@@ -205,7 +205,7 @@
 | `speed-check` | 无 | 比对这台电脑与内置标准环境的速度，返回 `speed`：`ratio`（慢几倍）、`low`、`high`、`parts` 与 `busy`；结果保存在数据目录的 `guide.json` | `algohone speed` |
 | `guide-done` | 无 | 记下引导已经走完或跳过，之后打开面板时不自动显示 | 无 |
 
-`team` 可选，内容为 `id` 与 `name`，表示在 HOJ 的这个团队中操作（脚本的 `--gid`），省略时为全站。
+`team` 可选，内容为 `id` 与 `name`，表示在 HOJ 的这个团队（`id` 为数字，脚本的 `--gid`）或 Hydro 的这个域（`id` 为文字，脚本的 `--domain`）中操作，省略时为全站或连接网址中的域。
 
 响应为 `ActionOutcome`：
 

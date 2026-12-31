@@ -108,6 +108,10 @@ Choose a team under Place in (放在), or use `--gid` in the script, and only me
 - Public problems stay public after being added to a team contest. Problems in the team become visible only in contests.
 - The contest is hidden from members at first. After checking it, make it visible in the team's management page on the HOJ website.
 
+### Contests in another Hydro domain
+
+Choose a domain under Place in (放在), or use `--domain` in the script. The contest is created in that domain, and problems are looked up only there, see [Publish to a Hydro domain](publishing.md#publish-to-a-hydro-domain). When you enter the address of a contest for analysis, scores are read from the domain in the address.
+
 ### SyncOJ sessions
 
 SyncOJ calls a contest a session (场次). Its access tokens can only list sessions and import problems, so create the session in its admin site first, and then [publish the problems to it](publishing.md#publish-to-syncoj).

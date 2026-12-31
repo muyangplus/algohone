@@ -22,6 +22,7 @@
 |---|---|
 | Hydro 5.1.5、4.19.1 与 HOJ | 发布、核对、更新与创建比赛，在本地搭建的实例上验证，没有在正式站点上验收 |
 | HOJ 的团队 | 在团队内发布、核对、更新与创建比赛，在本地搭建的实例（2024 年 4 月版）上验证，没有提交代码评测 |
+| Hydro 的域 | 用只在一个域中有建题权限的账号发布、核对、更新与创建比赛，在本地搭建的 5.1.5 上验证 |
 | SyncOJ | 题目包在 0.6.0 的测试实例上验收 |
 | DOMjudge 9.0.3、QDUOJ、UOJ 社区版 | 发布、核对、更新与创建比赛，在本地搭建的实例上验证。QDUOJ 与 UOJ 分别是 2021 年与 2019 年的镜像，没有在正式站点上验收 |
 | DMOJ 评测机 4.1.0 | 题目包在本地搭建的实例上评测 |
@@ -137,6 +138,26 @@ python <技能目录>/hoj-bridge/publish_problem.py --problem-dir apple --direct
 - 更新团队中别人创建的题目，需要团队的创建者或 HOJ 管理员来操作。
 - 创建团队比赛见[整场比赛](contests.md#hoj-的团队比赛)。
 
+### 发布到 Hydro 的域
+
+Hydro 的每个域有自己的题库、比赛与成员，通常一个班级或校队用一个域。连接默认使用网址中写明的域，没有写时是 `system`。
+
+要发布到其他域，在面板中点击「读取域」，再从「放在」中选择。列表只包含当前账号已经加入、并且有权创建题目的域。脚本用 `--domain`，域 ID 是网址 `/d/` 后面的部分：
+
+```bash
+# 列出可以建题的其他域
+python <技能目录>/hydro-bridge/publish_problem.py --list-domains \
+    --base https://hydro.example.com --user 账号
+
+# 发布到域 class1，先预演，确认后去掉 --dry-run
+python <技能目录>/hydro-bridge/publish_problem.py --problem-dir apple --domain class1 \
+    --base https://hydro.example.com --user 账号 --dry-run
+```
+
+- 谁能看到题目由这个域的权限设置决定，发布时仍可勾选「对选手隐藏」。
+- 同一道题可以同时发布在几个域中，工作台分别记录，也分别编排编号。
+- 创建比赛时，题目只从所选的域中查找。
+
 ## 发布到 SyncOJ
 
 先在 SyncOJ 后台准备：
@@ -216,7 +237,7 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 修改题面、设置或数据之后，可以直接更新 OJ 上的原题，SyncOJ 除外。在面板的「发布到 OJ」中：
 
 1. 从这里发布过的题目会使用当时的编号。其他题目填写编号，留空时使用 `spec.json` 的 `pid`，UOJ 必须填写；
-2. HOJ 的团队题目，先在「放在」中选择团队，脚本用 `--gid`；
+2. HOJ 的团队题目与 Hydro 其他域中的题目，先在「放在」中选择，脚本分别用 `--gid` 与 `--domain`；
 3. 点击「核对线上题目」，工作台取回线上内容并列出与本地的差异，这一步不改动线上；
 4. 看过差异后点击「确认更新」。更新结束后会再核对一次。
 

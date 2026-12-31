@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { BATCH_STEPS, OJ_LABELS, PACKAGE_LABELS } from '../api/contract.js'
+import { BATCH_STEPS, OJ_LABELS, PACKAGE_LABELS, teamWord } from '../api/contract.js'
 import type { BatchItem, BatchJob, BatchStep, GitState, PackageKind, ProblemEdit, ProblemEntry, TeamRef, TimeoutRule, WorkbenchState } from '../api/contract.js'
 import { factsText, MAX_DIFFICULTY, nextContestId } from '../api/pick.js'
 import { fetchBatch } from './api.js'
@@ -520,7 +520,7 @@ function PublishPlan({ job, state, disabled, run }: JobProps): ReactElement {
   const configured = profile !== undefined && state.credentials[profile.id]?.configured === true
   return (
     <>
-      <Rows title={`会${job.team === undefined ? '' : `在团队「${job.team.name}」中`}新建 ${create.length} 道${profile?.kind === 'domjudge' ? '' : '，对选手隐藏'}`} items={create} row={row} />
+      <Rows title={`会${job.team === undefined ? '' : `在${profile === undefined ? '' : teamWord(profile.kind)}「${job.team.name}」中`}新建 ${create.length} 道${profile?.kind === 'domjudge' ? '' : '，对选手隐藏'}`} items={create} row={row} />
       <Rows title={`会覆盖线上 ${update.length} 道`} items={update} row={row}><p className="aho-hint">默认不勾选。覆盖前会备份线上内容，编号、可见性与提交记录不变。</p></Rows>
       <Rows title={`没有通过验题 ${held.length} 道`} items={held} row={plain('还没有验题，或结果没有通过、已过期')} />
       {held.length === 0 && !untested ? null : <label className="aho-check"><input type="checkbox" checked={untested} disabled={disabled} onChange={(event) => setUntested(event.target.checked)} />没有通过验题的也列入发布</label>}

@@ -66,7 +66,7 @@ import type {
   PresetItem,
   Topic,
 } from './contract.js'
-import { CONTEST_RULES, OJ_LABELS, PACKAGE_LABELS, BATCH_STEPS, CONTEST_LANGUAGES, SERIES, SHARED_PROGRAMS, STATEMENT_PARTS, TEMPLATE_LABELS, choosesIds, hasTeams, isBasicOj, isPublishedAt, mapsLanguages, placeName } from './contract.js'
+import { CONTEST_RULES, OJ_LABELS, PACKAGE_LABELS, BATCH_STEPS, CONTEST_LANGUAGES, SERIES, SHARED_PROGRAMS, STATEMENT_PARTS, TEMPLATE_LABELS, choosesIds, hasTeams, isBasicOj, isPublishedAt, mapsLanguages, placeName, teamWord } from './contract.js'
 import { ProcessCredentials, type CredentialStore } from './credentials.js'
 import { COMMAND_TIMEOUT_MS, runCommand, type RunOptions } from './command.js'
 import { openDirectory } from './desktop.js'
@@ -198,7 +198,9 @@ const SCRIPT_CREDENTIALS = Object.values(BRIDGES).flatMap((bridge) => [bridge.pa
 
 /** Problem ids accepted from the panel; never read as an option by the scripts. */
 const PROBLEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
-/** In a team the id starts with the short name of the team, which can hold any characters. */
+/** The part of a Hydro address after `/d/`. */
+const DOMAIN_ID = /^\w[\w-]{0,63}$/
+/** In a HOJ team the id starts with the short name of the team, which can hold any characters. */
 const TEAM_PROBLEM_ID = /^[^\s-]\S{0,49}$/
 
 /** Answer to comparing or updating a problem on SyncOJ, whose own preview covers both. */
@@ -2034,9 +2036,9 @@ export class WorkbenchService {
     const profile = await this.requireOjProfile(action.id)
     if (!hasTeams(profile.kind)) throw new BadRequestError(`${OJ_LABELS[profile.kind]} 不支持团队`)
     profileUrl(profile)
-    const command = await this.runPublisher(profile, ['--list-teams'], await this.requireSecret(profile))
+    const command = await this.runPublisher(profile, [profile.kind === 'hydro' ? '--list-domains' : '--list-teams'], await this.requireSecret(profile))
     const [teams, shown] = takeReport<readonly OjTeam[]>(command, 'teams')
-    return { ok: command.ok, message: resultLine(command, '读取团队失败'), command: shown, ...(teams === undefined ? {} : { teams }) }
+    return { ok: command.ok, message: resultLine(command, `读取${teamWord(profile.kind)}失败`), command: shown, ...(teams === undefined ? {} : { teams }) }
   }
 
   /** List the contests of a SyncOJ server, so that the panel can offer them. */
@@ -3041,19 +3043,21 @@ export function similarText({ ok, text, errors, warnings, sites }: SimilarReport
 function requireTeam(value: unknown, profile: OjProfile): TeamRef | undefined {
   if (value === undefined || value === null) return undefined
   if (!hasTeams(profile.kind)) throw new BadRequestError(`${OJ_LABELS[profile.kind]} 不支持团队`)
-  if (!isRecord(value) || !Number.isSafeInteger(value.id) || (value.id as number) <= 0) throw new BadRequestError('请选择团队')
+  const id = isRecord(value) ? value.id : undefined
+  const valid = profile.kind === 'hydro' ? typeof id === 'string' && DOMAIN_ID.test(id) : Number.isSafeInteger(id) && (id as number) > 0
+  if (!isRecord(value) || !valid) throw new BadRequestError(`请选择${teamWord(profile.kind)}`)
   const name = typeof value.name === 'string' ? value.name.trim().slice(0, 100) : ''
-  return { id: value.id as number, name: name || String(value.id) }
+  return { id: id as TeamRef['id'], name: name || String(id) }
 }
 
 /** Arguments that point a script at a team. */
 function teamArgs(team: TeamRef | undefined): string[] {
-  return team === undefined ? [] : ['--gid', String(team.id)]
+  return team === undefined ? [] : [typeof team.id === 'string' ? '--domain' : '--gid', String(team.id)]
 }
 
 /** What a problem id can look like there. */
 function problemIdOf(team: TeamRef | undefined): RegExp {
-  return team === undefined ? PROBLEM_ID : TEAM_PROBLEM_ID
+  return typeof team?.id === 'number' ? TEAM_PROBLEM_ID : PROBLEM_ID
 }
 
 /** Parse the base URL of one OJ profile, accepting only http(s). */
