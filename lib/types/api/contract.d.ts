@@ -1841,6 +1841,8 @@ export type WorkbenchAction =
     readonly rule: ContestRule;
     /** Problem ids on the OJ in contest order; empty uses the ids they were published with, then the `pid` of each `spec.json`. */
     readonly pids?: readonly string[];
+    /** Hydro only: open the contest to these user groups of the domain; empty for everyone there. */
+    readonly groups?: readonly string[];
     /** Only `false` contacts the OJ. */
     readonly dryRun?: boolean;
 } | {

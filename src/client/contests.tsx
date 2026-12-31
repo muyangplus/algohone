@@ -109,6 +109,7 @@ function ContestPublishForm(props: {
   // Null until the user picks one, so that a connection with few rules does not decide for the next connection.
   const [picked, setPicked] = useState<ContestRule | null>(null)
   const [pids, setPids] = useState('')
+  const [groups, setGroups] = useState('')
   // The plan can be edited after a preview, so the preview is tied to the version it saw.
   const [previewed, setPreviewed] = useState<string | null>(null)
   const profile = profiles.find((entry) => entry.id === profileId)
@@ -136,6 +137,7 @@ function ContestPublishForm(props: {
     start,
     durationHours: Number(hours),
     rule,
+    ...(profile.kind === 'hydro' ? { groups: groups.split(/[,，]/).map((entry) => entry.trim()).filter((entry) => entry !== '') } : {}),
     pids: pids.split(/[\s,，、]+/).filter((entry) => entry !== ''),
     dryRun,
   })
@@ -146,12 +148,13 @@ function ContestPublishForm(props: {
   const selectProfile = (id: string): void => {
     setProfileId(id)
     setChosen(null)
+    setGroups('')
     setPreviewed(null)
   }
   const picker = (
     <>
       <ProfilePicker profiles={profiles} value={profile.id} disabled={disabled} onChange={selectProfile} />
-      <TeamPicker profile={profile} problems={props.state.problems} value={team} configured={configured} disabled={disabled} run={props.run} onChange={(next) => { setChosen({ team: next }); setPreviewed(null) }} />
+      <TeamPicker profile={profile} problems={props.state.problems} value={team} configured={configured} disabled={disabled} run={props.run} onChange={(next) => { setChosen({ team: next }); setGroups(''); setPreviewed(null) }} />
     </>
   )
 
@@ -193,6 +196,12 @@ function ContestPublishForm(props: {
           <span>题目编号（按上面的顺序）</span>
           <input className="aho-input" value={pids} disabled={disabled} onChange={change(setPids)} placeholder={profile.kind === 'uoj' ? '使用发布时 UOJ 分配的编号' : '使用发布时的编号或 spec.json 中的 pid'} />
         </label>
+        {profile.kind === 'hydro' ? (
+          <label className="aho-field">
+            <span>只对用户组开放</span>
+            <input className="aho-input" value={groups} disabled={disabled} onChange={change(setGroups)} placeholder="留空则域内所有人，多个用逗号分开" />
+          </label>
+        ) : null}
         <button
           type="button"
           className="aho-btn"

@@ -346,8 +346,8 @@ class HydroClient:
     # ---------- 比赛 ----------
 
     def create_contest(self, title, begin_at_date, begin_at_time, duration_hours, content="",
-                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None):
-        """创建比赛。rule: oi|acm|ioi|strictioi|homework|ledo。
+                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None, assign=None):
+        """创建比赛。assign: 只对这些用户组开放，缺省对域内所有人开放。rule: oi|acm|ioi|strictioi|homework|ledo。
         pids: 题目 docId 列表（如 [1000, 1001]），编号要先用 resolve_doc_ids 换算。
         content 不能为空，缺省用标题。
         字段见 ContestEditHandler.postUpdate（operation=update）。"""
@@ -365,6 +365,8 @@ class HydroClient:
         }
         if langs:
             data["langs"] = ",".join(langs)
+        if assign:
+            data["assign"] = ",".join(assign)
         if lock_minutes:
             data["lock"] = str(lock_minutes)
         res = self._json("POST", "contest/create", data)

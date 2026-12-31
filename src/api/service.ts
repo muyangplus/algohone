@@ -2135,9 +2135,10 @@ export class WorkbenchService {
     if (CONTEST_RULES[profile.kind].length === 0) throw new BadRequestError(`不支持在 ${OJ_LABELS[profile.kind]} 上创建比赛`)
     if (!CONTEST_RULES[profile.kind].includes(action.rule)) throw new BadRequestError(`${OJ_LABELS[profile.kind]} 不支持这种赛制: ${String(action.rule)}`)
     const team = requireTeam(action.team, profile)
+    const groups = requireGroups(action.groups, profile)
     const pids = await this.contestPids(contest, action.pids, profile, team)
     const args = [`--title=${contest.title}`, `--content=${this.contestDescription(contest, action.start, hours, action.rule)}`, '--start', action.start, '--duration', String(hours), '--rule', action.rule,
-      ...(isBasicOj(profile.kind) ? [`--slug=${contest.id}`] : []), ...teamArgs(team), '--pids', ...pids]
+      ...(isBasicOj(profile.kind) ? [`--slug=${contest.id}`] : []), ...teamArgs(team), ...(groups.length === 0 ? [] : [`--assign=${groups.join(',')}`]), '--pids', ...pids]
 
     if (action.dryRun !== false) {
       const command = await this.runPublisher(profile, [...args, '--dry-run'], undefined, {}, 'publish_contest.py')
@@ -3048,6 +3049,14 @@ function requireTeam(value: unknown, profile: OjProfile): TeamRef | undefined {
   if (!isRecord(value) || !valid) throw new BadRequestError(`请选择${teamWord(profile.kind)}`)
   const name = typeof value.name === 'string' ? value.name.trim().slice(0, 100) : ''
   return { id: id as TeamRef['id'], name: name || String(id) }
+}
+
+/** Read the user groups a contest is limited to. */
+function requireGroups(value: unknown, profile: OjProfile): string[] {
+  if (value === undefined || (Array.isArray(value) && value.length === 0)) return []
+  if (profile.kind !== 'hydro') throw new BadRequestError(`${OJ_LABELS[profile.kind]} 不支持限定用户组`)
+  if (!Array.isArray(value) || value.some((name) => typeof name !== 'string' || !/^[^\s,，][^,，\r\n]{0,63}$/.test(name))) throw new BadRequestError('用户组名称无效，多个用户组之间用逗号分开')
+  return [...new Set(value as string[])]
 }
 
 /** Arguments that point a script at a team. */

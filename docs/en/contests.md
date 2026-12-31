@@ -112,6 +112,16 @@ Choose a team under Place in (放在), or use `--gid` in the script, and only me
 
 Choose a domain under Place in (放在), or use `--domain` in the script. The contest is created in that domain, and problems are looked up only there, see [Publish to a Hydro domain](publishing.md#publish-to-a-hydro-domain). When you enter the address of a contest for analysis, scores are read from the domain in the address.
 
+### Contests for Hydro user groups
+
+Enter the names of user groups (用户组) in the domain under Only for user groups (只对用户组开放), separated by commas, or use `--assign` in the script. Other students do not see the contest in the list. Leave it empty to open the contest to everyone in the domain.
+
+- Create user groups in the domain settings on the Hydro website, or with `manage_contest.py group-update`.
+- Names are checked before the contest is created, and one unknown name stops it. If the account cannot view the list of groups, you only get a warning, so check with a student account afterwards.
+- The owner and maintainers of the contest, and anyone who can view hidden contests, are not limited.
+
+DOMjudge can limit a contest to chosen teams or team categories on its website. Its API cannot, so set this yourself after creating the contest. QDUOJ and the community edition of UOJ have no classes or teams. QDUOJ can set a contest password on its website.
+
 ### SyncOJ sessions
 
 SyncOJ calls a contest a session (场次). Its access tokens can only list sessions and import problems, so create the session in its admin site first, and then [publish the problems to it](publishing.md#publish-to-syncoj).

@@ -139,12 +139,13 @@ function hydro(t, home, { importFails = false } = {}) {
       return reply(res, 200, req.method === 'POST' ? { url: '/p' } : {})
     }
     if (path === '/status') return reply(res, 200, { stats: [], languages: state.languages })
+    if (path === '/domain/group') return site.groups === undefined ? reply(res, 403, { error: { message: 'PermissionError' } }) : reply(res, 200, { groups: site.groups.map((name) => ({ name, uids: [] })) })
     if (path === '/contest/create') {
       if (req.method === 'GET') return reply(res, 200, {})
       const form = Object.fromEntries(new URLSearchParams(body.toString()))
       if (!form.content) return reply(res, 400, { error: { message: 'ValidationError', params: ['content'] } })
       // 与 Hydro 一致：pids 只认数字 docId，其余静默丢弃。
-      site.contests.push({ ...form, pids: form.pids.split(',').map(Number).filter(Boolean) })
+      site.contests.push({ ...form, ...(state.oldContests ? { assign: [] } : { assign: form.assign?.split(',') ?? [] }), pids: form.pids.split(',').map(Number).filter(Boolean) })
       return reply(res, 200, { tid: `c${site.contests.length}` })
     }
     const tid = /^\/contest\/c(\d+)$/.exec(path)?.[1]
@@ -1681,6 +1682,34 @@ test('Hydro：在选定的域中发布、更新与建比赛', async (t) => {
   // 选定的域优先于网址中的域。
   await connect({ kind: 'hydro', base: `${oj.base}/d/class1` })
   assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: 'class2', name: '' } })).command.stdout, /域 class2/)
+})
+
+test('Hydro：比赛只对指定的用户组开放', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  for (const [at, pid] of ['T1', 'T2'].entries()) oj.problems.set(pid, { docId: at + 1, title: pid })
+  const plan = await contestPlan(home, service)
+  oj.groups = ['甲班', '乙班']
+
+  assert.match((await service.act({ ...plan, profileId: 'oj', groups: ['甲班'], dryRun: true })).command.stdout, /开放给: 用户组 甲班/)
+  assert.match((await publish({ ...plan, groups: ['甲班', '丙班'] })).job.message, /没有这些用户组，未创建比赛: 丙班。已有的用户组: 甲班、乙班/)
+  assert.equal(oj.contests.length, 0)
+  assert.equal((await publish({ ...plan, groups: ['甲班', '乙班'] })).job.status, 'ok')
+  assert.equal((await publish(plan)).job.status, 'ok')
+  assert.deepEqual(oj.contests.map((contest) => contest.assign), [['甲班', '乙班'], []])
+
+  // 不能查看用户组时仍可创建，只提醒没有核对；OJ 没有限定成功时报错。
+  oj.groups = undefined
+  const { job } = await publish({ ...plan, groups: ['甲班'] })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  oj.oldContests = true
+  assert.match((await publish({ ...plan, groups: ['甲班'] })).job.message, /没有限定用户组，域内所有人都能看到/)
+
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲,乙'] }), /用户组名称无效/)
+  await connect({ kind: 'hoj', base: oj.base })
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲班'] }), /不支持限定用户组/)
 })
 
 test('HOJ：同一道题在全站与团队中分开记录', async (t) => {
