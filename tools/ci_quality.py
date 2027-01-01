@@ -225,7 +225,8 @@ def format_problems(page, text):
         found.append("应当以唯一的一级标题开头")
     if any(after > before + 1 for before, after in zip(levels, levels[1:])):
         found.append("标题跳级")
-    lead = [line for line in text.splitlines()[1:] if line.strip()]
+    # 仓库首页的一级标题上方可以放图标，说明从标题之后算起。
+    lead = [line for line in re.split(r"^# .*$", text, maxsplit=1, flags=re.M)[-1].splitlines() if line.strip()]
     if not lead or lead[0].startswith(("#", "|", "- ")):
         found.append("一级标题下缺少说明")
     # 规范本身要列出不使用的词；给 agent 看的规范不检查，各目录的 README 由 wording_check 检查。

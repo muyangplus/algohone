@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标"></p>
+
 # 算砚 AlgoHone
 
 *A workbench for competitive programming problem setters*
