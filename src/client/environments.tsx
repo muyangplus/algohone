@@ -10,6 +10,7 @@ import type { EnvironmentEntry, EnvironmentPart, EnvironmentScope, WorkbenchStat
 import { CheckIcon, PlugIcon, TrashIcon } from './icons.js'
 import { DetailHead, Dot, SplitView } from './layout.js'
 import type { Tone } from './layout.js'
+import { copyText } from './shared.js'
 import type { RunAction } from './shared.js'
 
 /** Every part of the system the agent can have, with its name. */
@@ -64,6 +65,44 @@ export function environmentStatus(entry: EnvironmentEntry): string {
 /** List entry of the check of this computer, next to the agents. */
 const LOCAL_TOOLS = 'local-tools'
 
+/** List entry of every other program that speaks MCP. */
+const OTHER_CLIENTS = 'other-clients'
+
+/** How the programs that are set up by hand write a server into their settings. */
+const SNIPPETS: readonly { readonly name: string; readonly note: string; readonly of: (server: object) => object }[] = [
+  { name: '通用写法', note: 'Claude 桌面版、Trae、Junie 等，使用 mcpServers 的软件', of: (server) => ({ mcpServers: { algohone: server } }) },
+  { name: 'VS Code', note: '工作区的 .vscode/mcp.json 或用户级 MCP 配置', of: (server) => ({ servers: { algohone: { type: 'stdio', ...server } } }) },
+  { name: 'Zed', note: 'settings.json', of: (server) => ({ context_servers: { algohone: server } }) },
+]
+
+/** Settings to copy for a program that this page cannot connect itself. */
+function OtherClients(props: { readonly root: string }): ReactElement {
+  const [copied, setCopied] = useState<{ readonly name: string; readonly ok: boolean } | null>(null)
+  // These programs start the server from a directory of their own, so the workbench root has to be named.
+  const server = { command: 'npx', args: ['-y', '@muyangplus/algohone', 'mcp'], env: { AHO_ROOT: props.root } }
+  return (
+    <>
+      <DetailHead title="其他 MCP 客户端" note="复制配置，自己粘贴" />
+      <p className="aho-text">列表中没有的软件，只要支持本地（stdio）MCP 服务就能接入。把下面的内容合并到它的 MCP 配置中，再重新打开它。</p>
+      {SNIPPETS.map(({ name, note, of }) => {
+        const text = JSON.stringify(of(server), null, 2)
+        return (
+          <section key={name} className="aho-section">
+            <div className="aho-section-head">
+              <h3>{name}</h3>
+              <button type="button" className="aho-btn small" onClick={() => void copyText(text).then((ok) => setCopied({ name, ok }))}>{copied?.name === name && copied.ok ? '已复制' : '复制'}</button>
+            </div>
+            <p className="aho-hint">{note}</p>
+            {copied?.name === name && !copied.ok ? <p className="aho-warn" role="status">浏览器不允许自动复制，请选中下面的文字复制。</p> : null}
+            <pre className="aho-instruction" tabIndex={0} aria-label={`${name}的配置`}>{text}</pre>
+          </section>
+        )
+      })}
+      <p className="aho-hint">需要 Node.js 20 或更新的版本，第一次启动要联网下载。没有安装技能时，模型会用 algohone_guide 工具读取出题规范；软件本身不能读写文件时，只能查看、检查与打包已有的题目。</p>
+    </>
+  )
+}
+
 /** Environments tab: connect the skill and the MCP server to each agent. */
 export function EnvironmentsTab(props: {
   readonly state: WorkbenchState
@@ -92,7 +131,7 @@ export function EnvironmentsTab(props: {
     void props.run(`env:${entry.agent}`, `卸载 ${entry.label}`, { kind: 'env-uninstall', agent: entry.agent, scope })
   }
 
-  const entry = agent === LOCAL_TOOLS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
+  const entry = agent === LOCAL_TOOLS || agent === OTHER_CLIENTS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
   const native = entry === undefined ? undefined : nativeOf(entry)
   const parts = entry === undefined ? [] : partsOf(entry)
   const installed = parts.some((part) => part.state === 'current' || part.state === 'outdated')
@@ -106,8 +145,8 @@ export function EnvironmentsTab(props: {
         key: candidate.agent,
         title: candidate.label,
         meta: <><Dot tone={environmentTone(candidate)} />{environmentStatus(candidate)}</>,
-      }))]}
-      selected={entry?.agent ?? LOCAL_TOOLS}
+      })), { key: OTHER_CLIENTS, title: '其他 MCP 客户端', meta: '复制配置' }]}
+      selected={entry?.agent ?? agent}
       onSelect={(key) => { setAgent(key); setPendingRemove(null) }}
       top={(
         <div className="aho-list-top">
@@ -127,7 +166,7 @@ export function EnvironmentsTab(props: {
         </div>
       )}
     >
-      {entry === undefined ? (
+      {agent === OTHER_CLIENTS ? <OtherClients root={props.state.root} /> : entry === undefined ? (
         <>
           <DetailHead title="本机编译环境">
             <button type="button" className="aho-btn primary" disabled={disabled} onClick={() => void props.run('doctor', '环境体检', { kind: 'doctor' })}>

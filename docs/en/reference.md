@@ -38,7 +38,8 @@ If it is not installed globally, use `npx @muyangplus/algohone` instead of `algo
 | `algohone template [<template> [<file>\|none]] [--json]` | View, set, or restore a template of the preset in use: `code`, `editorial`, `statement`, `requirements`, `misleading`, `contest` |
 | `algohone --help`, `algohone --version` | Show usage and version |
 
-Agent names are `claude`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, and `dsh`. Separate several with commas. `all` means all of them except `dsh`.
+Agent names are `claude`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, `antigravity`, `qwen`, `kimi`, `devin`, `cline`, `kiro`, `qoder`, and `dsh`. Separate several with commas. `all` means all of them except `dsh`.
+`devin` and `cline` have no project-level MCP configuration, so they cannot be used with `--project`, and `all` skips them.
 `dsh` is DeepSeek Harness. Its plugin is installed with its own command, so `--project`, `--skill-only`, and `--link` are not supported. See [Installation and updating](installation.md#deepseek-harness).
 
 | Option | Commands | Purpose |
@@ -75,6 +76,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | Tool | Purpose |
 |---|---|
 | `algohone_status` | Root, version, problems and progress, contest plans, and judge connections |
+| `algohone_guide` | Read the problem-setting process and rules, for software without the skill |
 | `algohone_check` | Check whether a problem is complete, whether the statement, configuration, and data agree, whether check results are outdated, and whether another problem in the library has the same English name |
 | `algohone_judge` | Judge locally on every test. Compiles and runs the given source |
 | `algohone_verify` | Verify solutions: run the model, brute-force, and all wrong solutions, compare results and scores with what is expected, and look for counterexamples for wrong solutions that score too high |

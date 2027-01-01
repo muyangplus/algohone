@@ -1,7 +1,7 @@
 {
   "README.md": {
-    "开头": "ba9b0c48a3eb",
-    "快速开始": "802c9c49d5f8",
+    "开头": "36da339d53ae",
+    "快速开始": "2fe157340d19",
     "运行环境": "f4f029d04b28",
     "文档": "bd4a4a670f72",
     "已知限制": "2a2efb453e4d",
@@ -97,13 +97,13 @@
   },
   "installation.md": {
     "开头": "07016f406b93",
-    "各环境提供的功能": "2f5fb7bf4905",
+    "各环境提供的功能": "cf4957059cb2",
     "DeepSeek Harness": "5b4efb6503ca",
     "Claude Code": "c85edce59e48",
     "Gemini CLI": "f05cccbfd569",
-    "Codex、Cursor、GitHub Copilot 与 OpenCode": "77f89eef6a0d",
-    "其他工具": "b79f38e28dff",
-    "写入位置": "233c61981b38",
+    "用 algohone install 接入": "b83c09143b49",
+    "其他工具": "3624f8f73fd7",
+    "写入位置": "d0159534faec",
     "技能目录在哪里": "8227520c92d3",
     "更新": "dcd5312750f8",
     "从 dsh-oi-workbench 迁移": "fa519dbaa757",
@@ -146,8 +146,8 @@
   },
   "reference.md": {
     "开头": "72a380c2599a",
-    "`algohone` 命令": "a625aea166fb",
-    "MCP 工具": "953d84724dcc",
+    "`algohone` 命令": "a8e143f8b079",
+    "MCP 工具": "b47534c3557c",
     "环境变量": "e6ac552d2667",
     "数据位置": "05bf1bd85714",
     "脚本": "31b75f40ec7d"

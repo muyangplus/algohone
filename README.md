@@ -29,7 +29,8 @@
 - **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent，用模板预设统一出题习惯，用 git 保存每道题的版本。
 - **对接**：本机的其他程序可以通过[对外接口](docs/api.md)选题、发布题目与创建比赛，用访问令牌限定权限，也可以把面板嵌入自己的页面。
 
-可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot 与 OpenCode，
+可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、
+Antigravity、Qwen Code、Kimi Code、Devin Desktop、Cline、Kiro、Qoder CLI 与其他支持 MCP 的软件，
 也可以脱离 agent，单独使用管理面板或命令行脚本。
 
 <picture>
@@ -49,6 +50,7 @@
 | Claude Code | `/plugin marketplace add muyangplus/algohone`，再 `/plugin install algohone@algohone` |
 | Gemini CLI | `gemini extensions install https://github.com/muyangplus/algohone` |
 | Codex、Cursor、GitHub Copilot、OpenCode | `npx @muyangplus/algohone install --agent codex`，把 `codex` 换成 `cursor`、`copilot` 或 `opencode` |
+| 其他 agent | 见[安装与更新](docs/installation.md#各环境提供的功能) |
 
 **2. 出题**，在存放题目的目录里打开 agent 会话，直接描述需求：
 

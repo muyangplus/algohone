@@ -28,7 +28,7 @@ take a problem all the way from choosing a topic to publishing it on a judge.
 - **Manage**: create, filter, and batch-process problems in the panel, send instructions to the agent you are using, keep your problem-setting habits in template presets, and save versions of each problem with git.
 - **Integrate**: other programs on your computer can pick problems, publish them, and create contests through the [external interface](api.md), with access tokens that limit what they may do, and can embed the panel in their own pages.
 
-It works with DeepSeek Harness, Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, and OpenCode.
+It works with DeepSeek Harness, Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Antigravity, Qwen Code, Kimi Code, Devin Desktop, Cline, Kiro, and Qoder CLI, and other software that supports MCP can be connected too.
 You can also use the management panel or the command-line scripts without an agent.
 
 > The panel, the command output, and the agent's instructions are in Chinese. These pages give the Chinese label of each
@@ -51,6 +51,7 @@ Verifying all solutions of a problem: the panel warns when a wrong solution scor
 | Claude Code | `/plugin marketplace add muyangplus/algohone`, then `/plugin install algohone@algohone` |
 | Gemini CLI | `gemini extensions install https://github.com/muyangplus/algohone` |
 | Codex, Cursor, GitHub Copilot, OpenCode | `npx @muyangplus/algohone install --agent codex`, replacing `codex` with `cursor`, `copilot`, or `opencode` as needed |
+| Other agents | See [Installation and updating](installation.md#what-each-environment-provides) |
 
 **2. Set a problem.** Open an agent session in the directory where you keep your problems, and describe what you want:
 

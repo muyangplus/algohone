@@ -788,7 +788,7 @@ export interface AnalysisJob {
 }
 
 /** AI coding agents the system can be connected to besides DeepSeek Harness. */
-export type AgentId = 'claude' | 'codex' | 'cursor' | 'gemini' | 'copilot' | 'opencode'
+export type AgentId = 'claude' | 'codex' | 'cursor' | 'gemini' | 'copilot' | 'opencode' | 'antigravity' | 'qwen' | 'kimi' | 'devin' | 'cline' | 'kiro' | 'qoder'
 
 /** Install for every project of the user, or only for the workbench root. */
 export type EnvironmentScope = 'user' | 'project'

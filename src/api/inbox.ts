@@ -272,7 +272,8 @@ function deliveryText(sent: Sent): string {
 /** Readable name of an MCP client. */
 export function clientLabel(name: string | undefined): string {
   const known: readonly (readonly [RegExp, string])[] = [
-    [/^claude-code/i, 'Claude Code'], [/codex/i, 'Codex'], [/copilot/i, 'Copilot CLI'], [/opencode/i, 'OpenCode'], [/gemini/i, 'Gemini CLI'], [/cursor/i, 'Cursor'],
+    [/^claude-code/i, 'Claude Code'], [/codex/i, 'Codex'], [/copilot/i, 'Copilot CLI'], [/opencode/i, 'OpenCode'], [/antigravity/i, 'Antigravity'], [/gemini/i, 'Gemini CLI'], [/cursor/i, 'Cursor'],
+    [/qwen/i, 'Qwen Code'], [/kimi/i, 'Kimi Code'], [/devin|windsurf/i, 'Devin Desktop'], [/cline/i, 'Cline'], [/kiro/i, 'Kiro'], [/qoder/i, 'Qoder CLI'],
   ]
   return known.find(([pattern]) => pattern.test(name ?? ''))?.[1] ?? (name?.trim().slice(0, 40) || 'agent')
 }

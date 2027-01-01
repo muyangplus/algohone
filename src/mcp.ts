@@ -6,12 +6,12 @@
  *
  * @module @muyangplus/algohone/mcp
  */
-import { readFile } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PACKAGE_LABELS, PLUGIN_NAME, type ActionOutcome, type PackageKind, type PickGroup, type ProposalKind, type WorkbenchAction } from './api/contract.js'
-import { defaultHomeDir, packageVersion } from './api/environments.js'
+import { defaultHomeDir, PACKAGE_ROOT, packageVersion } from './api/environments.js'
 import { clientLabel } from './api/inbox.js'
 import { progressLine } from './api/progress.js'
 import { PROPOSAL_FORMATS, ProposalError, proposalText } from './api/proposals.js'
@@ -30,7 +30,7 @@ const CARD_MIME = 'text/html;profile=mcp-app'
 const CARD = { ui: { resourceUri: CARD_URI } }
 
 const INSTRUCTIONS = '算砚 AlgoHone，算法竞赛出题工作台：列出题目、检查、本地评测、验题、打包 Hydro/HOJ 等 OJ 的题目包、管理比赛计划。'
-  + '出题流程、题面与数据规范见 algohone 技能。目录参数可用相对工作台根目录的路径。'
+  + '出题流程、题面与数据规范见 algohone 技能；没有安装这个技能时，出题前先用 algohone_guide 读取。目录参数可用相对工作台根目录的路径。'
   + '用户说“开始接收算砚的指令”时，调用 algohone_inbox 等待用户在算砚面板中发送的指令，然后执行。'
 
 /** 等待指令时一次最多等多久，毫秒。客户端对工具调用有自己的时限，超过就会报错，所以只对确认过的客户端放长。 */
@@ -76,6 +76,17 @@ function outcomeResult({ ok, message, command }: ActionOutcome): ToolResult {
 async function cardHtml(): Promise<string> {
   const script = await readFile(new URL('./card.js', import.meta.url), 'utf8')
   return `<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title>算砚 AlgoHone</title></head><body><script>${script.replace(/<\/(?=script)/gi, '<\\/')}</script></body></html>`
+}
+
+const SKILL_DIR = join(PACKAGE_ROOT, 'skills', 'algohone')
+
+/** 读取技能中的一份文档，供没有安装技能的客户端使用。只开放文本规范，链接也不能指到技能目录之外。 */
+async function guideText(file: string): Promise<string> {
+  const [root, path] = await Promise.all([realpath(SKILL_DIR), realpath(resolve(SKILL_DIR, file)).catch(() => undefined)])
+  if (path === undefined || !path.startsWith(root + sep) || !/\.(?:md|ya?ml|json)$/.test(path)) {
+    throw new BadRequestError(`技能中没有可以读取的文档 ${file}，路径相对技能目录，例如 specs/problem-review.md`)
+  }
+  return readFile(path, 'utf8')
 }
 
 /** 启动 MCP 服务，直到客户端断开。 */
@@ -152,6 +163,15 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
       topics: topicLines(detail.topics),
       others: presets.list.filter((preset) => preset.id !== detail.id).map((preset) => ({ id: preset.id, name: preset.name })),
     })
+  }))
+
+  server.registerTool('algohone_guide', {
+    description: '读取出题流程与规范。会话中没有 algohone 技能时，出题、改题前先不带参数调用，按返回的流程做；流程中提到的规范文件再按路径读取。已经有这个技能时不需要调用。',
+    inputSchema: { file: z.string().min(1).default('SKILL.md').describe('文档路径，相对技能目录，例如 specs/problem-review.md；默认为出题流程') },
+    annotations: { readOnlyHint: true },
+  }, ({ file }) => guard(async () => {
+    const text = await guideText(file)
+    return { content: [{ type: 'text', text: file === 'SKILL.md' ? `技能目录是 ${SKILL_DIR}，下文的相对路径都以它为基准。\n\n${text}` : text }] }
   }))
 
   server.registerTool('algohone_check', {

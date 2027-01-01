@@ -11,6 +11,8 @@ After installing, you can follow the [tutorial](getting-started.md).
 | Claude Code | Plugin marketplace, or `algohone install` | Yes | Yes | `algohone panel`. With `algohone install`, also a [built-in panel](panel.md#claude-code-built-in-panel) |
 | Gemini CLI | Extension, or `algohone install` | Yes | Yes | `algohone panel` |
 | Codex, Cursor, GitHub Copilot, OpenCode | `algohone install` | Yes | Yes | `algohone panel` |
+| Antigravity, Qwen Code, Kimi Code, Devin Desktop, Cline, Kiro, Qoder CLI | `algohone install` | Yes | Yes | `algohone panel` |
+| [Other software that supports MCP](#other-tools) | Copy the configuration | Read through the `algohone_guide` tool | Yes | `algohone panel` |
 
 Use only one installation method per environment. Otherwise the skill appears twice under the same name.
 
@@ -62,7 +64,7 @@ gemini extensions install https://github.com/muyangplus/algohone
 
 To install without the extension, use `npx @muyangplus/algohone install --agent gemini`.
 
-## Codex, Cursor, GitHub Copilot, and OpenCode
+## Connecting with algohone install
 
 For all projects of the current user:
 
@@ -80,13 +82,16 @@ Add `--dry-run` to see what would be written first. For all options, see the [co
 
 You can also connect environments in the Environments (环境) tab of the [panel](panel.md).
 
-Verification and stress testing can take several minutes and are interrupted if the agent stops waiting for the tool. When connecting Codex, the tool timeout is set to 31 minutes.
+Verification and stress testing can take several minutes and are interrupted if the agent stops waiting for the tool. When connecting Codex, Antigravity, Qwen Code, Kimi Code, or Qoder CLI, the tool timeout is set to 31 minutes.
 Some users report that Cursor stops waiting after about 60 seconds and that this cannot be changed. In that case, verify in the panel, or have the agent run `verify_solutions.py` and `stress_test.py` directly.
 
 ## Other tools
 
 - Tools that support Agent Skills: put the whole `skills/algohone/` directory into the tool's skill directory.
-- Tools that support MCP: register the start command `npx -y @muyangplus/algohone mcp`.
+- Tools that support MCP: register the start command `npx -y @muyangplus/algohone mcp`, and set the environment variable `AHO_ROOT` to the workbench root directory.
+  On the Environments page (环境) of the panel, choose Other MCP clients (其他 MCP 客户端) to copy a ready-made configuration in the general, VS Code, or Zed format. Claude Desktop, Trae, Junie, and others use the general format.
+
+Without the skill, the model reads the problem-setting process and rules with the `algohone_guide` tool. If the software itself cannot read and write files, it can only view, check, and package existing problems.
 
 ## Where files are written
 
@@ -100,9 +105,17 @@ Some users report that Cursor stops waiting after about 60 seconds and that this
 | Gemini CLI | `.agents/skills/` | `.gemini/settings.json` | `.gemini/settings.json` |
 | GitHub Copilot | `.agents/skills/` | `.copilot/mcp-config.json` | `.mcp.json` |
 | OpenCode | `.agents/skills/` | `.config/opencode/opencode.json` | `opencode.json` |
+| Antigravity | `.gemini/config/skills/` at user level, `.agents/skills/` at project level | `.gemini/config/mcp_config.json` | `.agents/mcp_config.json` |
+| Qwen Code | `.agents/skills/` | `.qwen/settings.json` | `.qwen/settings.json` |
+| Kimi Code | `.agents/skills/` | `.kimi-code/mcp.json` | `.kimi-code/mcp.json` |
+| Devin Desktop (Windsurf) | `.agents/skills/` | `.config/devin/mcp_config.json`; on Windows, `AppData/Roaming/devin/mcp_config.json` | Not supported |
+| Cline | `.agents/skills/` | `.cline/data/settings/cline_mcp_settings.json` | Not supported |
+| Kiro | `.kiro/skills/` | `.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` |
+| Qoder CLI | `.qoder/skills/` | `.qoder/settings.json` | `.qoder/settings.json` |
 
 - The Claude Code built-in panel is written to `.claude/skills/algohone-panel/` at user level and contains no skill. It is not installed for project-level connections or with `--skill-only`.
-- All environments except Claude Code share one copy of the skill. After connecting one of them, the others see the skill too, but each needs its own MCP connection.
+- Environments whose skill directory is `.agents/skills/` share one copy of the skill. After connecting one of them, the others see the skill too, but each needs its own MCP connection.
+- The locations for Antigravity, Qwen Code, Kimi Code, Devin Desktop, Cline, Kiro, and Qoder CLI follow their official documentation. They have not been used in the actual software yet. Kimi Code and Qoder CLI enable a project-level configuration only after you trust or approve it there.
 - A user-level connection copies the program to `~/.algohone/app/`. The MCP server starts from there and needs no network.
 - A project-level connection writes an `npx` command with a fixed version and no local paths, so it can be committed to the repository.
 - For OpenCode, a built-in panel plugin is also written, to `.config/opencode/plugins/algohone/` at user level or `.opencode/plugins/algohone/` at project level.

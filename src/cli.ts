@@ -11,10 +11,10 @@ import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
+import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type EnvironmentScope, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
 import { ApiTokens, isExpired, isReadScope, SCOPES, type ApiToken, type Scope } from './api/access.js'
 import { API_VERSION, callExternalApi } from './api/external.js'
-import { AGENT_IDS, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
+import { AGENT_IDS, agentsIn, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
 import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './api/harness.js'
 import { findPython } from './api/command.js'
 import { nextContestId } from './api/pick.js'
@@ -120,11 +120,12 @@ interface Selected {
   readonly harness: boolean
 }
 
-function parseAgents(values: readonly string[] | undefined): Selected {
+/** `all` 只包含在这个范围内可以接入的 agent。 */
+function parseAgents(values: readonly string[] | undefined, scope: EnvironmentScope): Selected {
   const ids = (values ?? []).flatMap((value) => value.split(',')).map((id) => id.trim().toLowerCase()).filter((id) => id !== '')
   if (ids.length === 0) throw new UsageError('缺少 --agent，可用 algohone --help 查看名称')
   const harness = ids.includes(HARNESS_ID)
-  if (ids.includes('all')) return { agents: AGENT_IDS, harness }
+  if (ids.includes('all')) return { agents: agentsIn(scope), harness }
   const unknown = ids.find((id) => id !== HARNESS_ID && !(AGENT_IDS as readonly string[]).includes(id))
   if (unknown !== undefined) throw new UsageError(`未知的 agent：${unknown}，可选 ${[...AGENT_IDS, HARNESS_ID].join(' / ')} / all`)
   return { agents: [...new Set(ids.filter((id) => id !== HARNESS_ID))] as AgentId[], harness }
@@ -644,7 +645,7 @@ async function main(argv: string[]): Promise<void> {
     case 'preset': return preset(service(), positionals.slice(1), asJson)
     case 'template': return template(service(), positionals[1], positionals[2], asJson)
     case 'install': {
-      const { agents, harness } = parseAgents(values.agent)
+      const { agents, harness } = parseAgents(values.agent, scope)
       if (harness && (scope === 'project' || values['skill-only'] || values.link)) throw new UsageError(`${HARNESS_LABEL} 只能为当前用户安装完整的插件，不支持 --project、--skill-only 与 --link`)
       if (agents.length > 0) {
         print(manager.install(agents, scope, {
@@ -659,7 +660,7 @@ async function main(argv: string[]): Promise<void> {
       return
     }
     case 'uninstall': {
-      const { agents, harness } = parseAgents(values.agent)
+      const { agents, harness } = parseAgents(values.agent, scope)
       if (harness && scope === 'project') throw new UsageError(`${HARNESS_LABEL} 的插件只有用户级安装，不支持 --project`)
       const options = { dryRun: values['dry-run'] === true }
       if (agents.length > 0) print(manager.uninstall(agents, scope, options))
@@ -675,7 +676,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case 'config': return configure(positionals[1], positionals[2])
     case 'list': {
-      for (const id of AGENT_IDS) {
+      for (const id of agentsIn(scope)) {
         const { label, skill, mcp, panel, native } = manager.entry(id, scope)
         console.log(`${label}${native === undefined ? '' : `（已通过插件或扩展安装 v${native}）`}`)
         console.log(`  技能  ${describe(skill)}  ${skill.path}`)

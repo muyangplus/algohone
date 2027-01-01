@@ -11,6 +11,8 @@
 | Claude Code | 插件市场，或 `algohone install` | 有 | 有 | `algohone panel`；用 `algohone install` 接入时另有[内置面板](panel.md#claude-code-内置面板) |
 | Gemini CLI | 扩展，或 `algohone install` | 有 | 有 | `algohone panel` |
 | Codex、Cursor、GitHub Copilot、OpenCode | `algohone install` | 有 | 有 | `algohone panel` |
+| Antigravity、Qwen Code、Kimi Code、Devin Desktop、Cline、Kiro、Qoder CLI | `algohone install` | 有 | 有 | `algohone panel` |
+| [其他支持 MCP 的软件](#其他工具) | 复制配置 | 用 `algohone_guide` 工具读取 | 有 | `algohone panel` |
 
 同一个环境只选一种安装方式，否则会出现两份同名技能。
 
@@ -62,7 +64,7 @@ gemini extensions install https://github.com/muyangplus/algohone
 
 不使用扩展时，改用 `npx @muyangplus/algohone install --agent gemini`。
 
-## Codex、Cursor、GitHub Copilot 与 OpenCode
+## 用 algohone install 接入
 
 对当前用户的所有项目生效：
 
@@ -80,13 +82,16 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 
 也可以在[管理面板](panel.md)的「环境」页点击「接入」。
 
-验题与对拍可能需要几分钟，超过 agent 等待工具的时间就会中断。接入 Codex 时会把工具时限设为 31 分钟。
+验题与对拍可能需要几分钟，超过 agent 等待工具的时间就会中断。接入 Codex、Antigravity、Qwen Code、Kimi Code 与 Qoder CLI 时会把工具时限设为 31 分钟。
 有用户反映 Cursor 约 60 秒就停止等待，并且不能调整，这时请在面板中验题，或让 agent 直接运行 `verify_solutions.py` 与 `stress_test.py`。
 
 ## 其他工具
 
 - 支持 Agent Skills 的工具：把 `skills/algohone/` 整个目录放进它的技能目录。
-- 支持 MCP 的工具：登记启动命令 `npx -y @muyangplus/algohone mcp`。
+- 支持 MCP 的工具：登记启动命令 `npx -y @muyangplus/algohone mcp`，并用环境变量 `AHO_ROOT` 指定工作台根目录。
+  面板的「环境」页选择「其他 MCP 客户端」，可以复制写好的配置，有通用、VS Code 与 Zed 三种写法，Claude 桌面版、Trae、Junie 等使用通用写法。
+
+没有安装技能时，模型用 `algohone_guide` 工具读取出题流程与规范。软件本身不能读写文件时，只能查看、检查与打包已有的题目。
 
 ## 写入位置
 
@@ -100,9 +105,17 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 | Gemini CLI | `.agents/skills/` | `.gemini/settings.json` | `.gemini/settings.json` |
 | GitHub Copilot | `.agents/skills/` | `.copilot/mcp-config.json` | `.mcp.json` |
 | OpenCode | `.agents/skills/` | `.config/opencode/opencode.json` | `opencode.json` |
+| Antigravity | 用户级 `.gemini/config/skills/`，项目级 `.agents/skills/` | `.gemini/config/mcp_config.json` | `.agents/mcp_config.json` |
+| Qwen Code | `.agents/skills/` | `.qwen/settings.json` | `.qwen/settings.json` |
+| Kimi Code | `.agents/skills/` | `.kimi-code/mcp.json` | `.kimi-code/mcp.json` |
+| Devin Desktop（Windsurf） | `.agents/skills/` | `.config/devin/mcp_config.json`，Windows 为 `AppData/Roaming/devin/mcp_config.json` | 不支持 |
+| Cline | `.agents/skills/` | `.cline/data/settings/cline_mcp_settings.json` | 不支持 |
+| Kiro | `.kiro/skills/` | `.kiro/settings/mcp.json` | `.kiro/settings/mcp.json` |
+| Qoder CLI | `.qoder/skills/` | `.qoder/settings.json` | `.qoder/settings.json` |
 
 - Claude Code 的内置面板写入用户级的 `.claude/skills/algohone-panel/`，其中没有技能。项目级接入与 `--skill-only` 不安装它。
-- 除 Claude Code 外，各环境共用一份技能。为其中一个接入后，其余几个也能看到技能，但 MCP 服务需要各自接入。
+- 技能目录同为 `.agents/skills/` 的环境共用一份技能。为其中一个接入后，其余几个也能看到技能，但 MCP 服务需要各自接入。
+- Antigravity、Qwen Code、Kimi Code、Devin Desktop、Cline、Kiro、Qoder CLI 的位置按各自的官方文档填写，还没有在这些软件中实际使用过。Kimi Code 与 Qoder CLI 的项目级配置要先在软件中信任或批准才会启用。
 - 用户级接入会把程序复制到 `~/.algohone/app/`，MCP 服务从那里启动，不需要联网。
 - 项目级接入写入固定版本的 `npx` 命令，不含本机路径，可以随仓库提交。
 - OpenCode 另外写入一个内置面板插件，用户级在 `.config/opencode/plugins/algohone/`，项目级在 `.opencode/plugins/algohone/`，
