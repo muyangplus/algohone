@@ -5,7 +5,9 @@
  * 面板自己的 HTTP 接口没有这个承诺，所以要在这里逐个字段转换，不能直接返回内部的对象。
  *
  * 写到 OJ 的操作分两步：不带确认码时只预演，并给出确认码；带上它才执行。确认码只能用一次，
- * 请求、本地题目或线上内容与预演时不同就不执行，改为给出新的预演。
+ * 请求、本地题目或线上内容与预演时不同就不执行，改为给出新的预演。本地难以撤销的操作也是如此。
+ *
+ * 给出访问令牌时，只能做令牌允许的事，并留下记录，见 `access.ts`；面板的动作怎样开放见 `actions.ts`。
  *
  * @module @muyangplus/algohone/api/external
  */
@@ -13,17 +15,20 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
-import { CONTEST_RULES, OJ_LABELS, hasTeams, placeName, type CommandResult, type ContestEntry, type ContestRule, type OjProfile, type ProblemEntry, type ProblemPublication, type PublishJob, type TeamRef, type WorkbenchState } from './contract.js'
+import { ApiTokens, isExpired, isForRoot, SCOPES, type ApiToken, type Scope } from './access.js'
+import { ACTIONS, needsConfirm, openAction, scopesOf, type OpenAction } from './actions.js'
+import { CONTEST_RULES, OJ_LABELS, hasTeams, placeName, type ActionOutcome, type CommandResult, type ContestEntry, type ContestRule, type OjProfile, type ProblemEntry, type ProblemPublication, type PublishJob, type TeamRef, type WorkbenchAction, type WorkbenchState } from './contract.js'
 import { listProblemFiles } from './files.js'
-import { isReady, topicResolver } from './pick.js'
+import { isReady, nextContestId, topicResolver } from './pick.js'
 import { listNames } from './progress.js'
+import { ProposalError, proposalText } from './proposals.js'
 import { BadRequestError, type WorkbenchService } from './service.js'
 
 /** 对外接口的版本。只有不兼容的改动才加一。 */
 export const API_VERSION = 1
 
 /** 一次调用没有成功的原因，供程序判断；给人看的说明在 `message`。 */
-export type ApiError = 'usage' | 'login' | 'blocked' | 'changed' | 'needs-accept' | 'failed'
+export type ApiError = 'usage' | 'login' | 'blocked' | 'changed' | 'needs-accept' | 'failed' | 'token' | 'token-expired' | 'forbidden' | 'scope'
 
 export interface ApiAnswer {
   readonly api: number
@@ -197,13 +202,19 @@ const CONTEST_FIELDS = ['connection', 'place', 'contest', 'start', 'hours', 'rul
 class ExternalApi {
   private readonly confirmations: Confirmations
 
-  constructor(private readonly service: WorkbenchService, private readonly request: JsonRecord) {
+  /** @param operation - 接口名称，与令牌一起记入确认码，使它不能用于别的操作或令牌。 */
+  constructor(private readonly service: WorkbenchService, private readonly operation: string, private readonly request: JsonRecord, private readonly token: ApiToken | undefined) {
     this.confirmations = new Confirmations(service.homeDir)
   }
 
   async info(): Promise<Result> {
     onlyFields(this.request, [])
-    return { version: await this.service.version(), root: this.service.rootDir, operations: Object.keys(OPERATIONS) }
+    const { token } = this
+    return {
+      version: await this.service.version(), root: this.service.rootDir,
+      operations: Object.keys(OPERATIONS).filter((name) => token === undefined || OPERATIONS[name]!.scopes({}).every((scope) => token.scopes.includes(scope))),
+      token: token === undefined ? null : { id: token.id, name: token.name, scopes: token.scopes, root: token.root, expiresAt: token.expiresAt ?? null },
+    }
   }
 
   async topics(): Promise<Result> {
@@ -393,6 +404,197 @@ class ExternalApi {
     })
   }
 
+  // ── 本地的读取与面板的动作 ────────────────────────────────────────────────
+  // 回答的 result 与 preview 直接取自面板，结构可能随版本变化，不在承诺内。
+
+  async checks(): Promise<Result> {
+    onlyFields(this.request, ['dir'])
+    return { result: { checks: await this.service.savedChecks(text(this.request, 'dir')) } }
+  }
+
+  async settings(): Promise<Result> {
+    onlyFields(this.request, [])
+    const { presets, retest, judging, machines, batchJobs, cores } = await this.service.state()
+    return { result: { presets, retest, judging, machines, batchJobs, cores } }
+  }
+
+  async preset(): Promise<Result> {
+    onlyFields(this.request, ['id'])
+    const { topics: _, ...preset } = await this.service.preset(this.request.id === undefined ? undefined : text(this.request, 'id'))
+    return { result: { preset } }
+  }
+
+  async git(): Promise<Result> {
+    onlyFields(this.request, [])
+    return { result: { git: await this.service.git() } }
+  }
+
+  async gitVersions(): Promise<Result> {
+    onlyFields(this.request, ['dir'])
+    return { result: { versions: await this.service.gitVersions(text(this.request, 'dir')) } }
+  }
+
+  async gitDiff(): Promise<Result> {
+    onlyFields(this.request, ['dir', 'version'])
+    return { result: { diff: await this.service.gitDiff(text(this.request, 'dir'), this.request.version === undefined ? undefined : text(this.request, 'version')) } }
+  }
+
+  async contestAnalysis(): Promise<Result> {
+    onlyFields(this.request, ['id'])
+    const contest = this.findContest(await this.service.state(), text(this.request, 'id'))
+    return { result: { report: (await this.service.analysis(contest.id))?.last ?? null } }
+  }
+
+  async pick(): Promise<Result> {
+    onlyFields(this.request, ['groups', 'repeat', 'save'])
+    const title = this.request.save === undefined ? undefined : text(this.request, 'save')
+    const { ok, message, picked = [] } = await this.service.act({ kind: 'contest-pick', groups: this.request.groups as never, repeat: flag(this.request, 'repeat') })
+    const problems = picked.flatMap((group) => group.problems)
+    const answer = { ok, message, problems, groups: picked }
+    if (!ok || title === undefined) return answer
+    const id = nextContestId((await this.service.state()).contests)
+    const saved = await this.service.act({ kind: 'contest-save', contest: { id, title, problems } })
+    return { ...answer, ok: saved.ok, message: `${message}\n${saved.message}（${id}）`, id }
+  }
+
+  async propose(): Promise<Result> {
+    onlyFields(this.request, ['kind', 'items', 'note'])
+    const { kind, items, note } = this.request
+    try {
+      const saved = await this.service.proposals.add({ kind, items, note, ...(this.token === undefined ? {} : { agent: this.token.name }) })
+      return { message: proposalText(saved), ...saved }
+    } catch (error) {
+      throw error instanceof ProposalError ? usage(error.message) : error
+    }
+  }
+
+  /** 执行面板的一个动作。 */
+  async action(rule: OpenAction): Promise<Result> {
+    const fields = rule.fields.split(' ').filter((field) => field !== '')
+    const extra = [...(rule.connection === undefined ? [] : ['connection', 'login', ...(rule.connection === 'profileId' && this.operation !== 'contest-analyze' ? ['place'] : [])]), ...(needsConfirm(this.operation, this.request) ? ['confirm'] : [])]
+    onlyFields(this.request, [...fields.map((field) => field.replace('?', '')), ...extra])
+    const missing = fields.filter((field) => !field.endsWith('?') && this.request[field] === undefined)
+    if (missing.length > 0) throw usage(`缺少字段：${missing.join('、')}`)
+    const prepare = async (): Promise<WorkbenchAction> => {
+      const { connection: _, login: __, place: ___, confirm: ____, ...given } = this.request
+      if (this.operation === 'contest-save') return { kind: 'contest-save', contest: given } as never
+      if (this.operation === 'import' && this.token !== undefined) await this.insideRoot(text(this.request, 'file'))
+      // 成绩表在本地时不需要连接；测试连接不需要登录。
+      if (rule.connection === undefined || given.table !== undefined) return { ...given, kind: this.operation } as never
+      const profile = await this.connect(this.operation === 'oj-test')
+      const team = await this.team(profile)
+      return { ...given, kind: this.operation, [rule.connection]: profile.id, ...(team === undefined ? {} : { team }) } as never
+    }
+    if (!needsConfirm(this.operation, this.request)) return this.perform(await prepare())
+    return this.confirmed(async () => {
+      const action = await prepare()
+      const { preview, bound = preview, run = action, ...rest } = await this.look(action)
+      return { shown: { preview }, bound, ...rest, execute: () => this.perform(run) }
+    })
+  }
+
+  /** 令牌限定了工作台根目录，不能借导入读取别处的文件。 */
+  private async insideRoot(file: string): Promise<void> {
+    const [root, target] = await Promise.all([realpath(this.service.rootDir), realpath(resolve(this.service.rootDir, file)).catch(() => resolve(this.service.rootDir, file))])
+    const inside = relative(root, target)
+    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new ApiFailure('scope', '使用令牌时，只能导入工作台根目录中的题目包')
+  }
+
+  /** 执行到结束。 */
+  private async perform(action: WorkbenchAction): Promise<Result> {
+    const outcome = await this.service.act(action)
+    const { ok, message, command, state: _, batch, id, ...result } = outcome
+    const common = { ok, message, output: outputOf(command), ...(id === undefined ? {} : { id }) }
+    if (batch !== undefined) {
+      const job = await this.finished()
+      const failed = job.items.filter((item) => item.status === 'failed')
+      return { ...common, ok: job.status === 'done' && failed.length === 0, message: job.message || (failed.length === 0 ? message : `${failed.length} 项没有通过：${failed.map((item) => item.name).join('、')}`), result: { batch: job } }
+    }
+    if (action.kind === 'verify') return { ...common, result: { report: this.service.verifyJobs[0]?.report ?? null } }
+    if (action.kind === 'contest-analyze') return { ...common, result: { report: ok ? (await this.service.analysis(action.id))?.last ?? null : null } }
+    return { ...common, result }
+  }
+
+  /** 预演一个本地的动作：会影响什么，以及确认时必须相同的部分。 */
+  private async look(action: WorkbenchAction): Promise<Pick<Preview, 'blocked' | 'nothing'> & { readonly preview: JsonRecord; readonly bound?: unknown; readonly run?: WorkbenchAction }> {
+    const asked = async (probe: WorkbenchAction): Promise<ActionOutcome & { readonly blocked?: string }> => {
+      const outcome = await this.service.act(probe)
+      return outcome.ok ? outcome : { ...outcome, blocked: outcome.message }
+    }
+    const stop = (blocked: string | undefined): { readonly blocked?: string } => (blocked === undefined ? {} : { blocked })
+    switch (action.kind) {
+      case 'problems-edit': {
+        const { edits = [], blocked } = await asked({ ...action, dryRun: true })
+        return { preview: { edits }, ...stop(blocked), nothing: edits.length === 0, run: { ...action, dryRun: false } }
+      }
+      case 'series-use': {
+        const { seriesPlan } = await asked({ ...action, preview: true })
+        return { preview: { seriesPlan } }
+      }
+      case 'generate': {
+        const [problem] = this.find(await this.service.state(), [action.dir])
+        const files = listNames(join(problem!.path, 'data'))
+        return { preview: { dir: problem!.name, replaces: files.length }, bound: [await localDigest(problem!.path), files.length] }
+      }
+      case 'batch-check': {
+        const problems = this.find(await this.service.state(), action.dirs)
+        return {
+          preview: { problems: problems.map(({ name, path }) => ({ dir: name, replaces: listNames(join(path, 'data')).length })) },
+          bound: await Promise.all(problems.map(async ({ path }) => [await localDigest(path), listNames(join(path, 'data')).length])),
+        }
+      }
+      case 'contest-delete': return { preview: { contest: planOf(this.findContest(await this.service.state(), action.id)) } }
+      case 'tag-settle': {
+        const problems = (await this.service.state()).problems.filter((problem) => problem.badges.tags.includes(action.tag))
+        return { preview: { tag: action.tag, problems: problems.map((problem) => problem.name) }, bound: problems.map(({ name, badges }) => [name, badges.tags]) }
+      }
+      case 'preset-delete':
+      case 'preset-save': {
+        const { name, builtin, changed, rules, parts, cover, levels, texts } = await this.service.preset(action.id)
+        const all: JsonRecord = { rules, parts, cover, levels, ...Object.fromEntries(Object.entries(texts).map(([kind, value]) => [kind, value.text])) }
+        return action.kind === 'preset-delete' ? { preview: { name, builtin, changed }, bound: all } : { preview: { name, item: action.item, before: all[action.item] ?? null } }
+      }
+      case 'topic-save':
+      case 'topic-merge':
+      case 'topic-delete': {
+        const { topics } = await this.service.preset(action.kind === 'topic-save' ? action.preset : undefined)
+        const ids: readonly unknown[] = action.kind === 'topic-save' ? [action.topic] : action.kind === 'topic-delete' ? [action.topic] : [...(Array.isArray(action.from) ? action.from : []), action.into]
+        const retag = 'retag' in action && Array.isArray(action.retag) ? this.find(await this.service.state(), action.retag) : []
+        return { preview: { before: topics.filter((topic) => ids.includes(topic.id)), retag: retag.map((problem) => problem.name) }, bound: [topics, retag.map(({ badges }) => badges.tags)] }
+      }
+      case 'topic-group-delete':
+      case 'topic-group-reset': {
+        const { groups, topics } = await this.service.preset()
+        return { preview: { before: action.kind === 'topic-group-reset' ? groups : groups.filter((group) => group.id === action.group) }, bound: [groups, topics.map(({ id, group }) => [id, group])] }
+      }
+      case 'machine-remove': return { preview: { before: (await this.service.state()).machines.list.find((machine) => machine.id === action.id) ?? null } }
+      case 'oj-languages-save': return { preview: { before: (await this.service.state()).oj.profiles.find((profile) => profile.id === action.id)?.languages ?? null } }
+      case 'git-restore': {
+        const [problem] = this.find(await this.service.state(), [action.dir])
+        const version = (await this.service.gitVersions(action.dir)).find((entry) => entry.id === action.version || entry.short === action.version)
+        if (version === undefined) throw usage(`没有这个版本：${String(action.version)}，可以用 git-versions 列出`)
+        return { preview: { dir: problem!.name, version }, bound: [version.id, await localDigest(problem!.path)] }
+      }
+      case 'git-push': {
+        const { push, blocked } = await asked({ kind: 'git-push' })
+        if (push === undefined) return { preview: {}, blocked: blocked ?? '不能推送' }
+        return { preview: { push }, nothing: push.versions === 0, run: { kind: 'git-push', accept: push.visibility, ignored: push.ignored } }
+      }
+      case 'git-remote': {
+        const { remote: current = null } = await this.service.git()
+        const { remote, blocked } = action.url === '' ? { remote: null, blocked: undefined } : await asked({ kind: 'git-remote', url: action.url })
+        return { preview: { current, next: remote ?? null }, ...stop(blocked), run: { kind: 'git-remote', url: action.url, confirm: true } }
+      }
+      case 'git-move':
+      case 'git-copy':
+      case 'git-relocate': {
+        const { status, reason, top, records, copy } = await this.service.git()
+        return { preview: { top, records, copy, next: action.path }, ...stop(status === 'ready' ? undefined : reason ?? '还没有启用版本') }
+      }
+      default: throw new Error(`没有写怎样预演：${action.kind}`)
+    }
+  }
+
   /** 先预演；请求带有确认码，且与当时看到的相同时才执行。 */
   private async confirmed(prepare: () => Promise<Preview>): Promise<Result> {
     const code = this.request.confirm === undefined ? undefined : text(this.request, 'confirm')
@@ -400,11 +602,11 @@ class ExternalApi {
     const approved = code === undefined ? undefined : this.confirmations.take(code)
     const { shown, bound, blocked, needs = [], nothing = false, execute } = await prepare()
     if (blocked !== undefined) return { ok: false, error: 'blocked', message: blocked, stage: 'preview', ...shown, needs, confirm: null }
-    if (nothing) return { message: '线上与本地一致，不需要发布', stage: 'preview', ...shown, needs, confirm: null }
+    if (nothing) return { message: '已经一致，不需要执行', stage: 'preview', ...shown, needs, confirm: null }
     const { confirm: _, login: __, accept = [], ...request } = this.request
-    const digest = createHash('sha256').update(canonical([this.service.rootDir, request, bound])).digest('hex')
+    const digest = createHash('sha256').update(canonical([this.service.rootDir, this.operation, this.token?.id ?? null, request, bound])).digest('hex')
     const preview = (): JsonRecord => ({ stage: 'preview', ...shown, needs, confirm: this.confirmations.issue(digest) })
-    if (code === undefined) return { message: '预演通过，还没有改动 OJ。核对后带上 confirm 再次调用', ...preview() }
+    if (code === undefined) return { message: '预演通过，还没有改动任何内容。核对后带上 confirm 再次调用', ...preview() }
     if (approved !== digest) return { ok: false, error: 'changed', message: '确认码无效、已经用过或已过期，或者内容在预演之后有变化。没有执行，请核对新的预演', ...preview() }
     const missing = needs.filter((entry) => !(accept as readonly string[]).includes(entry))
     if (missing.length > 0) return { ok: false, error: 'needs-accept', message: `没有执行，请求的 accept 中还要写明：${missing.join('、')}`, ...preview() }
@@ -412,15 +614,18 @@ class ExternalApi {
     return { ok, ...(ok ? {} : { error: 'failed' as const }), stage: 'done', ...result }
   }
 
-  /** 请求中的连接；请求带有登录信息时先登录，只在本次调用中有效。 */
-  private async connect(): Promise<OjProfile> {
+  /**
+   * 请求中的连接；请求带有登录信息时先登录，只在本次调用中有效。
+   * @param optional - 没有登录时也可以继续。
+   */
+  private async connect(optional = false): Promise<OjProfile> {
     const id = text(this.request, 'connection')
     const { oj, credentials } = await this.service.state()
     const profile = oj.profiles.find((entry) => entry.id === id)
     if (profile === undefined) throw usage(`没有这个连接：${id}，可以用 connections 列出，在面板的「OJ」页添加`)
     const { login } = this.request
     if (login === undefined) {
-      if (credentials[id]?.configured !== true) throw new ApiFailure('login', `${profile.name || id} 还没有登录。请在请求中写 login，在面板登录时勾选「记住密码」，或设置环境变量${profile.credentialEnv === '' ? '' : ` ${profile.credentialEnv}`}`)
+      if (!optional && credentials[id]?.configured !== true) throw new ApiFailure('login', `${profile.name || id} 还没有登录。请在请求中写 login，在面板登录时勾选「记住密码」，或设置环境变量${profile.credentialEnv === '' ? '' : ` ${profile.credentialEnv}`}`)
       return profile
     }
     if (!isRecord(login)) throw usage('login 应为 {"password": "…"} 或 {"token": "…"}')
@@ -465,10 +670,15 @@ class ExternalApi {
 
   private async batch(action: Parameters<WorkbenchService['act']>[0]) {
     await this.service.act(action)
-    while (this.service.batch.running) await new Promise((done) => setTimeout(done, POLL_MS))
-    const job = this.service.batch.job!
+    const job = await this.finished()
     if (job.status === 'failed') throw new ApiFailure('failed', job.message)
     return job.items
+  }
+
+  /** 等当前的批量操作结束。 */
+  private async finished() {
+    while (this.service.batch.running) await new Promise((done) => setTimeout(done, POLL_MS))
+    return this.service.batch.job!
   }
 
   private async job({ job }: Awaited<ReturnType<WorkbenchService['act']>>): Promise<PublishJob> {
@@ -493,23 +703,75 @@ function canonical(value: unknown): string {
   return JSON.stringify(value, (_, entry: unknown) => (isRecord(entry) ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : 1))) : entry))
 }
 
-const OPERATIONS: Readonly<Record<string, (api: ExternalApi) => Promise<Result>>> = {
-  info: (api) => api.info(),
-  topics: (api) => api.topics(),
-  problems: (api) => api.problems(),
-  contests: (api) => api.contests(),
-  connections: (api) => api.connections(),
-  places: (api) => api.places(),
-  publish: (api) => api.publish(),
-  'create-contest': (api) => api.createContest(),
+interface Operation {
+  /** 这次请求要的权限；空请求得到最低的要求。 */
+  readonly scopes: (request: JsonRecord) => readonly Scope[]
+  readonly run: (api: ExternalApi) => Promise<Result>
 }
 
-/** 执行一次对外接口的调用。任何失败都写在回答里，不抛出异常。 */
-export async function callExternalApi(service: WorkbenchService, name: string | undefined, input: string): Promise<ApiAnswer> {
+const needs = (...scopes: Scope[]) => (): readonly Scope[] => scopes
+
+const OPERATIONS: Readonly<Record<string, Operation>> = {
+  info: { scopes: needs(), run: (api) => api.info() },
+  topics: { scopes: needs('read_problems'), run: (api) => api.topics() },
+  problems: { scopes: ({ content }) => (content === undefined || content === false ? ['read_problems'] : ['read_problems', 'read_content']), run: (api) => api.problems() },
+  contests: { scopes: needs('read_problems'), run: (api) => api.contests() },
+  connections: { scopes: needs('read_problems'), run: (api) => api.connections() },
+  places: { scopes: needs('read_problems'), run: (api) => api.places() },
+  publish: { scopes: needs('publish'), run: (api) => api.publish() },
+  'create-contest': { scopes: needs('create_contest'), run: (api) => api.createContest() },
+  pick: { scopes: ({ save }) => (save === undefined ? ['read_problems'] : ['read_problems', 'manage_contests']), run: (api) => api.pick() },
+  propose: { scopes: needs('propose'), run: (api) => api.propose() },
+  checks: { scopes: needs('read_problems'), run: (api) => api.checks() },
+  settings: { scopes: needs('read_problems'), run: (api) => api.settings() },
+  // 含模板的全文，但不含题目。
+  preset: { scopes: needs('read_problems'), run: (api) => api.preset() },
+  git: { scopes: needs('read_problems'), run: (api) => api.git() },
+  'git-versions': { scopes: needs('read_problems'), run: (api) => api.gitVersions() },
+  'git-diff': { scopes: needs('read_content'), run: (api) => api.gitDiff() },
+  'contest-analysis': { scopes: needs('read_scores'), run: (api) => api.contestAnalysis() },
+  ...Object.fromEntries(Object.keys(ACTIONS).flatMap((kind) => {
+    const rule = openAction(kind)
+    return rule === undefined ? [] : [[kind, { scopes: (request: JsonRecord) => scopesOf(kind, request), run: (api: ExternalApi) => api.action(rule) }]]
+  })),
+}
+
+/** 核对令牌能不能发出这个请求。 */
+function requireAllowed(token: ApiToken, root: string, operation: Operation, request: JsonRecord): void {
+  if (isExpired(token)) throw new ApiFailure('token-expired', `令牌「${token.name}」已过期，请重新签发`)
+  if (!isForRoot(token, root)) throw new ApiFailure('scope', `令牌「${token.name}」只能用于 ${token.root}，不能用于 ${root}`)
+  const missing = operation.scopes(request).filter((scope) => !token.scopes.includes(scope))
+  if (missing.length > 0) throw new ApiFailure('forbidden', `令牌「${token.name}」没有这项权限：${missing.map((scope) => `${scope}（${SCOPES[scope]}）`).join('；')}`)
+}
+
+/** 写进调用记录的对象：只取名称，不记登录信息、全文与输出。 */
+function targetOf(request: JsonRecord): string {
+  const parts = ['dir', 'dirs', 'problems', 'contest', 'id', 'ids', 'connection', 'place', 'topic', 'tag', 'group'].flatMap((field) => {
+    const values = [request[field]].flat().filter((value) => typeof value === 'string' || typeof value === 'number')
+    return values.length === 0 ? [] : [`${field}=${values.slice(0, 20).join(',')}${values.length > 20 ? `…共 ${values.length} 个` : ''}`]
+  })
+  return parts.join(' ').slice(0, 500)
+}
+
+/**
+ * 执行一次对外接口的调用。任何失败都写在回答里，不抛出异常。
+ * @param secret - 访问令牌；没有时不限制，也不记录。空字符串算作无效的令牌，不能当作没有。
+ */
+export async function callExternalApi(service: WorkbenchService, name: string | undefined, input: string, secret?: string): Promise<ApiAnswer> {
   const answer = ({ ok = true, error, message = '', ...rest }: Result): ApiAnswer => ({ api: API_VERSION, ok, ...(ok ? {} : { error: error ?? 'failed' }), message, ...rest })
-  try {
+  const tokens = secret === undefined ? undefined : new ApiTokens(service.homeDir)
+  let token: ApiToken | undefined
+  let target = ''
+  const call = async (): Promise<ApiAnswer> => {
+    if (tokens !== undefined) {
+      token = tokens.find(secret!)
+      if (token === undefined) throw new ApiFailure('token', '访问令牌不正确或已撤销。请重新签发，或去掉环境变量 AHO_API_TOKEN')
+    }
     const operation = name !== undefined && Object.hasOwn(OPERATIONS, name) ? OPERATIONS[name]! : undefined
-    if (operation === undefined) throw usage(`${name === undefined ? '缺少接口名称' : `没有这个接口：${name}`}，可选 ${Object.keys(OPERATIONS).join('、')}`)
+    if (operation === undefined) {
+      const reason = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name as keyof typeof ACTIONS] : undefined
+      throw usage(typeof reason === 'string' ? `${name} 不对外开放：${reason}` : `${name === undefined ? '缺少接口名称' : `没有这个接口：${name}`}，可选 ${Object.keys(OPERATIONS).join('、')}`)
+    }
     let request: unknown
     try {
       request = input.trim() === '' ? {} : JSON.parse(input.replace(/^\uFEFF/, ''))
@@ -517,9 +779,19 @@ export async function callExternalApi(service: WorkbenchService, name: string | 
       throw usage('标准输入不是有效的 JSON')
     }
     if (!isRecord(request)) throw usage('请求应为 JSON 对象')
-    return answer(await operation(new ExternalApi(service, request)))
-  } catch (error) {
+    target = targetOf(request)
+    if (token !== undefined) requireAllowed(token, service.rootDir, operation, request)
+    return answer(await operation.run(new ExternalApi(service, name!, request, token)))
+  }
+  const result = await call().catch((error: unknown) => {
     const code = error instanceof ApiFailure ? error.code : error instanceof BadRequestError ? 'usage' : 'failed'
     return answer({ ok: false, error: code, message: error instanceof Error ? error.message : String(error) })
+  })
+  try {
+    tokens?.record({ token: token?.id ?? null, name: token?.name ?? null, operation: (name ?? '').slice(0, 80), target, result: result.ok ? (result.stage === 'preview' ? 'preview' : 'ok') : result.error! })
+  } catch (error) {
+    // 操作已经执行，不能因为记录失败而报告失败，否则调用方会重试。
+    console.error(`[WARN] 没有写入调用记录：${error instanceof Error ? error.message : String(error)}`)
   }
+  return result
 }

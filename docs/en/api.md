@@ -1,12 +1,13 @@
 # External interface
 
-This page explains how other programs use AlgoHone: picking problems, reading problem data, publishing problems, creating contests, and embedding the panel in their own page. You do not need it if you only create problems in AlgoHone.
+This page explains how other programs use AlgoHone: picking problems, reading problem data, publishing problems, creating contests, using the other features of the panel, limiting permissions with access tokens, and embedding the panel in their own page. You do not need it if you only create problems in AlgoHone.
 
 ## Compatibility
 
 - The commands, fields, values, environment variable, and addresses described on this page are stable. New interfaces, fields, and values may be added, but nothing is renamed, removed, or given another meaning.
 - If an incompatible change cannot be avoided, `api` in the answers goes up by one and the changelog says so. It is now `1`.
 - Callers should ignore fields they do not know. `message` and `output` are for people, in Chinese, and may change at any time, so do not parse them.
+- `result` and `preview` come straight from the panel. Their structure may change between versions and is not part of this promise. They are suited for showing to the user, and programs that read them must tolerate missing fields.
 - There is no such promise for the panel's own HTTP interface, for the output of other `algohone` commands, or for where problem files other than `spec.json` are stored.
 
 ## How to call it
@@ -29,21 +30,62 @@ echo '{"problems": ["apple"]}' | algohone api problems --root <工作台根目�
 | `changed` | The confirmation code is invalid, or something changed after the dry run. Nothing was executed, and the answer is a new dry run | 1 |
 | `needs-accept` | Something still has to be named in `accept`. Nothing was executed, and the answer is a new dry run | 1 |
 | `failed` | The execution failed, possibly after part of it was done. Go by `status` and `message` of each problem | 1 |
+| `token` | The [access token](#access-tokens) is wrong or has been revoked | 1 |
+| `token-expired` | The access token has expired | 1 |
+| `forbidden` | The access token does not have this permission | 1 |
+| `scope` | Outside what the access token covers, for example another workbench root | 1 |
 
 Older versions have no `api` command. They exit with code 2 and print nothing on standard output. Call `info` first to find out whether it is available.
 
 ## Dry run, then confirm
 
-`publish` and `create-contest` write to the judge, so both take two steps:
+`publish` and `create-contest` write to the judge, so both take two steps. So do the [other features of the panel](#other-features-of-the-panel) that are marked as needing confirmation:
 
 1. Without `confirm`, only a dry run is done. In the answer, `stage` is `preview` and `confirm` is a confirmation code.
 2. Show the dry run to the user. Once they agree, send the same request again with `confirm`. After the execution, `stage` is `done`.
 
 The caller must let the user see the dry run and confirm it in person. It must not send the code back automatically.
 
-- A code is valid for one hour and works once. Retrying after a timeout or interruption does not publish twice. Do a new dry run, and check the judge first.
+- A code is valid for one hour and works once, only for the same interface, the same request, and the same access token. Retrying after a timeout or interruption does not publish twice. Do a new dry run, and check the judge first.
 - If the request, the local problems, or the online content differ from the dry run, nothing is executed and a new dry run is returned.
 - `confirm` is `null` when nothing can be executed or nothing needs to be.
+
+## Access tokens
+
+When another program or an agent uses the interface, you can give it an access token that limits what it can do. Without a token nothing is limited or logged.
+
+```bash
+algohone token create --root <工作台根目录>
+```
+
+1. Run the command above in a terminal yourself and enter the name, the permissions, and how long the token is valid. Tokens can only be issued this way. Other programs cannot do it for you, and an existing token cannot be used to issue another.
+2. The token is shown only once, and AlgoHone keeps only its hash. Give it to the caller in the environment variable `AHO_API_TOKEN`. Do not write it into project files, logs, or command arguments.
+3. `algohone token` lists the tokens, `algohone token revoke <编号>` revokes one immediately, and `algohone token log` shows recent calls.
+
+| Permission | What it allows |
+|---|---|
+| `read_problems` | Read the problem list, check results, topics, contest plans, connections, settings, and version history, without the full text of statements and code |
+| `read_content` | Read the full text of statements, editorials, code, and changes |
+| `edit_problems` | Create and import problems, change difficulty, tags, and statement settings, and save review results |
+| `run_checks` | Check, judge, verify, stress test, and measure speed |
+| `build` | Build packages, contest material, and statements for blind reviews |
+| `manage_contests` | Create, change, and delete contest plans |
+| `publish` | Compare, publish, and update problems on a judge |
+| `create_contest` | Create contests on a judge |
+| `read_scores` | Fetch and analyze contest results |
+| `manage_settings` | Change template presets, topics, the contest series, and judging settings |
+| `manage_git` | Save, restore, and push problem versions, and change where they are kept |
+| `propose` | Hand in suggestions, which the user accepts or rejects in the panel |
+
+- A token works only for the workbench root it was issued for. It is valid for 30 days by default, or 7 days if it allows writing, and can also be issued without expiry.
+- Permissions added in later versions are not given to existing tokens.
+- If `AHO_API_TOKEN` is set but invalid or empty, every interface refuses to run. It is not treated as if there were no token.
+- With a token, publishing and similar operations still take a [dry run and then confirmation](#dry-run-then-confirm).
+- Every call with a token is logged with the time, the name of the token, the interface, the target, and the result, including refused calls. Tokens, passwords, and code are not logged.
+- With both `edit_problems` and `run_checks`, the program that holds the token can change programs in a problem and run them.
+
+Tokens prevent mistakes and leave a record. They do not protect against malicious programs on your computer: a program that runs under your account can read and write these files directly.
+They also limit only `algohone api`, not the other `algohone` commands.
 
 ## Login
 
@@ -75,7 +117,21 @@ If there are not enough problems, the exit code is 1 and nothing is saved. If th
 
 ## `info`
 
-Returns the AlgoHone `version`, the workbench `root`, and the names of the available `operations`.
+Returns the AlgoHone `version`, the workbench `root`, and the names of the available `operations`. With a token, `operations` lists only what the token can use.
+`token` describes the access token in use: `id`, `name`, `scopes`, `root`, and `expiresAt`, which is `null` if it does not expire. Without a token, `token` is `null`. This interface needs no permission.
+
+## Permissions of each interface
+
+| Interface | Permission |
+|---|---|
+| `topics`, `contests`, `connections`, `places` | `read_problems` |
+| `problems` | `read_problems`, and also `read_content` when `content` is `true` |
+| `pick` | `read_problems`, and also `manage_contests` with `save` |
+| `publish` | `publish` |
+| `create-contest` | `create_contest` |
+| `propose` | `propose` |
+
+The permissions of the others are listed in [Other features of the panel](#other-features-of-the-panel).
 
 ## `problems`
 
@@ -197,6 +253,130 @@ After success, `created` has the `id` and `url` of the contest.
 - SyncOJ sessions cannot be created this way. Create them in its admin pages.
 - For whether contestants can see the new contest, and what happens if adding a problem fails halfway, see [Create the contest](contests.md#create-the-contest).
 
+## `pick`
+
+The same as the command `algohone pick`, with the criteria in JSON, so that it can be used with a token.
+
+| Request | Effect |
+|---|---|
+| `groups` | The criteria of each group, required: the number of problems `count`, the difficulty as `min` and `max` or as the name of a `level`, and `tags`, of which a problem needs at least one |
+| `repeat` | `true` allows problems that are already in another contest plan |
+| `save` | A contest title. If enough problems are found, they are saved as a new contest plan |
+
+The answer has the fields listed in [Pick by criteria](#pick-by-criteria). If there are not enough problems, `error` is `failed` and nothing is saved.
+
+## `propose`
+
+Hands in suggestions, which are written only after the user [confirms them in the panel](panel.md#confirm-suggestions-from-an-agent). The request has `kind`, `items`, and optionally `note`, written as for the MCP tool `algohone_propose`.
+In the answer, `kept` is the number of suggestions saved, and `same` the number left out because they change nothing.
+
+## Other features of the panel
+
+Most features of the panel can be called too. The tables below list the names and fields. Problems are paths relative to the workbench root, and `?` marks what can be left out.
+The answer has `output`, and the `id` of an item that was created or changed. Everything else is in `result`. A call returns only when it has finished, which can take tens of minutes for verification and batch checking.
+Interfaces marked as needing confirmation take a [dry run and then confirmation](#dry-run-then-confirm). What would be affected is in `preview`.
+
+### Read
+
+| Interface | Request | Effect | Permission |
+|---|---|---|---|
+| `checks` | `dir` | The last result of each check of a problem, and whether something changed since | `read_problems` |
+| `settings` | | The list of template presets, and the settings for retests, timeouts, reference machines, and batch checking | `read_problems` |
+| `preset` | `id?` | The settings and templates of a template preset, by default the one in use | `read_problems` |
+| `git` | | The repository that holds the versions, and unsaved changes of each problem | `read_problems` |
+| `git-versions` | `dir` | The saved versions of a problem | `read_problems` |
+| `git-diff` | `dir`, `version?` | What a version changed, by default the unsaved changes | `read_content` |
+| `similar` | `dir` | The text and the websites for a duplicate search. Nothing is sent | `read_content` |
+| `review` | `dir`, `items?`, `report?` | The last review result. With `items` it returns the review instructions, with `report` it saves a result | `read_content`, and also `edit_problems` to save |
+| `doctor` | | Check the environment | `read_problems` |
+| `oj-test` | `connection` | Whether the address of the judge can be reached, without logging in | `read_problems` |
+| `contest-analysis` | `id` | The last post-contest analysis of a contest plan | `read_scores` |
+| `contest-analyze` | `id`, and `table` or `connection`, `contest`, `login?` | Analyze a score sheet, or fetch the results from the judge first. `table` has `name` and Base64 `data`, and `contest` is the ID or address of the contest on the judge | `read_scores` |
+
+### Check and package
+
+| Interface | Request | Effect | Permission |
+|---|---|---|---|
+| `check` | `dir` | Check whether a problem is complete | `run_checks` |
+| `judge` | `dir`, `source?`, `timeLimitMs?` | Judge locally, by default the model solution | `run_checks` |
+| `verify` | `dir` | Verify the solutions | `run_checks` |
+| `validate` | `dir` | Check every input with the validator | `run_checks` |
+| `stress` | `dir`, `source?`, `rounds?` | Stress testing | `run_checks` |
+| `batch-check` | `dirs`, `steps`, `rerun?` | Batch checking. `steps` can have `data`, `validate`, `verify`, `stress`, `check` | `run_checks`. With `data` it overwrites existing data, so it also needs `edit_problems` and confirmation |
+| `speed-check` | | Measure the speed of this computer | `run_checks` |
+| `build` | `dir`, `target` | Build a package. `target` is the same as `--target` of `algohone build` | `build` |
+| `batch-build` | `dirs`, `target` | Build packages of several problems | `build` |
+| `contest-build` | `id` | Build a whole contest | `build` |
+| `batch-contest-build` | `ids` | Build several contests | `build` |
+| `contest-solutions` | `id` | Export the merged editorials of a contest | `build` |
+| `blind-export` | `dirs` | Export statements for a blind review | `build` |
+
+### Problems and contest plans
+
+| Interface | Request | Effect | Permission | Confirm |
+|---|---|---|---|---|
+| `problem-create` | `dir`, `title`, `type`, `difficulty?`, `tags`, `timeMs`, `memoryMb` | Create a problem. `type` is `traditional`, `spj`, or `interactive` | `edit_problems` | |
+| `import` | `file` | Import a package. With a token, only files inside the workbench root | `edit_problems` | |
+| `problems-edit` | `dirs`, `difficulty?`, `add?`, `remove?` | Change the difficulty, and add or remove tags | `edit_problems` | Yes |
+| `statement-save` | `dir`, `hide`, `misleading` | The parts a statement leaves out, and whether sample explanations mislead | `edit_problems` | |
+| `tag-settle` | `tag`, `change` | Settle a tag that is not in the topic list | `edit_problems`, `manage_settings` | Yes |
+| `generate` | `dir`, `answersOnly?` | Regenerate the data, or only the answers | `edit_problems`, `run_checks` | Yes |
+| `contest-save` | `id`, `title`, `problems`, `preset?`, `subtitle?`, `level?`, `time?` | Create a contest plan, or change it if the `id` exists | `manage_contests` | |
+| `contest-delete` | `id` | Delete a contest plan. Contests on the judge stay | `manage_contests` | Yes |
+| `oj-compare` | `connection`, `dir`, `pid?`, `place?`, `login?` | Compare the online problem with the local one | `publish` | |
+| `oj-next-ids` | `connection`, `dirs`, `place?`, `login?` | The IDs that new problems would get | `publish` | |
+
+### Settings
+
+All of them need `manage_settings`. With `retag`, `topic-save` and `topic-merge` change the tags of problems and also need `edit_problems`.
+
+| Interface | Request | Effect | Confirm |
+|---|---|---|---|
+| `preset-use` | `id` | Switch to a template preset | |
+| `preset-copy` | `id`, `name` | Copy a template preset | |
+| `preset-rename` | `id`, `name` | Rename it | |
+| `preset-delete` | `id` | Delete a template preset | Yes |
+| `preset-save` | `id`, `item`, `value` | Change one item, or restore its default when `value` is `null`. `item` is `rules`, `parts`, `cover`, `levels`, or the name of a template | Yes |
+| `topic-save` | `preset`, `topic?`, `name`, `aliases`, `difficulty`, `included?`, `group?`, `retag?` | Add a topic, or change the one given in `topic` | Yes |
+| `topic-merge` | `from`, `into`, `retag?` | Merge topics into another one | Yes |
+| `topics-include` | `preset`, `topics`, `included` | Whether new problems may use these topics | |
+| `topic-delete` | `topic` | Delete a topic that the user added | Yes |
+| `topic-group-save` | `group?`, `name`, `color` | Add or change a topic category | |
+| `topic-group-delete` | `group` | Delete a category. Its topics stay | Yes |
+| `topic-group-reset` | | Restore the default categories | Yes |
+| `series-use` | `series` | Choose the contest series | Yes |
+| `retest-save` | `settings` | Settings for automatic retests | |
+| `judging-save` | `settings` | Settings for deciding timeouts | |
+| `machine-use` | `id` | Choose the reference machine. `null` follows the contest series | |
+| `machine-add` | `name`, `result` | Add a speed result from someone else | |
+| `machine-remove` | `id` | Delete a reference machine | Yes |
+| `oj-languages` | `connection`, `login?` | Read the languages of the judge into the language mapping of the connection | |
+| `oj-languages-save` | `connection`, `choice`, `login?` | Change the language mapping. `null` turns it off | Yes |
+
+### Problem versions
+
+All of them need `manage_git`. See [Save problem versions](panel.md#save-problem-versions) for what they do.
+
+| Interface | Request | Effect | Confirm |
+|---|---|---|---|
+| `git-init` | | Start keeping versions | |
+| `git-save` | `dir?`, `dirs?`, `message?`, `data?`, `ignored?` | Save a version, by default of every changed problem | |
+| `git-restore` | `dir`, `version` | Restore an older version of a problem. The current content is saved first | Yes |
+| `git-push` | | Push to the remote repository | Yes |
+| `git-remote` | `url` | Change the remote repository. An empty string turns it off | Yes |
+| `git-move` | `path` | Change where the versions are kept | Yes |
+| `git-copy` | `path` | Keep a second copy of the versions. An empty string stops it | Yes |
+| `git-relocate` | `path` | Copy problems and versions to a new workbench root | Yes |
+
+### What is not available
+
+- Adding, changing, and deleting judge connections: with another address, a remembered password could be sent elsewhere.
+- Logging in, and saving or clearing passwords: a login for one call goes into `login` of the request.
+- Issuing, revoking, and listing access tokens.
+- Connecting and disconnecting agents, and updating the program.
+- Accepting or rejecting suggestions in the panel, and sending instructions to agents.
+- Settings that only affect how the panel looks.
+
 ## Embed the panel
 
 Another program on your computer can put the standalone panel in an `iframe` on its own page. This is not allowed by default. The program that starts the panel has to ask for it:
@@ -276,5 +456,6 @@ When embedded, the panel does not open the first-start guide or the update promp
 
 ## What has been tested
 
+- Access tokens were tested on Linux, not on Windows or macOS.
 - Publishing and creating contests were tested with simulated Hydro and SyncOJ servers. HOJ, DOMjudge, QDUOJ, and UOJ use the same scripts as the panel and were not tested separately through the external interface.
 - Embedding was tested in Chromium on Linux. It was not tested in Firefox, Safari, Windows, or macOS.

@@ -37,6 +37,9 @@ flowchart LR
 | `src/card-report.ts` | 从工具的文本结果中取出卡片要显示的内容 |
 | `src/server.ts` | 独立面板的本机 HTTP 服务与访问控制 |
 | `src/api/external.ts` | 对外接口 `algohone api`：逐个字段转换，预演与确认码 |
+| `src/api/actions.ts` | 面板的每个动作怎样对外开放：权限、字段、是否确认，或不开放的原因 |
+| `src/api/access.ts` | 访问令牌的签发、核对、撤销与调用记录 |
+| `src/client/embed.ts` | 与嵌入面板的网页收发消息：位置、标题与配色 |
 | `src/client/link.ts` | 读取面板地址中要打开的页面 |
 | `src/api/contract.ts` | 面板与宿主共用的接口类型 |
 | `src/api/service.ts`、`routes.ts` | 系统主体与 HTTP 路由 |
@@ -94,6 +97,8 @@ flowchart LR
 - 除 Claude Code 外，各 agent 共用 `.agents/skills/`，避免出现多份同名技能。
 - 发布题目只能由用户在面板或调用 `algohone api` 的程序中看过预演再确认，或明确要求执行脚本。MCP 服务不提供发布工具。
 - `algohone api`、`algohone pick --json`、`AHO_EMBED_ORIGIN` 与面板地址中的参数是对外接口，按 [docs/api.md](../api.md) 的承诺保持兼容。改 `WorkbenchService` 时不能让它们的字段跟着变。
+- 新增面板动作时要在 `src/api/actions.ts` 写明归哪项权限、要不要确认，或为什么不开放，并写进 `docs/api.md`，否则编译或测试不通过。已有的权限名称不能改。
+- 访问令牌不能签发令牌，也不能接触保存的密码、OJ 连接的地址与调用记录。
 - 面板默认不能被嵌入，只接受 `AHO_EMBED_ORIGIN` 给出的本机来源，不能放宽到其他地址。
 - 更新一律经 npm 命令进行，不自行下载或解压。后台更新不能向 MCP 的标准输出写内容。
 - 从 git 检出目录运行时不自动更新。

@@ -8,9 +8,11 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { constants } from 'node:os'
 import { resolve } from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
+import { ApiTokens, isExpired, isReadScope, SCOPES, type ApiToken, type Scope } from './api/access.js'
 import { API_VERSION, callExternalApi } from './api/external.js'
 import { AGENT_IDS, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
 import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './api/harness.js'
@@ -49,6 +51,7 @@ const HELP = `用法：
   algohone preset     [use|copy|rename|delete <预设> [<名称>]]     查看、切换或管理模板预设
   algohone template   [<模板> [<文件>|none]]                       查看、设置或恢复正在使用的预设中的模板
   algohone api        <名称> [--root <目录>]                       供其他程序调用的稳定接口，请求写入标准输入，格式见文档「对外接口」
+  algohone token      [create|revoke <编号>|log] [--json]          管理对外接口的访问令牌，只能在终端中签发
   algohone mcp        [--root <目录>]                              运行 MCP 服务，由 agent 启动
   algohone install    --agent <名称[,名称]|all> [选项]             接入 agent：安装技能并登记 MCP 服务
   algohone uninstall  --agent <名称[,名称]|all> [选项]             断开 agent
@@ -104,6 +107,7 @@ ${AGENT_IDS.map((id) => `  ${id.padEnd(10)}${agentLabel(id)}`).join('\n')}
   AHO_SOLUTION_PYTHON  运行 Python 解法的解释器，默认优先使用 pypy3
   AHO_HOME    系统数据目录，默认 ~/.algohone；已有旧版本的数据目录时沿用它
   AHO_EMBED_ORIGIN  允许嵌入面板的本机网页，写成 http://127.0.0.1:<端口>，默认不允许嵌入
+  AHO_API_TOKEN  对外接口的访问令牌，设置后 algohone api 只能做它允许的事
   AHO_NO_UPDATE  设为 1 时关闭后台的检查与自动更新`
 
 /** 用户输入有误；只打印消息，不打印调用栈。 */
@@ -380,9 +384,76 @@ async function pick(service: WorkbenchService, options: { readonly groups: reado
 async function api(service: WorkbenchService, name: string | undefined): Promise<void> {
   let input = ''
   if (!process.stdin.isTTY) for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk
-  const answer = await callExternalApi(service, name, input)
+  const secret = process.env.AHO_API_TOKEN
+  // 验题会运行题目中的程序，不能让它们从环境变量读到令牌。
+  delete process.env.AHO_API_TOKEN
+  const answer = await callExternalApi(service, name, input, secret)
   console.log(JSON.stringify(answer))
   if (!answer.ok) process.exitCode = answer.error === 'usage' ? 2 : 1
+}
+
+/** 新令牌默认的有效期，天；能写入的短一些。 */
+const TOKEN_DAYS = { read: 30, write: 7 } as const
+const TOKEN_DAYS_LIMIT = 3650
+
+const localTime = (at: string): string => new Date(at).toLocaleString('zh-CN', { hour12: false })
+const tokenStatus = (token: ApiToken): string => (token.revokedAt !== undefined ? `已于 ${localTime(token.revokedAt)} 撤销` : token.expiresAt === undefined ? '不过期' : `${isExpired(token) ? '已过期' : '有效至'} ${localTime(token.expiresAt)}`)
+
+/** 在终端里逐项询问，签发一枚令牌。 */
+async function createToken(tokens: ApiTokens, root: string): Promise<void> {
+  if (setting('AHO_API_TOKEN') !== undefined) throw new UsageError('设置了 AHO_API_TOKEN 时不能签发令牌')
+  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new UsageError('令牌只能由人在终端中签发，请自己打开终端运行 algohone token create')
+  const names = Object.keys(SCOPES) as Scope[]
+  const prompt = createInterface({ input: process.stdin, output: process.stdout })
+  /** 直到写对为止；`read` 返回文字时是错误说明。 */
+  const ask = async <T>(question: string, read: (answer: string) => T | string): Promise<Exclude<T, string>> => {
+    for (;;) {
+      const value = read((await prompt.question(question)).trim())
+      if (typeof value !== 'string') return value as Exclude<T, string>
+      console.log(value)
+    }
+  }
+  prompt.on('SIGINT', () => { prompt.close(); process.exit(130) })
+  try {
+    console.log(`签发一枚访问令牌，交给其他程序调用 algohone api。它只能用于这个工作台根目录：\n  ${root}\n`)
+    const { name } = await ask('名称，写明给谁用：', (answer) => (answer === '' || answer.length > 60 ? '名称应为 1 到 60 个字符' : { name: answer }))
+    console.log(`\n${names.map((scope, index) => `${String(index + 1).padStart(3)}  ${scope.padEnd(16)} ${SCOPES[scope]}`).join('\n')}\n`)
+    const scopes = await ask('允许哪几项，写编号或名称，用逗号隔开：', (answer) => {
+      const chosen = answer.split(/[\s,，、]+/).filter((entry) => entry !== '').map((entry) => names[Number(entry) - 1] ?? names.find((scope) => scope === entry))
+      return chosen.length === 0 || chosen.some((scope) => scope === undefined) ? '没有这一项，请写上面列出的编号或名称' : names.filter((scope) => chosen.includes(scope))
+    })
+    if (scopes.includes('edit_problems') && scopes.includes('run_checks')) console.log('注意：同时允许 edit_problems 与 run_checks 时，拿到令牌的程序可以改题目中的程序并运行它。')
+    const standard = scopes.every(isReadScope) ? TOKEN_DAYS.read : TOKEN_DAYS.write
+    const { days } = await ask(`有效期，天数，0 表示不过期，直接回车为 ${standard}：`, (answer) => {
+      const number = answer === '' ? standard : /^\d+$/.test(answer) ? Number(answer) : -1
+      return number < 0 || number > TOKEN_DAYS_LIMIT ? `请写 0 到 ${TOKEN_DAYS_LIMIT} 的整数` : { days: number === 0 ? undefined : number }
+    })
+    const { secret, token } = tokens.issue({ name, scopes, root, days })
+    console.log(`\n已签发「${token.name}」，编号 ${token.id}，${tokenStatus(token)}，允许 ${scopes.join('、')}。\n\n  ${secret}\n\n令牌只显示这一次。请让调用方从环境变量 AHO_API_TOKEN 读取，不要写进项目文件、日志或命令参数。`)
+  } finally {
+    prompt.close()
+  }
+}
+
+/** 列出、签发或撤销访问令牌，查看调用记录。 */
+async function token([verb, target]: readonly (string | undefined)[], { root, asJson }: { readonly root: string; readonly asJson: boolean }): Promise<void> {
+  const tokens = new ApiTokens(homeDir())
+  if (verb === 'create') return createToken(tokens, root)
+  if (verb === 'revoke') {
+    if (target === undefined) throw new UsageError('缺少编号：algohone token revoke <编号>，用 algohone token 查看')
+    const revoked = tokens.revoke(target)
+    if (revoked === undefined) throw new UsageError(`没有这枚令牌：${target}，用 algohone token 查看编号`)
+    return console.log(`已撤销「${revoked.name}」，立即生效`)
+  }
+  if (verb === 'log') {
+    const calls = tokens.calls(200)
+    if (asJson) return console.log(JSON.stringify(calls))
+    return console.log(calls.length === 0 ? '还没有使用令牌的调用' : calls.map((call) => `${localTime(call.at)}  ${call.name ?? '无效的令牌'}  ${call.operation}  ${call.result}${call.target === '' ? '' : `  ${call.target}`}`).join('\n'))
+  }
+  if (verb !== undefined) throw new UsageError(`未知的操作：${verb}，可选 create / revoke / log`)
+  const list = tokens.list()
+  if (asJson) return console.log(JSON.stringify(list))
+  console.log(list.length === 0 ? '还没有签发令牌。用 algohone token create 签发' : list.map((entry) => `${entry.id}  ${entry.name}  ${tokenStatus(entry)}\n          ${entry.scopes.join('、')}\n          ${entry.root}`).join('\n'))
 }
 
 /** `algohone config` 的名称与设置字段的对应关系。 */
@@ -518,7 +589,7 @@ async function main(argv: string[]): Promise<void> {
   const { values, positionals } = parsed
   if (values.version) return console.log(packageVersion())
   if (values.help || positionals.length === 0) return console.log(HELP)
-  const limit = positionals[0] === 'pick' ? Infinity : positionals[0] === 'preset' ? 4 : positionals[0] === 'config' || positionals[0] === 'template' || positionals[0] === 'inbox' ? 3 : isProblemCommand(positionals[0]) || positionals[0] === 'similar' || positionals[0] === 'review' || positionals[0] === 'series' || positionals[0] === 'propose' || positionals[0] === 'api' ? 2 : 1
+  const limit = positionals[0] === 'pick' ? Infinity : positionals[0] === 'preset' ? 4 : positionals[0] === 'config' || positionals[0] === 'template' || positionals[0] === 'inbox' || positionals[0] === 'token' ? 3 : isProblemCommand(positionals[0]) || positionals[0] === 'similar' || positionals[0] === 'review' || positionals[0] === 'series' || positionals[0] === 'propose' || positionals[0] === 'api' ? 2 : 1
   if (positionals.length > limit) throw new UsageError(`多余的参数：${positionals.slice(limit).join(' ')}`)
   for (const dir of [values.project, values.root ?? setting('AHO_ROOT')]) {
     if (dir && !existsSync(dir)) throw new UsageError(`目录不存在：${dir}`)
@@ -552,6 +623,7 @@ async function main(argv: string[]): Promise<void> {
       return pick(service(), { groups: positionals.slice(1).map(parseGroup), repeat: values.repeat === true, title: values.save, asJson })
     }
     case 'api': return api(service(), positionals[1])
+    case 'token': return token(positionals.slice(1), { root: service().rootDir, asJson })
     case 'similar': {
       if (positionals[1] === undefined) throw new UsageError('缺少题目目录：algohone similar <题目目录>')
       return similar(service(), positionals[1], asJson)
