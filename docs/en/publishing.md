@@ -9,7 +9,6 @@ In the commands, `apple` is a problem directory. For `<skill-dir>`, see [Where t
 |---|---|---|
 | Hydro | Supported | Panel or script |
 | HOJ | Supported | Panel or script |
-| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
 | AlgoGauge | Supported, native format | Panel or script, or import manually in the AlgoGauge admin site |
 | DOMjudge, QDUOJ, UOJ Community Edition | Supported, with differences | Panel or script, or import manually on the judge's website |
 | HUSTOJ, Luogu, DMOJ | Supported, with differences | Import manually on the judge's website |
@@ -23,7 +22,8 @@ see the [comparison table in the generator notes](../../skills/algohone/generato
 |---|---|
 | Hydro 5.1.5 and 4.19.1, HOJ | Publishing, comparing, updating, and creating contests on locally hosted instances, not on production sites |
 | HOJ teams | Publishing, comparing, updating, and creating contests in a team on a locally hosted instance (April 2024 version). No submissions were judged |
-| AlgoGauge | Packages on a 0.6.0 test instance |
+| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
+| AlgoGauge | Packages on a 0.6.0 test instance, publishing problems on a locally hosted 0.16.0 |
 | DOMjudge 9.0.3, QDUOJ, UOJ Community Edition | Publishing, comparing, updating, and creating contests on locally hosted instances. QDUOJ and UOJ were images from 2021 and 2019. Not verified on production sites |
 | DMOJ judge 4.1.0 | Packages judged on a locally hosted instance |
 | HUSTOJ, Luogu | Not verified on a real instance |

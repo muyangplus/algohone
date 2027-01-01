@@ -1811,6 +1811,32 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   assert.deepEqual(rest.filter((kind) => !kind.startsWith('git-')), ['oj-languages-save'])
   assert.deepEqual(snapshot(), before, '预演不能改动任何内容')
 
+  // 字段的类型不对是请求有误，不是执行失败。
+  for (const [name, wrong] of [['generate', { dir: 5 }], ['batch-check', { dirs: 'apple', steps: ['data'] }], ['topic-merge', { from: [topic.id], into: topic.id, retag: [1] }], ['topic-merge', { from: [topic.id], into: topic.id, retag: 'apple' }]]) {
+    assert.equal((await call(name, wrong)).error, 'usage', `${name} ${JSON.stringify(wrong)}`)
+  }
+  // 令牌只用于这个根目录，不能借评测运行别处的程序。
+  put(join(home, 'outside.cpp'), 'int main() {}')
+  for (const name of ['judge', 'stress']) {
+    for (const source of [join(home, 'outside.cpp'), '../../outside.cpp']) assert.equal((await call(name, { dir: 'apple', source })).error, 'scope', `${name} ${source}`)
+  }
+  // 文件再多，预演之后的改动也要发现。
+  const many = join(root, 'apple/data/many')
+  mkdirSync(many, { recursive: true })
+  for (let index = 0; index < 2100; index += 1) writeFileSync(join(many, `${index}.in`), '')
+  const early = (await call('generate', requests.generate)).confirm
+  writeFileSync(join(many, '999.in'), '改了')
+  writeFileSync(join(many, '2099.in'), '改了')
+  assert.equal((await call('generate', { ...requests.generate, confirm: early })).error, 'changed')
+  rmSync(many, { recursive: true })
+
+  // 同时改同一道题，两处改动都要留下。
+  const tagged = (title) => service.act({ kind: 'problems-edit', dirs: ['apple'], add: [title], dryRun: false })
+  const original = readFileSync(join(root, 'apple/spec.json'))
+  await Promise.all(['并行甲', '并行乙', '并行丙'].map(tagged))
+  assert.deepEqual(['并行甲', '并行乙', '并行丙'].filter((tag) => !spec().tags.includes(tag)), [])
+  writeFileSync(join(root, 'apple/spec.json'), original)
+
   const request = requests['problems-edit']
   const code = async () => (await call('problems-edit', request)).confirm
   const first = await code()

@@ -23,6 +23,7 @@
 - **发布**：把题目发布到你自己的 Hydro、HOJ、算衡、DOMjudge、QDUOJ 或 UOJ。除算衡外，还可以核对并更新线上的题目、创建比赛。
 - **办比赛**：按难度与知识点组卷，生成整卷 PDF、样例包与 Lemon 数据，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛，分析比赛的成绩。
 - **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent，用模板预设统一出题习惯，用 git 保存每道题的版本。
+- **对接**：本机的其他程序可以通过[对外接口](docs/api.md)选题、发布题目与创建比赛，用访问令牌限定权限，也可以把面板嵌入自己的页面。
 
 可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot 与 OpenCode，
 也可以脱离 agent，单独使用管理面板或命令行脚本。

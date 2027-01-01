@@ -457,5 +457,5 @@ window.addEventListener('message', (event) => {
 ## 验证情况
 
 - 访问令牌在 Linux 上测试过，没有在 Windows 与 macOS 上测试。
-- 发布与创建比赛用模拟的 Hydro 与算衡测试过，HOJ、DOMjudge、QDUOJ 与 UOJ 与面板使用同一套脚本，没有通过对外接口单独测试。
+- 发布与创建比赛用模拟的 Hydro 与算衡测试过，发布题目还在本地搭建的算衡 0.16.0 上验证过。HOJ、DOMjudge、QDUOJ 与 UOJ 与面板使用同一套脚本，没有通过对外接口单独测试。
 - 嵌入在 Linux 的 Chromium 中实测过。没有在 Firefox、Safari、Windows 与 macOS 上测试。

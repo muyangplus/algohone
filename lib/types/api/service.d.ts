@@ -199,7 +199,10 @@ export declare class WorkbenchService {
     private batchCheck;
     private batchBuild;
     private batchContestBuild;
-    /** What publishing would do to each problem: a dry run for new ones, a comparison for those that were published from here. */
+    /**
+     * What publishing would do to each problem: a dry run for new ones, a comparison for those that were published from here.
+     * One that was deleted on the OJ since is created again under the same id.
+     */
     private batchPublishPlan;
     /** Publish and update what the user confirmed, one problem at a time. New problems are hidden. */
     private batchPublish;

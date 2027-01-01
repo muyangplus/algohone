@@ -457,5 +457,5 @@ When embedded, the panel does not open the first-start guide or the update promp
 ## What has been tested
 
 - Access tokens were tested on Linux, not on Windows or macOS.
-- Publishing and creating contests were tested with simulated Hydro and AlgoGauge servers. HOJ, DOMjudge, QDUOJ, and UOJ use the same scripts as the panel and were not tested separately through the external interface.
+- Publishing and creating contests were tested with simulated Hydro and AlgoGauge servers, and publishing problems also on a locally hosted AlgoGauge 0.16.0. HOJ, DOMjudge, QDUOJ, and UOJ use the same scripts as the panel and were not tested separately through the external interface.
 - Embedding was tested in Chromium on Linux. It was not tested in Firefox, Safari, Windows, or macOS.

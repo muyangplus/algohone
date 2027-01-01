@@ -3243,6 +3243,15 @@ ${CODE_COLORS}
   }
 }
 @container (max-width: 700px) {
+  /* 说明较长时换行，不超出屏幕。 */
+  .aho-check {
+    height: auto;
+    min-height: 32px;
+    white-space: normal;
+  }
+  .aho-check input {
+    flex: none;
+  }
   .aho-dock.is-narrow-only {
     display: block;
   }

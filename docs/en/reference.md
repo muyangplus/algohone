@@ -139,6 +139,8 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/cache/running/` | Open panels and running tasks, used before an update to decide whether to ask or wait |
 | `~/.algohone/retest.json`, `benchmark.json` | Settings for [retesting](checking.md#retesting-after-a-timeout) and [timeouts](checking.md#how-timeouts-are-decided), including the standard environment |
 | `~/.algohone/panel.json`, `guide.json` | Where batch operations and topic groups are shown, how many problems run at once; whether the [guide](panel.md#guide) was shown, and the latest speed comparison |
+| `~/.algohone/appearance.json` | [Colors](panel.md#view-problem-files) of code in the panel |
+| `~/.algohone/passwords.json` | Which logins have a remembered password; on Windows also the passwords, encrypted with DPAPI, see [Remember password](panel.md#remember-password) |
 | `~/.algohone/cache/` | Compiled checkers, interactors, validators, and acceleration core, and the latest update check. Can be deleted at any time |
 | `~/.algohone/templates/`, `presets/`, `presets.json` | [Template presets](presets.md#template-presets): "My preset", other presets you created, and which one is in use |
 | `~/.algohone/machines.json` | [Reference machines](checking.md#reference-machine) you added |

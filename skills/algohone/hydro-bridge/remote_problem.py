@@ -160,6 +160,7 @@ class RemoteProblem:
     def __init__(self, oj, pid, folder, local):
         page = oj.get_problem_page(pid)
         if page is None:
+            problem_diff.missing(pid)
             raise HydroError(f"没有找到题目 {pid}，请先发布，或填写实际编号")
         pdoc = self.pdoc = page["pdoc"]
         if pdoc.get("reference"):
@@ -306,7 +307,8 @@ def update(remote, local, result, delete_extra, scratch):
             for name in batch:
                 archive.write(local.files[DATA][name], name)
         oj.upload_testdata(pid, package)
-    judged = {"时限", "内存限制", "评测类型", "checker", "interactor", "文件读写", "测试点与分值", "评测配置"}
+    # 写在 config.yaml 中的设置
+    judged = {*judge_settings(local.config)[0], "测试点与分值", "评测配置"}
     if any(entry["name"] in judged for entry in changes if entry["area"] in ("设置", "评测", "题面")):
         config = os.path.join(scratch, CONFIG)
         with open(config, "w", encoding="utf-8", newline="\n") as f:
