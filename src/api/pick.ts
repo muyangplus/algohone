@@ -44,7 +44,8 @@ export function factsText({ difficulty, tags }: ProblemEdit['before']): string {
   return `难度 ${difficulty ?? '未填'}，${tags.length === 0 ? '没有知识点' : tags.join('、')}`
 }
 
-const isReady = (problem: ProblemEntry): boolean => problem.stages.every((stage) => stage.done || !REQUIRED_STAGES.includes(stage.label))
+/** Whether a problem can be picked: its statement, reference solution and data are there. */
+export const isReady = (problem: Pick<ProblemEntry, 'stages'>): boolean => problem.stages.every((stage) => stage.done || !REQUIRED_STAGES.includes(stage.label))
 
 /** Names are compared without case and spaces, so that `KMP` and `kmp` are one topic. */
 export const foldTopic = (name: string): string => name.replace(/\s+/g, '').toLowerCase()

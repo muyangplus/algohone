@@ -79,6 +79,7 @@ npx @muyangplus/algohone panel
 | [打包与发布](docs/publishing.md) | 九种 OJ 的支持范围，发布、核对与更新题目 |
 | [管理面板](docs/panel.md) | 九个标签页、agent 内的精简面板与安全限制 |
 | [命令与工具参考](docs/reference.md) | `algohone` 命令、MCP 工具、环境变量、数据位置、脚本索引 |
+| [对外接口](docs/api.md) | 其他程序怎样选题、读取题目资料、发布题目、创建比赛与嵌入面板 |
 | [`spec.json` 字段](docs/spec.md) | 题目配置文件的全部常用字段 |
 | [术语表](docs/glossary.md) | 文档与面板中反复出现的名称 |
 | [常见问题](docs/faq.md) | 安装、评测、打包与发布中的常见报错 |

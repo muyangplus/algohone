@@ -24,6 +24,7 @@ publish_contest.py —— 在 HOJ 上创建比赛，并加入已经发布的题�
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -102,6 +103,7 @@ def publish(args, start):
             place.add_contest_problem(cid, key, letter(index))
         except HojError as e:
             sys.exit(f"[error] 比赛已创建（id={cid}），但加入题目 {pid} 失败，之后的题目未加入。请到 HOJ 后台补齐: {e}")
+    print("[contest] " + json.dumps({"id": str(cid), "url": f"{oj.base}/contest/{cid}"}))
     print(f"[ok] 已创建比赛: {oj.base}/contest/{cid}  id={cid}")
     if not args.visible:
         print("[note] 比赛目前对选手隐藏，核对后请在%s打开可见" % ("团队的比赛管理中" if args.gid else " HOJ 后台"))

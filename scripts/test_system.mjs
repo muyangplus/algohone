@@ -1663,6 +1663,41 @@ test('按条件组卷：难度、知识点、分组、是否允许重复与保�
   for (const args of [[], ['x'], ['0'], ['1:9-2'], ['1:11'], ['1', '--save', ' ']]) assert.equal(run('pick', ...args).code, 2, args.join(' '))
 })
 
+test('对外接口：命令行读写 JSON，导出题目资料与知识点', (t) => {
+  const { home, env } = sandbox(t)
+  const root = workspace(home)
+  const api = (name, request, text = JSON.stringify(request ?? {})) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'api', ...(name === undefined ? [] : [name]), '--root', root], { cwd: home, env, encoding: 'utf8', input: text })
+    assert.equal(stderr, '')
+    const answer = JSON.parse(stdout)
+    assert.deepEqual([answer.api, status], [1, answer.ok ? 0 : answer.error === 'usage' ? 2 : 1])
+    return answer
+  }
+  const info = api('info', undefined, '')
+  assert.equal(info.root, root)
+  for (const name of info.operations) assert.ok(readFileSync(join(ROOT, 'docs/api.md'), 'utf8').includes(`## \`${name}\``), `docs/api.md 没有写到 ${name}`)
+  for (const [name, text] of [[undefined, ''], ['nope', ''], ['info', '{'], ['info', '[]'], ['topics', '{"x":1}'], ['problems', '{"problems":["../ws"]}']]) assert.equal(api(name, undefined, text).error, 'usage', text)
+
+  const dir = join(root, 'apple')
+  const spec = json(join(dir, 'spec.json'))
+  put(join(dir, 'spec.json'), JSON.stringify({ ...spec, tags: ['堆'], solutions: [...spec.solutions, { source: '../secret.cpp' }, { source: 'missing.cpp' }] }))
+  put(join(root, 'secret.cpp'), 'secret')
+  const [problem] = api('problems', { problems: ['apple'], content: true }).problems
+  assert.deepEqual([problem.dir, problem.tags, problem.topics, problem.ready], ['apple', ['堆'], ['二叉堆'], true])
+  assert.equal(problem.statementText, readFileSync(join(dir, 'problem.md'), 'utf8'))
+  assert.deepEqual(problem.solutions.map(({ path, role }) => [path, role]), [['std/std.cpp', 'std'], ['brute.cpp', 'brute'], ['wrong_int.cpp', 'wrong'], ['wrong_scan.cpp', 'wrong']])
+  assert.equal(problem.solutions[0].code, readFileSync(join(dir, 'std/std.cpp'), 'utf8'))
+  assert.ok(!('statementText' in api('problems').problems[0]))
+  const topics = api('topics')
+  assert.ok(topics.topics.find(({ name }) => name === '二叉堆').aliases.includes('堆') && topics.levels.length > 0)
+})
+
+test('嵌入面板：只接受本机网页的来源', async () => {
+  const { embedOrigin } = await import(pathToFileURL(join(ROOT, 'lib/server.js')))
+  assert.equal(embedOrigin('http://127.0.0.1:8123'), 'http://127.0.0.1:8123')
+  for (const value of [undefined, '', '*', 'http://127.0.0.1', 'http://127.0.0.1:0', 'http://127.0.0.1:65536', 'http://127.0.0.1:80/', 'http://127.0.0.1:80 *', 'http://127.0.0.1:80\n', 'https://127.0.0.1:80', 'http://localhost:80', 'http://evil.example:80']) assert.equal(embedOrigin(value), undefined, value)
+})
+
 test('题目列表：按题名、难度与知识点搜索和筛选', async () => {
   const { chosenTopics, countGroups, fittingTags, indexProblems, levelOf, matches, sameName, UNLEVELED, UNRATED } = await import(pathToFileURL(join(ROOT, 'lib/api/filter.js')))
   const levels = [{ name: '入门级', min: 0, max: 5 }, { name: '提高级', min: 6, max: 8 }]
@@ -1948,7 +1983,7 @@ test('MCP：根目录取自客户端 roots，主目录下启动时要求指定',
 test('独立面板：令牌、Host 与来源校验，以及环境接入', async (t) => {
   const { home, env } = sandbox(t)
   const root = workspace(home)
-  const child = spawn(process.execPath, [CLI, 'panel', '--no-open', '--root', root], { cwd: home, env, stdio: ['ignore', 'pipe', 'inherit'] })
+  const child = spawn(process.execPath, [CLI, 'panel', '--no-open', '--root', root], { cwd: home, env: { ...env, AHO_EMBED_ORIGIN: 'http://127.0.0.1:8123' }, stdio: ['ignore', 'pipe', 'inherit'] })
   t.after(() => child.kill())
   const url = await new Promise((done) => {
     createInterface({ input: child.stdout }).on('line', (line) => { if (line.includes('http')) done(new URL(/http\S+/.exec(line)[0])) })
@@ -1972,7 +2007,9 @@ test('独立面板：令牌、Host 与来源校验，以及环境接入', async 
   const login = await hit(url.pathname + url.search)
   assert.equal(login.status, 303)
   const cookie = login.headers['set-cookie'][0].split(';')[0]
-  assert.equal((await hit('/', { headers: { cookie } })).status, 200)
+  const page = await hit('/', { headers: { cookie } })
+  assert.equal(page.status, 200)
+  assert.match(page.headers['content-security-policy'], /frame-ancestors http:\/\/127\.0\.0\.1:8123;/)
   assert.equal((await hit('/panel.js', { headers: { cookie } })).status, 200)
   assert.equal((await hit('/', { headers: { cookie, host: `evil.example:${url.port}` } })).status, 403)
   const state = JSON.parse((await hit('/algohone/api/state', { headers: { cookie } })).text).value

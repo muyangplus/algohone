@@ -18,6 +18,7 @@ import { readLogin } from '../lib/api/login-text.js'
 import { suggestLanguages } from '../lib/api/languages.js'
 import { assignIds, detectRule } from '../lib/api/numbering.js'
 import { verifiedState } from '../lib/api/flow.js'
+import { callExternalApi } from '../lib/api/external.js'
 import { WorkbenchService } from '../lib/api/service.js'
 
 // 其他检查可能同时运行，不让机器正忙影响验题的结论。
@@ -2029,4 +2030,93 @@ test('manage_hoj：不把管理员密码写给其他用户，比赛参数完整�
   // 更新时只发送给出的字段，否则没写的赛制、标签颜色会被改掉
   assert.deepEqual(dryRun('contest-update', '--id', '3', '--title', 'T'), { id: 3, title: 'T' })
   assert.deepEqual(dryRun('tag-update', '--tid', '3', '--name', 'N'), { id: 3, name: 'N' })
+})
+
+/** 每次调用都用新的服务对象，与每次运行一个 `algohone api` 进程相同。 */
+function external(home) {
+  return (name, request = {}) => callExternalApi(new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: new ProcessCredentials() }), name, JSON.stringify(request))
+}
+
+test('对外接口：预演给出确认码，只能用一次，内容有变化时不发布', async (t) => {
+  const { home, connect } = workbench(t)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  const call = external(home)
+  const login = { password: SECRET }
+  const publish = (request = {}) => call('publish', { connection: 'oj', problems: ['apple'], login, ...request })
+
+  assert.deepEqual((await call('connections')).connections.map(({ id, oj: kind, signedIn, rules }) => [id, kind, signedIn, rules]), [['oj', 'hydro', false, ['oi', 'ioi', 'acm']]])
+  assert.equal((await publish({ login: undefined })).error, 'login')
+  assert.equal((await publish({ login: { password: 'x' } })).error, 'login')
+  assert.equal((await publish({ hiden: true })).error, 'usage')
+
+  const first = await publish()
+  assert.deepEqual([first.ok, first.stage, first.items[0].change, first.items[0].pid], [true, 'preview', 'create', 'P1001'], JSON.stringify(first))
+  assert.match(first.confirm, /^[0-9a-f]{16}$/)
+  assert.equal(oj.problems.size, 0, '预演不写入')
+
+  revise(home)
+  const changed = await publish({ confirm: first.confirm })
+  assert.deepEqual([changed.ok, changed.error, oj.problems.size], [false, 'changed', 0])
+  assert.equal((await publish({ confirm: first.confirm })).error, 'changed', '用过的确认码作废')
+  const done = await publish({ confirm: changed.confirm })
+  assert.deepEqual([done.ok, done.stage, done.items[0].status, done.items[0].pid], [true, 'done', 'ok', 'P1001'], JSON.stringify(done))
+  assert.equal(oj.problems.get('P1001').hidden, true)
+  const requests = oj.requests.filter((line) => line.startsWith('POST') && line.includes('import')).length
+  assert.equal((await publish({ confirm: changed.confirm })).ok, true)
+  assert.equal(oj.requests.filter((line) => line.startsWith('POST') && line.includes('import')).length, requests, '重复确认不会再发布一次')
+  const same = await publish()
+  assert.deepEqual([same.ok, same.items[0].change, same.confirm], [true, 'same', null])
+
+  const [problem] = (await call('problems')).problems
+  assert.deepEqual(problem.publications.map(({ connection, oj: kind, pid, place }) => [connection, kind, pid, place]), [['oj', 'hydro', 'P1001', null]])
+  assert.ok(![...savedTexts(home), JSON.stringify([first, changed, done])].some((text) => text.includes(SECRET)), '密码不写入文件与回答')
+
+  // 线上在预演之后被别人改了。
+  writeFileSync(join(home, 'ws/apple/problem.md'), `${readFileSync(join(home, 'ws/apple/problem.md'), 'utf8')}\n再改。\n`)
+  const update = await publish()
+  assert.equal(update.items[0].change, 'update')
+  oj.problems.get('P1001').title = '别人改的'
+  assert.equal((await publish({ confirm: update.confirm })).error, 'changed')
+  assert.equal(oj.problems.get('P1001').title, '别人改的')
+})
+
+test('对外接口：创建比赛先预演，回答中有比赛的编号与网址', async (t) => {
+  const { home, service, connect } = workbench(t)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  await contestPlan(home, service)
+  oj.problems.set('T1', { docId: 11 }).set('T2', { docId: 22 })
+  const call = external(home)
+  const create = (request = {}) => call('create-contest', { connection: 'oj', contest: 'spring', start: '2026-03-01T08:30', hours: 3.5, rule: 'oi', login: { password: SECRET }, ...request })
+  assert.equal((await create({ contest: 'nope' })).error, 'usage')
+  assert.equal((await create({ rule: 'x' })).error, 'usage')
+  const preview = await create()
+  assert.deepEqual(preview.problems, [{ problem: 'pear', pid: 'T2', published: false }, { problem: 'fig', pid: 'T1', published: false }], JSON.stringify(preview))
+  assert.equal((await create({ confirm: preview.confirm, hours: 4 })).error, 'changed', '参数与预演时不同')
+  assert.equal(oj.contests.length, 0)
+  const again = await create()
+  const both = await Promise.all([create({ confirm: again.confirm }), create({ confirm: again.confirm })])
+  assert.deepEqual(both.map(({ ok }) => ok).sort(), [false, true], JSON.stringify(both))
+  assert.equal(oj.contests.length, 1, '同一个确认码只创建一场')
+  const { created } = both.find(({ ok }) => ok)
+  assert.deepEqual(created, { id: 'c1', url: `${oj.base}/d/system/contest/c1` })
+})
+
+test('对外接口：SyncOJ 列出场次，覆盖与进行中的场次要另外写明', async (t) => {
+  const { home, service, connect } = workbench(t)
+  const oj = await syncoj(t, home)
+  await connect({ kind: 'syncoj', base: oj.base })
+  await contestPlan(home, service)
+  const call = external(home)
+  const login = { token: TOKEN }
+  assert.equal((await call('places', { connection: 'oj', login: { password: SECRET } })).error, 'usage')
+  assert.deepEqual((await call('places', { connection: 'oj', login })).places.map(({ id, name }) => [id, name]), [[3, '春季赛'], [4, '期中'], [5, '期末']])
+  const publish = (request) => call('publish', { connection: 'oj', place: 4, contest: 'spring', login, ...request })
+  const preview = await publish({})
+  assert.deepEqual([preview.needs, preview.items.map(({ problem, change }) => [problem, change])], [['running'], [['pear', 'create'], ['fig', 'create']]], JSON.stringify(preview))
+  const refused = await publish({ confirm: preview.confirm })
+  assert.deepEqual([refused.error, oj.applied.length], ['needs-accept', 0])
+  const done = await publish({ confirm: refused.confirm, accept: ['running'] })
+  assert.deepEqual([done.ok, done.items.map(({ status }) => status), oj.applied.length], [true, ['ok', 'ok'], 1], JSON.stringify(done))
 })

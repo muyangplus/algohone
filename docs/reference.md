@@ -24,6 +24,7 @@
 | `algohone build <题目目录> [--target <OJ>] [--json]` | 打包，默认打包 Hydro 与 HOJ |
 | `algohone import <题目包> [--root <目录>] [--json]` | [导入](authoring.md#导入已有题目) Hydro、HOJ 或 Polygon 题目包，每道题新建一个目录 |
 | `algohone pick <条件>… [--repeat] [--save <比赛标题>] [--root <目录>] [--json]` | [按条件选题](contests.md#按条件选题)组卷，可以保存为比赛计划 |
+| `algohone api <名称> [--root <目录>]` | 供其他程序调用的稳定接口，请求与回答都是 JSON，见[对外接口](api.md) |
 | `algohone similar <题目目录> [--json]` | 检查查重文字是否脱敏，列出查重网站，不联网，见[原题查重](checking.md#原题查重) |
 | `algohone review <题目目录> [--json]` | 查看上次的审查结果，见[题目审查](checking.md#题目审查) |
 | `algohone inbox wait [--agent <名称>] [--timeout <秒>] [--json]` | 等待[面板发送的指令](panel.md#把指令发送给-agent)，收到后输出并结束，默认最多等 110 分钟 |
@@ -107,6 +108,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `AHO_PYTHON` | `algohone` 使用的 Python 解释器 |
 | `AHO_SOLUTION_PYTHON` | 运行 Python 解法的解释器，默认优先使用 `pypy3`，见[解法的语言](checking.md#解法的语言) |
 | `AHO_HOME` | 系统数据目录，默认 `~/.algohone`；已有旧版本的数据目录时沿用它 |
+| `AHO_EMBED_ORIGIN` | 允许[嵌入面板](api.md#嵌入面板)的本机网页，写成 `http://127.0.0.1:<端口>`，默认不允许嵌入 |
 | `AHO_NO_UPDATE` | 设为 1 时关闭后台的检查与自动更新 |
 | `AHO_IGNORE_BUSY` | 设为 1 时不判断[机器是否正忙](checking.md#机器正忙时)，也不按标准环境换算 |
 | `AHO_NATIVE` | 设为 0 时不使用 C++ 加速内核，评测与对拍的结论不变，只是较慢 |
@@ -129,6 +131,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/inbox/`、`inbox.json` | 从面板[发送给 agent 的指令](panel.md#把指令发送给-agent)与结果，只有当前用户能读取，完成七天后清理；发送前是否确认 |
 | `~/.algohone/proposals/` | agent 提交、还没有[确认](panel.md#确认-agent-的建议)的修改建议，只有当前用户能读取 |
 | `~/.algohone/update.json` | 更新设置 |
+| `~/.algohone/cache/confirm/` | [对外接口](api.md#先预演再确认)的确认码，一小时后失效 |
 | `~/.algohone/cache/running/` | 正在运行的面板与任务的登记，更新前用来判断是否需要询问或等待 |
 | `~/.algohone/retest.json`、`benchmark.json` | [重测](checking.md#超时后重测)与[判断超时](checking.md#怎样判断超时)的设置，包括标准环境 |
 | `~/.algohone/panel.json`、`guide.json` | 批量操作与知识点大类的显示位置，同时处理的题数；是否看过[引导](panel.md#引导)，最近一次测速的结果 |

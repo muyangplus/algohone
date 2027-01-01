@@ -278,6 +278,15 @@ export declare class WorkbenchService {
     private ojSignIn;
     /** Sign in with a password. `login` is what to keep: the password for DOMjudge, a cookie or token for the others. */
     private exchange;
+    /** Sign in for the life of this process only. Unlike `oj-sign-in`, a remembered password stays as it is. */
+    signInOnce(id: string, login: {
+        readonly password: string;
+    } | {
+        readonly token: string;
+    }): Promise<{
+        readonly ok: boolean;
+        readonly message: string;
+    }>;
     private keepLogin;
     /** Delete the passwords in an unencrypted keyring, including those of connections that are gone. */
     private clearExposed;

@@ -22,6 +22,7 @@ publish_contest.py —— 在 DOMjudge、QDUOJ 或 UOJ 上创建比赛，并加�
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -80,6 +81,7 @@ def publish(args, plan):
     cid, url, notes = oj.create_contest(plan, found)
     for note in notes:
         print("[note] " + note)
+    print("[contest] " + json.dumps({"id": str(cid), "url": url}))
     print("[ok] 已创建比赛: %s  id=%s" % (url, cid))
 
 

@@ -426,9 +426,10 @@ If you do not see a card, the tools still return text and work as usual.
 ## Security limits
 
 - The standalone panel only listens on your own computer and cannot be reached from others.
+- By default, no other web page can embed the standalone panel. The program that starts it can [allow one local page](api.md#embed-the-panel).
 - In DeepSeek Harness 0.2.2 and earlier, the panel API requires no login and only accepts access through an IP address or localhost. We recommend 0.2.3 or later.
 - The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, the operating system keeps it, see [Remember password](#remember-password).
 - The panel can only write credential names that start with `HYDRO_`, `HOJ_`, `SYNCOJ_`, `DOMJUDGE_`, `QDUOJ_`, `UOJ_`, or `AHO_`.
 - Pushing problem versions does not read or save your git account or token, and login information is removed from the repository address shown.
 - Updating a published problem always requires comparing and then confirming, and the online content is backed up first.
-- Publishing a problem and creating a contest always require a dry run and then confirmation, one at a time. Problems and HOJ contests are hidden from contestants by default. On Hydro, DOMjudge, and UOJ, contestants can see a contest right away or from a set time, see [what happens after creation](contests.md#create-the-contest).
+- Publishing a problem and creating a contest always require a dry run and then confirmation, one at a time. Other programs that publish through the [external interface](api.md) also have to do a dry run and confirm first. Problems and HOJ contests are hidden from contestants by default. On Hydro, DOMjudge, and UOJ, contestants can see a contest right away or from a set time, see [what happens after creation](contests.md#create-the-contest).

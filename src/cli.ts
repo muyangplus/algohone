@@ -11,6 +11,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
+import { API_VERSION, callExternalApi } from './api/external.js'
 import { AGENT_IDS, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
 import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './api/harness.js'
 import { findPython } from './api/command.js'
@@ -47,6 +48,7 @@ const HELP = `用法：
   algohone series     [<系列>] [--dry-run] [--json]                查看或选择赛事系列，新题与比赛的默认值按它来
   algohone preset     [use|copy|rename|delete <预设> [<名称>]]     查看、切换或管理模板预设
   algohone template   [<模板> [<文件>|none]]                       查看、设置或恢复正在使用的预设中的模板
+  algohone api        <名称> [--root <目录>]                       供其他程序调用的稳定接口，请求写入标准输入，格式见文档「对外接口」
   algohone mcp        [--root <目录>]                              运行 MCP 服务，由 agent 启动
   algohone install    --agent <名称[,名称]|all> [选项]             接入 agent：安装技能并登记 MCP 服务
   algohone uninstall  --agent <名称[,名称]|all> [选项]             断开 agent
@@ -101,6 +103,7 @@ ${AGENT_IDS.map((id) => `  ${id.padEnd(10)}${agentLabel(id)}`).join('\n')}
   AHO_PYTHON  Python 解释器
   AHO_SOLUTION_PYTHON  运行 Python 解法的解释器，默认优先使用 pypy3
   AHO_HOME    系统数据目录，默认 ~/.algohone；已有旧版本的数据目录时沿用它
+  AHO_EMBED_ORIGIN  允许嵌入面板的本机网页，写成 http://127.0.0.1:<端口>，默认不允许嵌入
   AHO_NO_UPDATE  设为 1 时关闭后台的检查与自动更新`
 
 /** 用户输入有误；只打印消息，不打印调用栈。 */
@@ -369,8 +372,17 @@ async function pick(service: WorkbenchService, options: { readonly groups: reado
     id = nextContestId((await service.state()).contests)
     message += `\n${(await service.act({ kind: 'contest-save', contest: { id, title: options.title, problems } })).message}（${id}）`
   }
-  console.log(options.asJson ? JSON.stringify({ ok, message, problems, groups: picked, ...(id === undefined ? {} : { id }) }) : message)
+  console.log(options.asJson ? JSON.stringify({ api: API_VERSION, ok, message, problems, groups: picked, ...(id === undefined ? {} : { id }) }) : message)
   if (!ok) process.exitCode = 1
+}
+
+/** 对外接口。回答总是标准输出上的一行 JSON，包括请求有误的时候。 */
+async function api(service: WorkbenchService, name: string | undefined): Promise<void> {
+  let input = ''
+  if (!process.stdin.isTTY) for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk
+  const answer = await callExternalApi(service, name, input)
+  console.log(JSON.stringify(answer))
+  if (!answer.ok) process.exitCode = answer.error === 'usage' ? 2 : 1
 }
 
 /** `algohone config` 的名称与设置字段的对应关系。 */
@@ -506,7 +518,7 @@ async function main(argv: string[]): Promise<void> {
   const { values, positionals } = parsed
   if (values.version) return console.log(packageVersion())
   if (values.help || positionals.length === 0) return console.log(HELP)
-  const limit = positionals[0] === 'pick' ? Infinity : positionals[0] === 'preset' ? 4 : positionals[0] === 'config' || positionals[0] === 'template' || positionals[0] === 'inbox' ? 3 : isProblemCommand(positionals[0]) || positionals[0] === 'similar' || positionals[0] === 'review' || positionals[0] === 'series' || positionals[0] === 'propose' ? 2 : 1
+  const limit = positionals[0] === 'pick' ? Infinity : positionals[0] === 'preset' ? 4 : positionals[0] === 'config' || positionals[0] === 'template' || positionals[0] === 'inbox' ? 3 : isProblemCommand(positionals[0]) || positionals[0] === 'similar' || positionals[0] === 'review' || positionals[0] === 'series' || positionals[0] === 'propose' || positionals[0] === 'api' ? 2 : 1
   if (positionals.length > limit) throw new UsageError(`多余的参数：${positionals.slice(limit).join(' ')}`)
   for (const dir of [values.project, values.root ?? setting('AHO_ROOT')]) {
     if (dir && !existsSync(dir)) throw new UsageError(`目录不存在：${dir}`)
@@ -539,6 +551,7 @@ async function main(argv: string[]): Promise<void> {
       if (values.save !== undefined && values.save.trim() === '') throw new UsageError('--save 需要比赛标题')
       return pick(service(), { groups: positionals.slice(1).map(parseGroup), repeat: values.repeat === true, title: values.save, asJson })
     }
+    case 'api': return api(service(), positionals[1])
     case 'similar': {
       if (positionals[1] === undefined) throw new UsageError('缺少题目目录：algohone similar <题目目录>')
       return similar(service(), positionals[1], asJson)

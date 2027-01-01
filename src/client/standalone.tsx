@@ -21,4 +21,4 @@ const THEME = `
 html, body, #root { height: 100%; margin: 0; }
 `
 
-createRoot(document.getElementById('root')!).render(<><style>{THEME}</style><WorkbenchPanel /></>)
+createRoot(document.getElementById('root')!).render(<><style>{THEME}</style><WorkbenchPanel linked /></>)

@@ -23,6 +23,7 @@ English documentation: [docs/en/](en/README.md).
 | 文档 | 内容 |
 |---|---|
 | [命令与工具参考](reference.md) | `algohone` 命令、MCP 工具、环境变量、数据位置、脚本索引 |
+| [对外接口](api.md) | 其他程序怎样选题、读取题目资料、发布题目、创建比赛与嵌入面板 |
 | [`spec.json` 字段](spec.md) | 题目配置文件的全部常用字段 |
 | [术语表](glossary.md) | 文档与面板中反复出现的名称 |
 | [常见问题](faq.md) | 安装、评测、打包与发布中的常见报错 |
