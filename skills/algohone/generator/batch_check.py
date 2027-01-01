@@ -616,6 +616,8 @@ def main():
                 run_step(runner, step, problems, args.jobs, results)
         except (KeyboardInterrupt, Interrupted):
             interrupted = True
+            for number in signals:      # 子进程都已结束，可以忽略了；退出时 Python 会撤掉自己的处理函数
+                signal.signal(number, signal.SIG_IGN)
 
     lines, message = summarize(args.steps, names, results, {runner.name(pdir): older_problems(pdir, args.steps) for pdir in problems})
     if "verify" in args.steps:
