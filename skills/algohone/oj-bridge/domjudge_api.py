@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from urllib import parse
 
 from oj_session import COMPILE_FAILED, EXPIRED, Board, OjError, Session
-from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
+from remote_problem import Online, Side, problem_diff  # 同时把 generator/ 加入模块路径
 from yaml_lite import load as load_yaml
 
 API = "/api/v4"
@@ -143,6 +143,7 @@ class Domjudge:
     def online(self, pid, local):
         number = self._bank().get(pid)
         if number is None:
+            problem_diff.missing(pid)
             raise OjError("DOMjudge 上没有编号为 %s 的题目，请先发布，或填写实际编号" % pid)
         content = self._page("/jury/problems/%s/export" % number).content
         try:

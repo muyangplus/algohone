@@ -18,7 +18,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 
 from oj_session import Board, OjError, Session, contest_number
-from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
+from remote_problem import Online, Side, problem_diff  # 同时把 generator/ 加入模块路径
 from spec_support import letter
 
 NEW_TITLE = "New Problem"
@@ -31,6 +31,10 @@ CONTEST_TITLE = 50
 CONF = "评测配置"
 # 写在 problem.conf 中的数据摘要，UOJ 会忽略不认识的键。页面看不到较大文件的全部内容，靠它发现改动
 DIGEST = "algohone_sha256"
+
+
+class NotFound(OjError):
+    """UOJ 返回 404。"""
 
 
 class Uoj:
@@ -54,7 +58,7 @@ class Uoj:
         if reply.status == 403:
             raise OjError("UOJ 账号没有权限管理这道题")
         if reply.status == 404:
-            raise OjError("UOJ 上没有这道题")
+            raise NotFound("UOJ 上没有这道题")
         if reply.status != 200:
             raise self.http.unexpected(reply)
         return reply.text
@@ -152,7 +156,11 @@ class Uoj:
         return found
 
     def online(self, pid, local):
-        state = self._state(pid)
+        try:
+            state = self._state(pid)
+        except NotFound:
+            problem_diff.missing(pid)
+            raise
         rows = re.findall(r"<td>([^<]*)</td>\s*<td>([^<]*)</td>", self.page("/problem/%s/manage/data" % pid))
         conf = "\n".join(sorted("%s %s" % (html.unescape(key), html.unescape(value).strip()) for key, value in rows))
         files, partial = {}, 0

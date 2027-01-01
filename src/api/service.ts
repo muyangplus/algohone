@@ -79,6 +79,7 @@ import { CreateError, problemFiles, readNewProblem, untouchedFiles, writeProblem
 import { contestsByProblem, describeGroup, factsText, MAX_DIFFICULTY, foldTopic, pickProblems, shortageText, topicResolver } from './pick.js'
 import { planTagChange, replaceListed, type TagPlan } from './tag-change.js'
 import { BatchRunner, checkListener, isBatchJobs, readBatchSettings, saveBatchSettings } from './batch.js'
+import type { BatchResult } from './batch.js'
 import { Inbox, TEXT_LIMIT } from './inbox.js'
 import { ProposalError, ProposalStore, type ProposalHandler } from './proposals.js'
 import { fillContest, PresetError, PresetStore } from './presets.js'
@@ -154,7 +155,7 @@ const STD_SUFFIXES = ['.cpp', '.c', '.java', '.py', '.kt']
 const judgeTurn = createQueue()
 
 /**
- * Changes of `oj.json` and `contests.json`. Each reads the file, changes it and writes it back, so two at the same time
+ * Changes of `oj.json`, `contests.json` and the `spec.json` of problems. Each reads the file, changes it and writes it back, so two at the same time
  * would lose one of the changes. Shared like {@link heavyRun}.
  */
 const configTurn = createQueue()
@@ -800,7 +801,7 @@ export class WorkbenchService {
         saveBatchSettings(this.homeDir, { batchJobs: action.jobs })
         return { ok: true, message: '已保存', state: await this.state() }
       }
-      case 'problems-edit': return this.editProblems(action)
+      case 'problems-edit': return configTurn(() => this.editProblems(action))
       case 'blind-export': return this.exportBlind(action)
       case 'similar': return this.similar(action)
       case 'review': return this.review(action)
@@ -811,14 +812,14 @@ export class WorkbenchService {
       case 'preset-rename':
       case 'preset-delete':
       case 'preset-save':
-      case 'topic-save':
-      case 'topic-merge':
-      case 'tag-settle':
       case 'topics-include':
       case 'topic-delete':
       case 'topic-group-save':
       case 'topic-group-delete':
       case 'topic-group-reset': return this.changePresets(action)
+      case 'topic-save':
+      case 'topic-merge':
+      case 'tag-settle': return configTurn(() => this.changePresets(action))
       case 'open': return this.open(action)
       case 'import': return this.importPackage(resolve(this.rootDir, requireString(action.file, 'file').trim()))
       case 'oj-save': return configTurn(() => this.ojSave(action))
@@ -1093,7 +1094,10 @@ export class WorkbenchService {
     }))
   }
 
-  /** What publishing would do to each problem: a dry run for new ones, a comparison for those that were published from here. */
+  /**
+   * What publishing would do to each problem: a dry run for new ones, a comparison for those that were published from here.
+   * One that was deleted on the OJ since is created again under the same id.
+   */
   private async batchPublishPlan(action: Extract<WorkbenchAction, { kind: 'batch-publish-plan' }>): Promise<ActionOutcome> {
     const names = await this.namedDirs(action.dirs)
     const profile = await this.requireOjProfile(action.profileId)
@@ -1108,19 +1112,24 @@ export class WorkbenchService {
     return this.startBatch({ op: 'publish-plan', title: `核对 ${names.size} 道题`, ...target }, [...names.keys()], names.size, () => this.batch.each(async (name) => {
       const dir = names.get(name)!
       const published = known.get(name)
-      if (published === undefined) {
-        const { id: pid, exists, origin, problem } = choosesIds(profile.kind) ? await numberOf(name) : { id: '', exists: false, origin: 'rule', problem: undefined }
-        if (problem !== undefined) return { status: 'failed', message: problem, local: true }
-        if (exists) return { status: 'failed', message: `编号 ${pid} 在 OJ 上已经存在。如果就是这道题，请到题目页核对线上题目；否则请${origin === 'spec' ? '改 spec.json 的 pid' : '到题目页填写其他编号'}`, local: true }
+      const create = async (pid: string, gone?: string): Promise<BatchResult> => {
         const result = await this.publish({ kind: 'publish', dir, ...target, pid, hidden: true, dryRun: true })
         // A dry run does not contact the OJ.
         if (!result.ok) return { status: 'failed', message: failureText(result.command, result.message), local: true }
         const other = pid === '' ? undefined : taken.get(pid)
         if (other !== undefined) return { status: 'failed', message: `编号 ${pid} 与 ${other} 相同，请先改其中一个的 spec.json`, local: true }
         if (pid !== '') taken.set(pid, name)
-        return { status: 'ok', message: pid === '' ? '新建，编号由 OJ 分配' : `新建，编号 ${pid}`, plan: { change: 'create', pid } }
+        const message = pid === '' ? '新建，编号由 OJ 分配' : `新建，编号 ${pid}`
+        return { status: 'ok', message: gone === undefined ? message : `线上已经没有 ${gone}，将重新${message}`, plan: { change: 'create', pid } }
+      }
+      if (published === undefined) {
+        const { id: pid, exists, origin, problem } = choosesIds(profile.kind) ? await numberOf(name) : { id: '', exists: false, origin: 'rule', problem: undefined }
+        if (problem !== undefined) return { status: 'failed', message: problem, local: true }
+        if (exists) return { status: 'failed', message: `编号 ${pid} 在 OJ 上已经存在。如果就是这道题，请到题目页核对线上题目；否则请${origin === 'spec' ? '改 spec.json 的 pid' : '到题目页填写其他编号'}`, local: true }
+        return create(pid)
       }
       const { ok, message, command, comparison } = await this.ojCompare({ kind: 'oj-compare', dir, ...target, pid: published.pid })
+      if (!ok && isMissing(command)) return create(choosesIds(profile.kind) ? published.pid : '', published.pid)
       if (!ok || comparison === undefined) return { status: 'failed', message: failureText(command, message), local: command?.argv.some((arg) => arg.endsWith('check_problem.py')) === true }
       const { pid, same, fingerprint, changes, extras, extrasRemoved } = comparison
       if (same) return { status: 'skipped', message: `线上 ${pid} 与本地一致`, plan: { change: 'same', pid } }
@@ -1685,7 +1694,7 @@ export class WorkbenchService {
     await this.writeOjConfig({ profiles, activeProfileId: oj.activeProfileId === '' ? profile.id : oj.activeProfileId })
     return {
       ok: true,
-      message: `已保存 OJ 配置：${profile.name || profile.id}`,
+      message: `已保存 OJ 连接：${profile.name || profile.id}`,
       state: await this.state(),
     }
   }
@@ -1696,11 +1705,11 @@ export class WorkbenchService {
     const oj = await this.readOjConfig()
     const profiles = oj.profiles.filter((entry) => entry.id !== id)
     const removed = oj.profiles.find((entry) => entry.id === id)
-    if (removed === undefined) throw new BadRequestError(`未找到 OJ 配置: ${id}`)
+    if (removed === undefined) throw new BadRequestError(`未找到 OJ 连接: ${id}`)
     await this.forgetLogin(removed)
     const activeProfileId = oj.activeProfileId === id ? (profiles[0]?.id ?? '') : oj.activeProfileId
     await this.writeOjConfig({ profiles, activeProfileId })
-    return { ok: true, message: `已删除 OJ 配置：${id}`, state: await this.state() }
+    return { ok: true, message: `已删除 OJ 连接：${id}`, state: await this.state() }
   }
 
   /** Mark one OJ profile as the default; an empty id clears the selection. */
@@ -1708,10 +1717,10 @@ export class WorkbenchService {
     const id = typeof action.id === 'string' ? action.id.trim() : ''
     const oj = await this.readOjConfig()
     if (id !== '' && !oj.profiles.some((entry) => entry.id === id)) {
-      throw new BadRequestError(`未找到 OJ 配置: ${id}`)
+      throw new BadRequestError(`未找到 OJ 连接: ${id}`)
     }
     await this.writeOjConfig({ profiles: oj.profiles, activeProfileId: id })
-    return { ok: true, message: id === '' ? '已清除默认 OJ 配置' : `默认 OJ 配置：${id}`, state: await this.state() }
+    return { ok: true, message: id === '' ? '已清除默认 OJ 连接' : `默认 OJ 连接：${id}`, state: await this.state() }
   }
 
   /** Read the languages of an OJ. A map that exists keeps its choices, without languages that are gone. */
@@ -2130,9 +2139,8 @@ export class WorkbenchService {
     const contest = await this.requireContest(action.id)
     const profile = await this.requireOjProfile(action.profileId)
     profileUrl(profile)
-    if (typeof action.start !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(action.start) || Number.isNaN(Date.parse(action.start))) {
-      throw new BadRequestError('请填写开始时间')
-    }
+    if (action.start === undefined || action.start === '') throw new BadRequestError('请填写开始时间')
+    if (!isStartTime(action.start)) throw new BadRequestError(`开始时间应写成 2027-02-01T09:00 的格式，日期与时间之间是字母 T，并且日期存在，现在是 ${String(action.start)}`)
     const hours = action.durationHours
     if (typeof hours !== 'number' || !(hours > 0 && hours <= 24 * 365)) throw new BadRequestError('时长必须大于 0 小时')
     if (CONTEST_RULES[profile.kind].length === 0) throw new BadRequestError(`不支持在 ${OJ_LABELS[profile.kind]} 上创建比赛`)
@@ -2772,7 +2780,7 @@ export class WorkbenchService {
   private async requireOjProfile(value: unknown): Promise<OjProfile> {
     const id = requireString(value, 'id')
     const profile = (await this.readOjConfig()).profiles.find((entry) => entry.id === id)
-    if (profile === undefined) throw new BadRequestError(`未找到 OJ 配置: ${id}`)
+    if (profile === undefined) throw new BadRequestError(`未找到 OJ 连接: ${id}`)
     return profile
   }
 
@@ -3007,15 +3015,15 @@ function problemIdOf(team: TeamRef | undefined): RegExp {
 
 /** Parse the base URL of one OJ profile, accepting only http(s). */
 function profileUrl(profile: OjProfile): URL {
-  if (profile.base.trim() === '') throw new BadRequestError(`OJ 配置缺少 base URL: ${profile.id}`)
+  if (profile.base.trim() === '') throw new BadRequestError(`OJ 连接缺少地址: ${profile.id}`)
   let url: URL
   try {
     url = new URL(profile.base)
   } catch {
-    throw new BadRequestError(`OJ 配置的 base URL 无效: ${profile.base}`)
+    throw new BadRequestError(`OJ 连接的地址无效: ${profile.base}`)
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new BadRequestError(`OJ 配置的 base URL 必须是 http(s): ${profile.base}`)
+    throw new BadRequestError(`OJ 连接的地址必须以 http:// 或 https:// 开头: ${profile.base}`)
   }
   return url
 }
@@ -3032,6 +3040,18 @@ function takeReport<T>(command: CommandResult, tag: string): readonly [T | undef
   const line = lines.find((entry) => entry.startsWith(prefix))
   if (!command.ok || line === undefined) return [undefined, command]
   return [JSON.parse(line.slice(prefix.length)) as T, { ...command, stdout: lines.filter((entry) => entry !== line).join('\n') }]
+}
+
+/** Whether a script found that the OJ no longer has the problem, which it says in a line of its own; see `missing` in problem_diff.py. */
+function isMissing(command: CommandResult | undefined): boolean {
+  return /^\[missing\] /m.test(command?.stdout ?? '')
+}
+
+/** Whether a value is a local time like `2027-02-01T09:00`. `Date.parse` alone would turn February 30 into March. */
+function isStartTime(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) return false
+  const time = Date.parse(`${value}Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value)
 }
 
 /** The `[warn]` lines of a script. */
