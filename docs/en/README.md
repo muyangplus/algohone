@@ -81,6 +81,7 @@ To learn the workflow first, follow the [tutorial](getting-started.md) with the 
 | [Packaging and publishing](publishing.md) | What is supported on nine judges, and how to publish, compare, and update problems |
 | [Management panel](panel.md) | The nine tabs, the compact panels inside agents, and security limits |
 | [Command and tool reference](reference.md) | The `algohone` command, MCP tools, environment variables, data locations, and scripts |
+| [External interface](api.md) | How other programs pick problems, read problem data, publish, create contests, and embed the panel |
 | [`spec.json` fields](spec.md) | All common fields of the problem configuration file |
 | [Glossary](glossary.md) | Names used throughout the documentation and the panel |
 | [FAQ](faq.md) | Common errors in installation, judging, packaging, and publishing |

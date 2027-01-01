@@ -102,6 +102,7 @@
 | 模板预设与知识点 | `docs/presets.md` |
 | 新的名称 | `docs/glossary.md` |
 | 安装方式、支持的 agent | `README.md`、`docs/installation.md` |
+| 对外接口、嵌入面板 | `docs/api.md` |
 | 面板界面或接口 | `docs/panel.md`、`docs/images/` 中的截图、`skills/algohone/specs/native-panel.md` |
 | 支持的 OJ 或打包行为 | `docs/publishing.md`、`skills/algohone/generator/README.md` |
 | 运行环境要求 | `README.md`、`version-records/VERSION.md` |

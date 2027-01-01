@@ -17,6 +17,8 @@ export declare function contestsByProblem(contests: readonly ContestEntry[], exc
 export declare function describeGroup({ count, min, max, level, tags }: PickGroup): string;
 /** Difficulty and tags of a problem in words. */
 export declare function factsText({ difficulty, tags }: ProblemEdit['before']): string;
+/** Whether a problem can be picked: its statement, reference solution and data are there. */
+export declare const isReady: (problem: Pick<ProblemEntry, "stages">) => boolean;
 /** Names are compared without case and spaces, so that `KMP` and `kmp` are one topic. */
 export declare const foldTopic: (name: string) => string;
 /** Maps every known spelling of a topic to its name; unknown tags stay as they are. */

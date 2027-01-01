@@ -12,6 +12,8 @@ export declare function OverviewTab(props: {
     readonly busy: string | null;
     readonly run: RunAction;
     readonly onNavigate: (tab: TabKey) => void;
+    /** The panel shows no header, so nothing here leads to the pages about the workbench itself. */
+    readonly bare: boolean;
     readonly onCreate: () => void;
     readonly onGuide: () => void;
     readonly onGuideDone: () => void;

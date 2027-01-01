@@ -24,6 +24,7 @@ If it is not installed globally, use `npx @muyangplus/algohone` instead of `algo
 | `algohone build <problem> [--target <judge>] [--json]` | Package a problem, for Hydro and HOJ by default |
 | `algohone import <package> [--root <directory>] [--json]` | [Import](authoring.md#import-existing-problems) a Hydro, HOJ, or Polygon package, creating a new directory for each problem |
 | `algohone pick <criterion>… [--repeat] [--save <contest-title>] [--root <directory>] [--json]` | [Pick problems by criteria](contests.md#pick-problems-by-criteria), and optionally save them as a contest plan |
+| `algohone api <name> [--root <directory>]` | The stable interface for other programs, with JSON requests and answers, see [External interface](api.md) |
 | `algohone similar <problem> [--json]` | Check whether the text for duplicate search is safe to share, and list the websites. Works offline, see [Duplicate search](checking.md#duplicate-search) |
 | `algohone review <problem> [--json]` | Show the latest review result, see [Problem review](checking.md#problem-review) |
 | `algohone inbox wait [--agent <name>] [--timeout <seconds>] [--json]` | Wait for an [instruction from the panel](panel.md#send-instructions-to-an-agent), print it, and exit. Waits up to 110 minutes by default |
@@ -107,6 +108,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `AHO_PYTHON` | Python interpreter used by `algohone` |
 | `AHO_SOLUTION_PYTHON` | Interpreter that runs Python solutions, `pypy3` preferred by default, see [Solution languages](checking.md#solution-languages) |
 | `AHO_HOME` | System data directory, `~/.algohone` by default. An existing data directory from an old version is still used |
+| `AHO_EMBED_ORIGIN` | The local web page that may [embed the panel](api.md#embed-the-panel), written as `http://127.0.0.1:<port>`. Embedding is not allowed by default |
 | `AHO_NO_UPDATE` | Set to 1 to turn off background checks and automatic updates |
 | `AHO_IGNORE_BUSY` | Set to 1 to ignore whether [the computer is busy](checking.md#when-the-computer-is-busy) and not to convert times to the standard environment |
 | `AHO_NATIVE` | Set to 0 to turn off the C++ acceleration core. Judging and stress testing give the same results, only more slowly |
@@ -129,6 +131,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/inbox/`, `inbox.json` | [Instructions sent to agents](panel.md#send-instructions-to-an-agent) from the panel and their results, readable only by the current user and removed seven days after they are done, and whether to ask before sending |
 | `~/.algohone/proposals/` | Suggested changes from agents that you have not [confirmed](panel.md#confirm-suggestions-from-an-agent) yet, readable only by the current user |
 | `~/.algohone/update.json` | Update settings |
+| `~/.algohone/cache/confirm/` | Confirmation codes of the [external interface](api.md#dry-run-then-confirm), valid for one hour |
 | `~/.algohone/cache/running/` | Open panels and running tasks, used before an update to decide whether to ask or wait |
 | `~/.algohone/retest.json`, `benchmark.json` | Settings for [retesting](checking.md#retesting-after-a-timeout) and [timeouts](checking.md#how-timeouts-are-decided), including the standard environment |
 | `~/.algohone/panel.json`, `guide.json` | Where batch operations and topic groups are shown, how many problems run at once; whether the [guide](panel.md#guide) was shown, and the latest speed comparison |

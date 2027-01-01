@@ -315,6 +315,14 @@ export interface PublishJob {
   /** Current step while running, final result afterwards. */
   readonly message: string
   readonly command?: CommandResult
+  /** The contest made on the OJ; only when a contest was created. */
+  readonly created?: CreatedContest
+}
+
+/** A contest on an OJ, as its page address and its id there. */
+export interface CreatedContest {
+  readonly id: string
+  readonly url: string
 }
 
 /** What a batch does with each of its problems, or with each contest plan for `contest-build`. */
@@ -1690,6 +1698,12 @@ export interface ActionOutcome {
   readonly teams?: readonly OjTeam[]
   /** Answer of `syncoj-contests`. */
   readonly contests?: readonly SyncojContest[]
+  /** Answer of a `contest-publish` dry run: the problems in contest order and the description shown on the OJ. */
+  readonly contestPlan?: {
+    /** `published`: this computer has a record of publishing it there. */
+    readonly problems: readonly { readonly problem: string; readonly pid: string; readonly published: boolean }[]
+    readonly description: string
+  }
   /** Answer of a `syncoj-publish` dry run. */
   readonly preview?: SyncojPreview
   /** The preset or topic an action created, changed or selected; the name of the problem that `problem-create` made. */

@@ -237,15 +237,18 @@ export function ContestsTab(props: {
   readonly state: WorkbenchState
   readonly busy: string | null
   readonly run: RunAction
+  /** Id of the contest on screen; `null` shows the first one. */
+  readonly contestId: string | null
+  readonly onContest: (id: string | null) => void
   readonly onConnect: () => void
   readonly onOpenProblem: (name: string) => void
 }): ReactElement {
+  const { contestId, onContest: setContestId } = props
   const contests = props.state.contests ?? []
   const problems = props.state.problems ?? []
   const { profiles } = props.state.oj
   const [draft, setDraft] = useState<ContestDraft | null>(null)
   const [editing, setEditing] = useState(false)
-  const [contestId, setContestId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const ticks = useTicks()
