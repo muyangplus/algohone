@@ -234,7 +234,7 @@ gemini extensions uninstall <旧扩展的名字>
 gemini extensions install https://github.com/muyangplus/algohone
 ```
 
-自定义知识库、参考题、比赛计划与 OJ 档案不需要搬动：已有旧版本的数据目录（例如 `~/.dsh-oi-workbench/`）时会继续使用它。
+自定义知识库、参考题、比赛计划与 OJ 连接不需要搬动：已有旧版本的数据目录（例如 `~/.dsh-oi-workbench/`）时会继续使用它。
 想改用新目录时，先退出正在使用工作台的程序，把它重命名为 `~/.algohone/`，再运行一次上面的 `update`。
 
 ## 查看状态与卸载
@@ -245,4 +245,4 @@ npx @muyangplus/algohone uninstall --agent codex
 ```
 
 项目级的接入需要加 `--project <目录>`。仍有其他环境在用的共用技能会保留。
-卸载不会删除自定义知识库、参考题、比赛计划与 OJ 档案。
+卸载不会删除自定义知识库、参考题、比赛计划与 OJ 连接。
