@@ -120,6 +120,7 @@ export function factsPrompt(problems: readonly ProblemEntry[]): Instruction {
   return {
     label: problems.length === 1 ? `判断 ${problems[0]!.name} 的难度与知识点` : `判断 ${problems.length} 道题的难度与知识点`,
     ...(problems.length === 1 ? { about: problems[0]!.name } : {}),
+    problems: problems.map((problem) => problem.name),
     text: '使用 algohone 技能，判断下面这些题目的难度与知识点是否填写、是否准确。先用 algohone_preset 查看可以使用的知识点与难度等级，再逐题阅读题面、标程与题解。'
       + '需要补全或纠正的，用 algohone_propose 提交建议，kind 为 problem-facts，每条写明理由；没有把握的不提交，在 note 中说明。'
       + `不要自己改 spec.json，我会在算砚面板中确认后再写入。\n\n${listed(problems.map((problem) => problem.path))}`,
@@ -130,6 +131,7 @@ export function factsPrompt(problems: readonly ProblemEntry[]): Instruction {
 export function tagsPrompt(tags: readonly UnlistedTag[]): Instruction {
   return {
     label: `整理 ${tags.length} 个列表里没有的标签`,
+    problems: [...new Set(tags.flatMap((tag) => tag.problems.slice(0, 5).map((problem) => problem.name)))],
     text: '使用 algohone 技能，判断下面这些题目标签应该怎样处理，它们不在知识点列表里。先用 algohone_preset 查看已有的知识点、别名与大类，标签的意思不明确时阅读用到它的题目。'
       + '用 algohone_propose 提交建议，kind 为 unlisted-tag，每条写明理由：与已有知识点同义的并入它，列表确实缺少的添加为新知识点，包含几个知识点或不是知识点的只改题目。'
       + '几个标签是同一个新知识点时，只提交一条，其余写进 aliases。没有把握的不提交，在 note 中说明。'
@@ -160,6 +162,7 @@ export function outputPrompt(entry: {
       label: `核对${title}的结果`,
       text: `使用 algohone 技能，核对刚导入的题目 ${imported.join('、')}，逐条处理输出中需要核对或补充的事项。${ASK_FIRST}；改完检查题目。${excerpt(command)}`,
       ...(imported.length === 1 ? { about: imported[0]! } : {}),
+      problems: imported,
     }
   }
   const warned = /^\s*\[(?:warn|error)\]/im.test(`${command.stdout}\n${command.stderr}`)
@@ -186,10 +189,11 @@ export function checkPrompt(problem: ProblemEntry, what: string, message: string
 }
 
 /** Request for an agent to go through everything that failed in a batch. */
-export function batchPrompt(title: string, failed: readonly BatchItem[]): Instruction {
+export function batchPrompt(title: string, failed: readonly BatchItem[], contests: boolean): Instruction {
   const lines = failed.map(({ name, message }) => `- ${name}${message === '' ? '' : `：${message.replace(/\s+/g, ' ').slice(0, 300)}`}`)
   return {
     label: `处理没有通过的 ${failed.length} 项`,
+    ...(contests ? {} : { problems: failed.map((item) => item.name) }),
     text: `使用 algohone 技能，处理「${title}」中没有通过的各项。逐项找出原因，把共同的原因放在一起说明。${ASK_FIRST}；改完重新运行没有通过的检查，最后告诉我还剩哪些。\n\n${listed(lines)}`,
   }
 }
@@ -200,6 +204,7 @@ export function analysisPrompt(contest: ContestEntry, report: ContestAnalysis): 
     .map((problem) => `- ${problem.label}${problem.title === '' || problem.label.includes(problem.title) ? '' : ` ${problem.title}`}：${problem.findings.join('；')}`)
   return lines.length === 0 ? undefined : {
     label: `分析 ${contest.title} 的改题建议`,
+    problems: contest.problems,
     text: `使用 algohone 技能，根据比赛「${contest.title}」的赛后分析给出改题建议。比赛题目依次是 ${contest.problems.join('、')}。对照题面、数据与部分分，判断每个问题的原因，说明值不值得改、怎样改。${ASK_FIRST}。\n\n赛后分析发现的问题：\n${listed(lines)}`,
   }
 }

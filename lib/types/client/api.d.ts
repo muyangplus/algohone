@@ -11,7 +11,7 @@
  *
  * @module @muyangplus/algohone/client/api
  */
-import type { ActionOutcome, AnalysisJob, BatchJob, GitDiff, GitState, GitVersion, InboxState, PanelUpdate, PresetDetail, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, RenderedMarkdown, SavedCheck, SharedProgram, VerifyJob, WorkbenchAction, WorkbenchState } from '../api/contract.ts';
+import type { ActionOutcome, AnalysisJob, BatchJob, GitDiff, GitState, GitVersion, InboxState, ModelDraft, PanelUpdate, PresetDetail, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, RenderedMarkdown, SavedCheck, SharedProgram, VerifyJob, WorkbenchAction, WorkbenchState } from '../api/contract.ts';
 /** Stylesheet of the formulas in a rendered statement. */
 export declare const KATEX_STYLESHEET = "/algohone/api/katex/katex.css";
 /** Readable success/failure result; never throws. */
@@ -47,6 +47,8 @@ export declare function fetchSavedChecks(dir: string): Promise<ApiResult<readonl
 export declare function fetchPublishJob(): Promise<ApiResult<PublishJob | null>>;
 /** Read the instructions sent to agents and who is waiting for one. */
 export declare function fetchInbox(): Promise<ApiResult<InboxState>>;
+/** Read what a model changed for one instruction. */
+export declare function fetchDraft(id: string): Promise<ApiResult<ModelDraft>>;
 /** Read the running or most recent operation on many problems. */
 export declare function fetchBatch(): Promise<ApiResult<BatchJob | null>>;
 /** Read the running or most recent verification of each problem. */

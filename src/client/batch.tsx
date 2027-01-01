@@ -466,7 +466,7 @@ export function BatchDetail(props: JobProps): ReactElement {
             </div>
           )}
           {running || failed.length === 0 || !['check', 'build', 'contest-build'].includes(job.op) ? null : (
-            <div className="aho-row"><SendPrompt {...batchPrompt(job.title, failed)} action={`让 agent 处理没有通过的 ${failed.length} ${job.op === 'contest-build' ? '场' : '道'}`} /></div>
+            <div className="aho-row"><SendPrompt {...batchPrompt(job.title, failed, job.op === 'contest-build')} action={`让 agent 处理没有通过的 ${failed.length} ${job.op === 'contest-build' ? '场' : '道'}`} /></div>
           )}
           {running || redo.length === 0 || job.op !== 'check' && job.op !== 'publish' ? null : (
             <div className="aho-row">

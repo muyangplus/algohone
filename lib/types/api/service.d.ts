@@ -1,5 +1,6 @@
-import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, SimilarReport, PanelUpdate, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
+import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, InboxState, ModelDraft, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, SimilarReport, PanelUpdate, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
 import { type CredentialStore } from './credentials.js';
+import { ModelStore } from './models.js';
 import { BatchRunner } from './batch.js';
 import { Inbox } from './inbox.js';
 import { ProposalStore } from './proposals.js';
@@ -26,6 +27,8 @@ export interface WorkbenchServiceOptions {
     readonly credentials?: CredentialStore;
     /** Replaces this process with the installed version; absent when the host cannot do that. */
     readonly restart?: () => void;
+    /** The problems are copies a model works on. Commands end once this fires, and get no secrets from the environment. */
+    readonly stop?: AbortSignal;
 }
 /** Runtime JSON shapes tolerated from disk; anything else falls back to empty. */
 type JsonRecord = Record<string, unknown>;
@@ -73,6 +76,10 @@ export declare class WorkbenchService {
     readonly inbox: Inbox;
     /** Changes that agents suggest and the user confirms. */
     readonly proposals: ProposalStore;
+    /** Models the panel calls itself. */
+    readonly models: ModelStore;
+    /** Ends the commands this object started. */
+    private readonly stop;
     private readonly environments;
     private readonly history;
     private readonly credentials;
@@ -98,6 +105,22 @@ export declare class WorkbenchService {
     /** Analyses started by this process, by contest plan id. */
     private readonly analyses;
     constructor(options: WorkbenchServiceOptions);
+    /** The same operations on copies of problems. */
+    private draftService;
+    /** What a model may do with its copies of the problems. */
+    private draftWorkspace;
+    /** Whether a problem passes the check, and its last verification. */
+    inspect(name: string): Promise<{
+        readonly ok: boolean;
+        readonly message: string;
+    }>;
+    /** Instructions and who takes them, with the progress of the models. */
+    inboxState(): InboxState;
+    /** What a model changed for one instruction. */
+    draft(id: unknown): Promise<ModelDraft>;
+    private answer;
+    /** Save, test and stop the models, and write or drop what they changed. */
+    private modelAct;
     /**
      * Full panel snapshot: problems, OJ profiles, contests, and version facts.
      * @returns the current workbench state.

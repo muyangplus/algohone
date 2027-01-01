@@ -387,8 +387,13 @@ export const STYLES = `
   overflow: auto;
   list-style: none;
 }
+.aho-items > li.aho-items-heading {
+  padding: 12px 12px 4px;
+  color: var(--aho-text-3);
+  font-size: 12px;
+}
 /* Rows outside the visible part of a long list are not laid out or painted. */
-.aho-items > li {
+.aho-items > li:not(.aho-items-heading) {
   content-visibility: auto;
   contain-intrinsic-size: auto 104px;
 }
@@ -1819,6 +1824,7 @@ export const STYLES = `
   font-weight: 550;
 }
 .aho-proposal-actions {
+  flex-wrap: wrap;
   position: sticky;
   bottom: -18px;
   padding: 10px 0;
@@ -1829,6 +1835,49 @@ export const STYLES = `
   flex-direction: column;
   gap: 8px;
   margin-top: 6px;
+}
+
+/* --- settings of a model ---------------------------------------------------- */
+.aho-form.aho-model-form {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.aho-model-form .aho-field,
+.aho-model-form .aho-field > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.aho-model-form .is-model > .aho-field {
+  flex: 1;
+}
+
+/* --- changes of a model ----------------------------------------------------- */
+.aho-draft ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aho-draft > ul > li {
+  padding: 8px 0;
+  border-top: 1px solid var(--aho-border);
+}
+.aho-draft > ul > li:first-child {
+  border-top: none;
+}
+.aho-draft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+.aho-draft-head strong {
+  overflow-wrap: anywhere;
+}
+.aho-draft .aho-pre {
+  max-height: 360px;
 }
 
 /* --- first-start guide ------------------------------------------------------ */

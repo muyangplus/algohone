@@ -34,6 +34,7 @@ import { OverviewTab } from './overview.js'
 import { PresetsTab } from './presets.js'
 import { PROBLEM_VIEWS, ProblemsTab, viewOf } from './problems.js'
 import type { ProblemView } from './problems.js'
+import { DraftBanner } from './drafts.js'
 import { Proposals } from './proposals.js'
 import { RememberBlocked } from './credential.js'
 import { SendProvider } from './send.js'
@@ -534,6 +535,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
               {state === null || tab !== 'contests' || contestId === null || state.contests.some((entry) => entry.id === contestId) ? null : (
                 <div className="aho-banner is-warn is-top" role="alert"><span>没有找到比赛 {contestId}{state.contests.length === 0 ? '' : '，下面显示的是另一场比赛'}。</span></div>
               )}
+              <DraftBanner />
               {state === null ? null : <Proposals state={state} disabled={busy !== null} run={run} />}
               {body}
             </div>

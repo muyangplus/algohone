@@ -4,7 +4,7 @@
  *
  * @module @muyangplus/algohone/client/layout
  */
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { BackIcon } from './icons.js'
@@ -22,6 +22,8 @@ export interface SplitItem {
   readonly meta?: ReactNode
   /** Second line. */
   readonly extra?: ReactNode
+  /** Starts a group of this name. */
+  readonly heading?: string | undefined
 }
 
 /** Ticked entries of a list, for operations on several of them. */
@@ -133,7 +135,12 @@ export function SplitView(props: {
         {props.top}
         {props.items.length === 0 ? props.empty : (
           <ul className="aho-items">
-            {props.items.map((item) => <SplitRow key={item.key} item={item} active={item.key === selected} onSelect={select} ticked={props.ticks?.picked.has(item.key)} onTick={props.ticks === undefined ? undefined : tick} />)}
+            {props.items.map((item) => (
+              <Fragment key={item.key}>
+                {item.heading === undefined ? null : <li className="aho-items-heading">{item.heading}</li>}
+                <SplitRow item={item} active={item.key === selected} onSelect={select} ticked={props.ticks?.picked.has(item.key)} onTick={props.ticks === undefined ? undefined : tick} />
+              </Fragment>
+            ))}
           </ul>
         )}
       </aside>

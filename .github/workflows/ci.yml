@@ -82,7 +82,7 @@ jobs:
         with:
           node-version: "20"
       - run: sudo apt-get update && sudo apt-get install -y g++
-      - run: node --test scripts/test_system.mjs scripts/test_publish.mjs scripts/test_update.mjs scripts/test_rename.mjs scripts/test_analysis.mjs scripts/test_git.mjs scripts/test_batch.mjs
+      - run: node --test scripts/test_system.mjs scripts/test_publish.mjs scripts/test_update.mjs scripts/test_rename.mjs scripts/test_analysis.mjs scripts/test_git.mjs scripts/test_batch.mjs scripts/test_models.mjs
 
   # 记住的 OJ 密码由各操作系统保管，只有在真实系统上才能测试。
   passwords:
