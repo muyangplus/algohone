@@ -1,4 +1,11 @@
 import { type Server } from 'node:http';
+/**
+ * 允许嵌入面板的网页来源，由启动面板的程序用环境变量 `AHO_EMBED_ORIGIN` 给出。
+ *
+ * 只接受本机的 `http://127.0.0.1:<端口>`：面板能运行代码，不能让别的网站嵌入后诱导点击；写成 `localhost` 时
+ * 浏览器认为与面板不是同一站点，不会带上登录 Cookie。不合格时按没有设置处理，仍然禁止嵌入。
+ */
+export declare function embedOrigin(value: string | undefined): string | undefined;
 export interface PanelOptions {
     readonly root: string;
     readonly python: string;
@@ -6,6 +13,8 @@ export interface PanelOptions {
     readonly port: number;
     /** 沿用的令牌；省略时新生成一个。 */
     readonly token?: string;
+    /** 允许嵌入面板的网页来源，见 {@link embedOrigin}；省略时禁止嵌入。 */
+    readonly embed?: string | undefined;
     /** 用户确认重启时调用，此时回复已经发出。省略时面板不提供重启。 */
     readonly onRestart?: () => void;
 }

@@ -24,6 +24,8 @@ import { HelpTab } from './help.js'
 import { BranchIcon, DashboardIcon, DownloadIcon, HelpIcon, HomeIcon, ListIcon, PlugIcon, RefreshIcon, TemplateIcon, TrophyIcon } from './icons.js'
 import type { GlyphProps } from './icons.js'
 import { Highlight, useTicks } from './layout.js'
+import { readLink } from './link.js'
+import type { PanelLink } from './link.js'
 import { LogDrawer, publishLog } from './log.js'
 import type { LogEntry } from './log.js'
 import { OjTab } from './oj.js'
@@ -88,11 +90,14 @@ function reuseProblems(before: WorkbenchState | null, after: WorkbenchState): Wo
   }
 }
 
-/** Render the workbench page with its own crash boundary. */
-export function WorkbenchPanel(): ReactElement {
+/**
+ * Render the workbench page with its own crash boundary.
+ * @param props.linked - the address of the page belongs to the panel, and can name what to open.
+ */
+export function WorkbenchPanel({ linked = false }: { readonly linked?: boolean }): ReactElement {
   return (
     <PanelErrorBoundary>
-      <Workbench />
+      <Workbench linked={linked} />
     </PanelErrorBoundary>
   )
 }
@@ -131,7 +136,7 @@ class PanelErrorBoundary extends Component<{ readonly children: ReactNode }, { r
 }
 
 /** The workbench page state machine. */
-function Workbench(): ReactElement {
+function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
   const alive = useRef(true)
   useEffect(() => () => { alive.current = false }, [])
 
@@ -144,28 +149,63 @@ function Workbench(): ReactElement {
   }, [])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<TabKey>('overview')
+  const [link] = useState<PanelLink | undefined>(() => (linked ? readLink(window.location.hash) : undefined))
+  const [bare, setBare] = useState(link?.bare ?? false)
+  /** What the address names, until something else is opened. */
+  const named = useRef(link)
+  /** Counts the addresses opened, so that a page left half-way starts afresh. */
+  const [visit, setVisit] = useState(0)
+  const [tab, setTab] = useState<TabKey>(link?.tab ?? 'overview')
   const [own, setBusy] = useState<string | null>(null)
   const [log, setLog] = useState<LogEntry | null>(null)
   /** Ticked problems; kept while other pages are open. */
   const ticks = useTicks()
-  const [problemName, setProblemName] = useState<string | null>(null)
+  const [problemName, setProblemName] = useState<string | null>(link?.problem ?? null)
   // `null` opens the tools of the next step.
-  const [problemView, setProblemView] = useState<ProblemView | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [problemView, setProblemView] = useState<ProblemView | null>(link?.view ?? null)
+  const [creating, setCreating] = useState(link?.create ?? false)
+  const [contestId, setContestId] = useState<string | null>(link?.contest ?? null)
   /** Page that asked for a new OJ connection. */
   const [connecting, setConnecting] = useState<TabKey | null>(null)
   const refreshedAt = useRef(0)
   const [guiding, setGuiding] = useState(false)
   const [updating, setUpdating] = useState(false)
   // Opens by itself once, on a computer that has not used the workbench.
-  const welcomed = useRef(false)
+  // Not over a page that was asked for.
+  const welcomed = useRef(link !== undefined)
   const guideStatus = state?.guide.status
   useEffect(() => {
     if (guideStatus !== 'new' || welcomed.current) return
     welcomed.current = true
     setGuiding(true)
   }, [guideStatus])
+  useEffect(() => {
+    if (!linked) return undefined
+    const open = (): void => {
+      const next = readLink(window.location.hash)
+      named.current = next
+      setBare(next?.bare ?? false)
+      if (next === undefined) return
+      welcomed.current = true
+      setVisit((count) => count + 1)
+      setConnecting(null)
+      setTab(next.tab)
+      setProblemName(next.problem ?? null)
+      setProblemView(next.view ?? null)
+      setCreating(next.create)
+      setContestId(next.contest ?? null)
+    }
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [linked])
+  // Drop the address once something else is open. Going to the same address again then opens it again.
+  useEffect(() => {
+    const at = named.current
+    if (at === undefined || at.tab === tab && (at.problem ?? null) === problemName && (at.view ?? null) === problemView
+      && at.create === creating && (at.contest ?? null) === contestId) return
+    named.current = undefined
+    window.history.replaceState(null, '', `${window.location.pathname}${at.bare ? '#bare' : ''}`)
+  }, [tab, problemName, problemView, creating, contestId, visit])
 
   const refresh = useCallback(async (): Promise<void> => {
     refreshedAt.current = Date.now()
@@ -331,6 +371,7 @@ function Workbench(): ReactElement {
   const openTab = (next: TabKey): void => {
     setConnecting(null)
     setCreating(false)
+    setContestId(null)
     setTab(next)
   }
   /** Kept the same between renders, so that the rows of a long list are not drawn again. */
@@ -403,7 +444,7 @@ function Workbench(): ReactElement {
   } else if (tab === 'oj') {
     body = <OjTab state={state} busy={busy} run={run} startNew={connecting !== null} onConnected={() => { if (connecting !== null) openTab(connecting) }} />
   } else if (tab === 'contests') {
-    body = <ContestsTab state={state} busy={busy} run={run} onConnect={connect} onOpenProblem={openStep} />
+    body = <ContestsTab key={visit} state={state} busy={busy} run={run} contestId={contestId} onContest={setContestId} onConnect={connect} onOpenProblem={openStep} />
   } else if (tab === 'templates') {
     body = <PresetsTab state={state} busy={busy} run={run} />
   } else if (tab === 'git') {
@@ -420,6 +461,7 @@ function Workbench(): ReactElement {
         state={state}
         busy={busy}
         run={run}
+        bare={bare}
         onNavigate={openTab}
         onOpenProblem={openStep}
         onCreate={create}
@@ -434,7 +476,7 @@ function Workbench(): ReactElement {
       <style>{STYLES}</style>
       <RememberBlocked.Provider value={state?.rememberProblem ?? null}><CodeColors.Provider value={colors}><SendProvider state={state} onFinished={refresh}>
         <div className="aho-shell">
-          <header className="aho-head">
+          {bare ? null : <header className="aho-head">
             <h1 className="aho-title">算砚 AlgoHone</h1>
             <nav className="aho-tabs" aria-label="算砚导航">
               {TABS.map((entry) => {
@@ -460,7 +502,7 @@ function Workbench(): ReactElement {
             <button type="button" className={loading ? 'aho-btn ghost aho-refresh is-loading' : 'aho-btn ghost aho-refresh'} title="刷新" aria-label="刷新" onClick={() => void refresh()} disabled={loading}>
               <RefreshIcon size={16} /><span className="aho-tab-label">刷新</span>
             </button>
-          </header>
+          </header>}
           <div className="aho-main">
             {busy === null ? null : <span className="aho-activity" aria-hidden="true" />}
             <div className="aho-body">
@@ -475,6 +517,12 @@ function Workbench(): ReactElement {
                   <span>有 {state.exposedPasswords} 个记住的 OJ 密码存在没有加密的钥匙串里，能读取你文件的程序可以直接看到。请清除，给钥匙串设置密码后再重新登录。</span>
                   <button type="button" className="aho-btn" disabled={busy !== null} onClick={() => void run('oj-exposed', '清除未加密的密码', { kind: 'oj-exposed-clear' })}>清除这些密码</button>
                 </div>
+              )}
+              {state === null || tab !== 'problems' || creating || problemName === null || problem?.name === problemName ? null : (
+                <div className="aho-banner is-warn is-top" role="alert"><span>没有找到题目 {problemName}{problem === undefined ? '' : '，下面显示的是另一道题'}。</span></div>
+              )}
+              {state === null || tab !== 'contests' || contestId === null || state.contests.some((entry) => entry.id === contestId) ? null : (
+                <div className="aho-banner is-warn is-top" role="alert"><span>没有找到比赛 {contestId}{state.contests.length === 0 ? '' : '，下面显示的是另一场比赛'}。</span></div>
               )}
               {state === null ? null : <Proposals state={state} disabled={busy !== null} run={run} />}
               {body}

@@ -61,6 +61,7 @@ import type {
   WorkbenchAction,
   WorkbenchState,
   ContestRule,
+  CreatedContest,
   PresetDetail,
   PresetItem,
   Topic,
@@ -1820,6 +1821,20 @@ export class WorkbenchService {
     return { ok: command.ok, message: resultLine(command, failed), command, login }
   }
 
+  /** Sign in for the life of this process only. Unlike `oj-sign-in`, a remembered password stays as it is. */
+  async signInOnce(id: string, login: { readonly password: string } | { readonly token: string }): Promise<{ readonly ok: boolean; readonly message: string }> {
+    const profile = await this.requireOjProfile(id)
+    profileUrl(profile)
+    if ('token' in login) {
+      await this.keepLogin(profile, { value: findLogin(profile.kind, login.token), token: true })
+      return { ok: true, message: '' }
+    }
+    if (profile.user === '') throw new BadRequestError('这个连接没有填写用户名，请先在面板的「OJ」页填写')
+    const { ok, message, login: kept } = await this.exchange(profile, requireCredential(login.password, 'password'))
+    if (ok) await this.keepLogin(profile, kept)
+    return { ok, message }
+  }
+
   private async keepLogin(profile: OjProfile, login: Secret): Promise<void> {
     const name = tokenName(profile)
     if (login.token) await this.credentials.set(name, login.value)
@@ -2125,17 +2140,25 @@ export class WorkbenchService {
     const team = requireTeam(action.team, profile)
     const groups = requireGroups(action.groups, profile)
     const pids = await this.contestPids(contest, action.pids, profile, team)
-    const args = [`--title=${contest.title}`, `--content=${this.contestDescription(contest, action.start, hours, action.rule)}`, '--start', action.start, '--duration', String(hours), '--rule', action.rule,
+    const description = this.contestDescription(contest, action.start, hours, action.rule)
+    const args = [`--title=${contest.title}`, `--content=${description}`, '--start', action.start, '--duration', String(hours), '--rule', action.rule,
       ...(isBasicOj(profile.kind) ? [`--slug=${contest.id}`] : []), ...teamArgs(team), ...(groups.length === 0 ? [] : [`--assign=${groups.join(',')}`]), '--pids', ...pids]
 
     if (action.dryRun !== false) {
       const command = await this.runPublisher(profile, [...args, '--dry-run'], undefined, {}, 'publish_contest.py')
-      return { ok: command.ok, message: command.ok ? '预演通过，尚未发送任何内容' : resultLine(command, '预演失败'), command }
+      const problems = await Promise.all(contest.problems.map(async (problem, index) => ({
+        problem, pid: pids[index]!, published: publicationsOf(await this.requireProblemDir(problem), []).some((entry) => isPublishedAt(entry, profile, team) && entry.pid === pids[index]),
+      })))
+      return { ok: command.ok, message: command.ok ? '预演通过，尚未发送任何内容' : resultLine(command, '预演失败'), command, contestPlan: { problems, description } }
     }
     const secret = await this.requireSecret(profile)
     const steps = profile.kind === 'hoj' ? 5 : 4
     return this.startJob({ problem: contest.title, contest: contest.id, steps, message: '核对参数' }, placeName(profile, team),
-      (job) => this.runPublishJob(job, 'publish_contest.py', profile, args, secret))
+      async (job) => {
+        const result = await this.runPublishJob(job, 'publish_contest.py', profile, args, secret)
+        const [created, shown] = result.command === undefined ? [undefined, undefined] : takeReport<CreatedContest>(result.command, 'contest')
+        return shown === undefined ? result : { ...result, command: shown, ...(created === undefined ? {} : { created }) }
+      })
   }
 
   /** The running or most recent analysis of one contest plan; finished ones survive a restart. */

@@ -32,10 +32,20 @@ const PAGE = `<!doctype html>
 const REOPEN = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>算砚 AlgoHone</title></html>'
 
 const SECURITY_HEADERS = {
-  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
+}
+
+/**
+ * 允许嵌入面板的网页来源，由启动面板的程序用环境变量 `AHO_EMBED_ORIGIN` 给出。
+ *
+ * 只接受本机的 `http://127.0.0.1:<端口>`：面板能运行代码，不能让别的网站嵌入后诱导点击；写成 `localhost` 时
+ * 浏览器认为与面板不是同一站点，不会带上登录 Cookie。不合格时按没有设置处理，仍然禁止嵌入。
+ */
+export function embedOrigin(value: string | undefined): string | undefined {
+  const port = Number(/^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(value ?? '')?.[1])
+  return port <= 65_535 ? value : undefined
 }
 
 export interface PanelOptions {
@@ -45,6 +55,8 @@ export interface PanelOptions {
   readonly port: number
   /** 沿用的令牌；省略时新生成一个。 */
   readonly token?: string
+  /** 允许嵌入面板的网页来源，见 {@link embedOrigin}；省略时禁止嵌入。 */
+  readonly embed?: string | undefined
   /** 用户确认重启时调用，此时回复已经发出。省略时面板不提供重启。 */
   readonly onRestart?: () => void
 }
@@ -70,11 +82,12 @@ export async function startPanel(options: PanelOptions): Promise<RunningPanel> {
   // 启动时读入：运行期间程序文件可能被自动更新，页面要与正在运行的接口保持同一版本。
   const panelScript = await readFile(PANEL_SCRIPT)
   const token = options.token ?? randomBytes(24).toString('hex')
+  const policy = `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors ${embedOrigin(options.embed) ?? "'none'"}; base-uri 'none'; form-action 'none'`
   let origin = ''
   let cookieName = ''
 
   const send = (res: ServerResponse, status: number, type: string, body: string | Buffer, headers: Record<string, string> = {}): void => {
-    res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': `${type}; charset=utf-8`, ...headers })
+    res.writeHead(status, { ...SECURITY_HEADERS, 'content-security-policy': policy, 'content-type': `${type}; charset=utf-8`, ...headers })
     res.end(body)
   }
 
