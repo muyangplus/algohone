@@ -61,6 +61,7 @@ Each row of the problem list shows the English name, Chinese title, difficulty, 
 
 Problem list and details (0.8.0).
 
+- Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
 - Click Filter (筛选) to show difficulty levels and topic groups, each with its number of problems. After you choose a group, you can choose topics in it.
 - If the open problem does not match, it stays on the right with a notice above it. Click Show all problems (显示全部题目) to clear all conditions.

@@ -20,8 +20,9 @@ take a problem all the way from choosing a topic to publishing it on a judge.
 - **Import**: turn an existing Hydro, HOJ, or Polygon package into a problem directory that you can edit, judge, and package again.
 - **Package**: build packages for Hydro, HOJ, [AlgoGauge](https://github.com/muyangplus/algogauge) (算衡, formerly SyncOJ), HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ.
 - **Publish**: publish problems to your own Hydro, HOJ, AlgoGauge, DOMjudge, QDUOJ, or UOJ. On all of them except AlgoGauge, you can also compare and update published problems and create contests.
-- **Run contests**: pick problems by difficulty and topic, generate the contest PDF, sample archives, and Lemon data, create the contest on Hydro, HOJ, DOMjudge, QDUOJ, or UOJ, and analyze one or more contests to build the next one around weak topics.
+- **Run contests**: pick problems by difficulty and topic, generate the contest PDF, sample archives, and Lemon data, create the contest on Hydro, HOJ, DOMjudge, QDUOJ, or UOJ, and analyze the results of a contest.
 - **Manage**: create, filter, and batch-process problems in the panel, send instructions to the agent you are using, keep your problem-setting habits in template presets, and save versions of each problem with git.
+- **Integrate**: other programs on your computer can pick problems, publish them, and create contests through the [external interface](api.md), with access tokens that limit what they may do, and can embed the panel in their own pages.
 
 It works with DeepSeek Harness, Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, and OpenCode.
 You can also use the management panel or the command-line scripts without an agent.
