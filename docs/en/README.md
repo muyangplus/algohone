@@ -1,3 +1,5 @@
+<p align="center"><img src="../images/icon.svg" width="72" alt="AlgoHone icon"></p>
+
 # AlgoHone
 
 [![npm](https://img.shields.io/npm/v/%40muyangplus%2Falgohone)](https://www.npmjs.com/package/@muyangplus/algohone)

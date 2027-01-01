@@ -2191,6 +2191,8 @@ test('独立面板：令牌、Host 与来源校验，以及环境接入', async 
   assert.equal(page.status, 200)
   assert.match(page.headers['content-security-policy'], /frame-ancestors http:\/\/127\.0\.0\.1:8123;/)
   assert.match(page.text, /<meta name="aho-embed" content="http:\/\/127\.0\.0\.1:8123">/)
+  const icon = /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/.exec(page.text)
+  assert.equal(decodeURIComponent(icon?.[1] ?? ''), readFileSync(join(ROOT, 'docs/images/icon.svg'), 'utf8').trim())
   assert.equal((await hit('/panel.js', { headers: { cookie } })).status, 200)
   assert.equal((await hit('/', { headers: { cookie, host: `evil.example:${url.port}` } })).status, 403)
   const state = JSON.parse((await hit('/algohone/api/state', { headers: { cookie } })).text).value
