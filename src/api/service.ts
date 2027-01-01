@@ -28,6 +28,8 @@ import type {
   GitState,
   GitVersion,
   GitVisibility,
+  InboxState,
+  ModelDraft,
   OjComparison,
   OjConfig,
   OjKind,
@@ -74,6 +76,9 @@ import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './harness.js'
 import { AGENT_IDS, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir } from './environments.js'
 import { publicationsOf, recordPublication, verifiedState } from './flow.js'
 import { GitError, ProblemHistory } from './git.js'
+import { environmentProxy } from './lines.js'
+import { ModelError, pause } from './model-client.js'
+import { ModelInputError, ModelStore, type ModelHost } from './models.js'
 import { isLegacyCredential, setting, stateFolder } from './legacy.js'
 import { CreateError, problemFiles, readNewProblem, untouchedFiles, writeProblem } from './create.js'
 import { contestsByProblem, describeGroup, factsText, MAX_DIFFICULTY, foldTopic, pickProblems, shortageText, topicResolver } from './pick.js'
@@ -138,6 +143,8 @@ const GENERATE_TIMEOUT_MS = 30 * 60_000
  * them would report wrong times. It is shared by all services, because the MCP server creates one per call.
  */
 let heavyRun: string | undefined
+/** Actions that run alone, see {@link heavyRun}. */
+const HEAVY_KINDS: ReadonlySet<WorkbenchAction['kind']> = new Set(['judge', 'verify', 'stress', 'generate'])
 
 /** A queue that runs its tasks one after another, in the order they were added. */
 function createQueue(): <T>(task: () => Promise<T>) => Promise<T> {
@@ -195,6 +202,9 @@ interface Secret {
 
 /** Credential variables the publish scripts read; only the one in use is passed on. */
 const SCRIPT_CREDENTIALS = Object.values(BRIDGES).flatMap((bridge) => [bridge.password, bridge.token])
+
+/** Environment variables that usually hold a secret. */
+const SECRET_NAME = /KEY|TOKEN|SECRET|PASSW|COOKIE|CREDENTIAL|_AUTH/i
 
 /** Problem ids accepted from the panel; never read as an option by the scripts. */
 const PROBLEM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
@@ -277,6 +287,8 @@ export interface WorkbenchServiceOptions {
   readonly credentials?: CredentialStore
   /** Replaces this process with the installed version; absent when the host cannot do that. */
   readonly restart?: () => void
+  /** The problems are copies a model works on. Commands end once this fires, and get no secrets from the environment. */
+  readonly stop?: AbortSignal
 }
 
 /** Runtime JSON shapes tolerated from disk; anything else falls back to empty. */
@@ -430,6 +442,10 @@ export class WorkbenchService {
   readonly inbox: Inbox
   /** Changes that agents suggest and the user confirms. */
   readonly proposals: ProposalStore
+  /** Models the panel calls itself. */
+  readonly models: ModelStore
+  /** Ends the commands this object started. */
+  private readonly stop: AbortSignal | undefined
   private readonly environments: EnvironmentManager
   private readonly history: ProblemHistory
   private readonly credentials: CredentialStore
@@ -462,6 +478,7 @@ export class WorkbenchService {
     this.skillsDir = resolve(options.skillsDir ?? DEFAULT_SKILLS_DIR)
     this.presets = new PresetStore(this.homeDir, this.skillsDir)
     this.python = options.python ?? 'python'
+    this.stop = options.stop
     this.openDir = options.openDir
     this.host = options.host ?? 'dsh'
     this.credentials = options.credentials ?? new ProcessCredentials()
@@ -474,6 +491,99 @@ export class WorkbenchService {
     this.updater = new Updater({ homeDir: this.homeDir })
     this.inbox = new Inbox(this.homeDir, this.rootDir)
     this.proposals = new ProposalStore(this.homeDir, this.rootDir, { 'problem-facts': this.factProposals(), 'unlisted-tag': this.tagProposals() })
+    this.models = new ModelStore({
+      homeDir: this.homeDir, rootDir: this.rootDir, vault: this.vault, inbox: this.inbox, running: this.running,
+      proxyFor: (url) => this.updater.settings().proxy || environmentProxy(url),
+      locate: (name) => this.requireProblemDir(name),
+      workspace: (root, agent, stop) => this.draftWorkspace(root, agent, stop),
+      inspect: (root, problem, stop) => this.draftService(root, stop).inspect(problem),
+      expected: (error) => error instanceof BadRequestError,
+    })
+  }
+
+  /** The same operations on copies of problems. */
+  private draftService(root: string, stop: AbortSignal): WorkbenchService {
+    return new WorkbenchService({ rootDir: root, homeDir: this.homeDir, skillsDir: this.skillsDir, python: this.python, host: this.host, stop })
+  }
+
+  /** What a model may do with its copies of the problems. */
+  private draftWorkspace(root: string, agent: string, stop: AbortSignal): ReturnType<ModelHost['workspace']> {
+    const service = this.draftService(root, stop)
+    return {
+      skillDir: this.skillsDir,
+      act: async (action) => {
+        // The user may be verifying something; a refusal would only make the model ask again.
+        while (heavyRun !== undefined && !stop.aborted && HEAVY_KINDS.has(action.kind)) await pause(1_000, stop)
+        stop.throwIfAborted()
+        return service.act(action)
+      },
+      script: async (file, args) => {
+        const command = await service.runPython(service.requireScript(join(this.skillsDir, ...file)), args, { timeoutMs: HEAVY_TIMEOUT_MS })
+        return { ok: command.ok, message: command.ok ? '' : `exit ${command.exitCode}`, command }
+      },
+      preset: (id) => this.preset(id),
+      summary: presetSummary,
+      topics: (preset) => topicLines(preset.topics),
+      propose: (input) => this.proposals.add({ ...input, agent }),
+    }
+  }
+
+  /** Whether a problem passes the check, and its last verification. */
+  async inspect(name: string): Promise<{ readonly ok: boolean; readonly message: string }> {
+    const check = await this.check({ kind: 'check', dir: name })
+    const verified = (await this.problems()).find((problem) => problem.name === name)?.verified ?? 'none'
+    const note: Readonly<Record<ProblemEntry['verified'], string>> = { ok: '验题通过', failed: '验题没有通过', pending: '验题待复测', stale: '改动后没有重新验题', none: '没有验题' }
+    return { ok: check.ok && verified === 'ok', message: `${check.ok ? '检查通过' : '检查没有通过'}，${note[verified]}` }
+  }
+
+  /** Instructions and who takes them, with the progress of the models. */
+  inboxState(): InboxState {
+    return this.models.decorate(this.inbox.state())
+  }
+
+  /** What a model changed for one instruction. */
+  async draft(id: unknown): Promise<ModelDraft> {
+    return this.answer(this.models.draft(id))
+  }
+
+  private async answer<T>(answer: Promise<T>): Promise<T> {
+    try {
+      return await answer
+    } catch (error) {
+      throw error instanceof ModelInputError ? new BadRequestError(error.message) : error
+    }
+  }
+
+  /** Save, test and stop the models, and write or drop what they changed. */
+  private async modelAct(action: Extract<WorkbenchAction, { kind: `model-${string}` | `draft-${string}` }>): Promise<ActionOutcome> {
+    try {
+      switch (action.kind) {
+        case 'model-save': {
+          const { id, note } = await this.models.save(action.profile, action.key, action.remember)
+          return { ok: true, message: note === '' ? '已保存' : `已保存，${note}`, id, state: await this.state() }
+        }
+        case 'model-delete':
+          await this.models.delete(action.id)
+          return { ok: true, message: '已移除模型 API', state: await this.state() }
+        case 'model-test': return { ...await this.models.test(action.id), state: await this.state() }
+        case 'model-list': return { ok: true, message: '已读取模型列表', models: await this.models.names(action.id, action.base, action.key) }
+        case 'model-stop':
+          this.models.stop(action.id)
+          return { ok: true, message: '正在停止', inbox: this.inboxState() }
+        case 'draft-dismiss':
+          this.models.dismiss(action.id)
+          return { ok: true, message: '没有写入，题目保持不变', inbox: this.inboxState() }
+        case 'draft-apply': {
+          const { done, failed, left } = await this.models.apply(action.id, action.files)
+          const rest = left === 0 ? '' : `。还有 ${left} 个文件没有写入，可以再次核对`
+          return { ok: failed.length === 0, message: `写入了 ${done} 个文件${failed.length === 0 ? '' : `，${failed.length} 个没有写入。${failed.join('；')}`}${rest}`, state: await this.state() }
+        }
+      }
+    } catch (error) {
+      if (error instanceof ModelInputError) throw new BadRequestError(error.message)
+      if (error instanceof ModelError) return { ok: false, message: error.message }
+      throw error
+    }
   }
 
   /**
@@ -504,8 +614,9 @@ export class WorkbenchService {
       judging: readJudging(this.homeDir),
       machines: this.machines(),
       guide: readGuide(this.homeDir, problems.length > 0 || contests.length > 0 || oj.profiles.length > 0),
-      inbox: this.inbox.state(),
+      inbox: this.inboxState(),
       proposals: await this.proposals.list(),
+      models: this.models.list(),
       ...readBatchSettings(this.homeDir),
       cores: cpus().length || 1,
     }
@@ -774,6 +885,13 @@ export class WorkbenchService {
       case 'proposal-apply':
       case 'proposal-edit':
       case 'proposal-dismiss': return configTurn(() => this.decide(action))
+      case 'model-save':
+      case 'model-delete': return configTurn(() => this.modelAct(action))
+      case 'draft-apply': return configTurn(() => this.modelAct(action))
+      case 'model-test':
+      case 'model-list':
+      case 'model-stop':
+      case 'draft-dismiss': return this.modelAct(action)
       case 'validate': return this.validate(action)
       case 'stress': return this.stress(action)
       case 'generate': return this.generate(action)
@@ -2506,27 +2624,34 @@ export class WorkbenchService {
   }
 
   /** Send an instruction to an agent, take it back, or change whether the panel asks first. */
-  private instruct(action: Extract<WorkbenchAction, { kind: 'inbox-send' | 'inbox-remove' | 'inbox-confirm' }>): ActionOutcome {
+  private async instruct(action: Extract<WorkbenchAction, { kind: 'inbox-send' | 'inbox-remove' | 'inbox-confirm' }>): Promise<ActionOutcome> {
     if (action.kind === 'inbox-confirm') {
       if (typeof action.confirm !== 'boolean') throw new BadRequestError('确认开关必须是布尔值')
       this.inbox.setConfirm(action.confirm)
-      return { ok: true, message: action.confirm ? '发送前会先确认' : '以后直接发送，不再确认', inbox: this.inbox.state() }
+      return { ok: true, message: action.confirm ? '发送前会先确认' : '以后直接发送，不再确认', inbox: this.inboxState() }
     }
     if (action.kind === 'inbox-remove') {
+      if (typeof action.id === 'string' && /^[0-9a-z-]+$/.test(action.id)) await this.answer((async () => this.models.release(action.id))())
       const removed = typeof action.id === 'string' ? this.inbox.remove(action.id) : undefined
       const message = removed === undefined ? '这条指令已经不在了' : removed === 'withdrawn' ? '已撤回，没有 AI 收到这条指令' : '已移除记录'
-      return { ok: true, message, inbox: this.inbox.state() }
+      return { ok: true, message, inbox: this.inboxState() }
     }
     const { label, text, about, to, direct } = action
     if (typeof text !== 'string' || text.trim() === '') throw new BadRequestError('指令不能为空')
     if (text.length > TEXT_LIMIT) throw new BadRequestError(`指令不能超过 ${TEXT_LIMIT} 个字符`)
     if (typeof label !== 'string' || label.trim() === '' || label.length > 200) throw new BadRequestError('指令缺少标题，或标题过长')
     for (const value of [about, to]) if (value !== undefined && (typeof value !== 'string' || value.length > 500)) throw new BadRequestError('指令的题目或接收者不正确')
+    if (action.model !== undefined) {
+      const id = await this.answer(this.models.start({ model: action.model, problems: action.problems, label: label.trim(), text: text.trim(), ...(about === undefined ? {} : { about }) }))
+      return { ok: true, message: '已开始', id, inbox: this.inboxState() }
+    }
+    const { problems } = action
+    if (problems !== undefined && !(Array.isArray(problems) && problems.every((name) => typeof name === 'string'))) throw new BadRequestError('problems 必须是字符串数组')
     const sent = this.inbox.send({
-      label: label.trim(), text: text.trim(), ...(about === undefined ? {} : { about }), ...(to === undefined ? {} : { to }),
+      label: label.trim(), text: text.trim(), ...(about === undefined ? {} : { about }), ...(problems === undefined ? {} : { problems }), ...(to === undefined ? {} : { to }),
       ...(direct === true ? { takenBy: to ?? 'DeepSeek Harness' } : {}),
     })
-    return { ok: true, message: '已发送', id: sent.id, inbox: this.inbox.state(), ...(direct === true ? { delivery: sent.text } : {}) }
+    return { ok: true, message: '已发送', id: sent.id, inbox: this.inboxState(), ...(direct === true ? { delivery: sent.text } : {}) }
   }
 
   /** Check for, install, or configure updates of this system. */
@@ -2763,7 +2888,9 @@ export class WorkbenchService {
       PYTHONUNBUFFERED: '1',
       ...options.env,
     }
-    return runCommand(this.python, [script, ...args], { timeoutMs: COMMAND_TIMEOUT_MS, ...options, cwd, env })
+    // What the programs of a model print goes back to the service.
+    if (this.stop !== undefined) for (const name of Object.keys(env)) if (SECRET_NAME.test(name)) delete env[name]
+    return runCommand(this.python, [script, ...args], { timeoutMs: COMMAND_TIMEOUT_MS, ...(this.stop === undefined ? {} : { stop: this.stop }), ...options, cwd, env })
   }
 
   /**

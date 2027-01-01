@@ -91,6 +91,8 @@ Some users report that Cursor stops waiting after about 60 seconds and that this
 - Tools that support MCP: register the start command `npx -y @muyangplus/algohone mcp`, and set the environment variable `AHO_ROOT` to the workbench root directory.
   On the Environments page (环境) of the panel, choose Other MCP clients (其他 MCP 客户端) to copy a ready-made configuration in the general, VS Code, or Zed format. Claude Desktop, Trae, Junie, and others use the general format.
 
+If you do not want to install an agent, enter a [model API](panel.md#use-a-model-api) in the panel.
+
 Without the skill, the model reads the problem-setting process and rules with the `algohone_guide` tool. If the software itself cannot read and write files, it can only view, check, and package existing problems.
 
 ## Where files are written

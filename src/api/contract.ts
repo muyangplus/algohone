@@ -1182,6 +1182,82 @@ export interface WorkbenchState {
   readonly inbox: InboxState
   /** Suggested changes that wait for the user, newest first. */
   readonly proposals: readonly Proposal[]
+  readonly models: readonly ModelEntry[]
+}
+
+/** Services with an OpenAI compatible API. `models` are examples; an empty `base` is filled in by the user. */
+export const MODEL_PROVIDERS = {
+  deepseek: { label: 'DeepSeek', base: 'https://api.deepseek.com', models: ['deepseek-v4-pro', 'deepseek-flash'] },
+  qwen: { label: '通义千问', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', models: ['qwen4-max'] },
+  kimi: { label: 'Kimi', base: 'https://api.moonshot.cn/v1', models: ['kimi-k3.1-pro'] },
+  glm: { label: '智谱 GLM', base: 'https://open.bigmodel.cn/api/paas/v4', models: ['glm-5.4', 'glm-5.3-flash'] },
+  openai: { label: 'OpenAI', base: 'https://api.openai.com/v1', models: ['gpt-6.3-astra'] },
+  gemini: { label: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', models: ['gemini-3.8-flash'] },
+  ollama: { label: '本机 Ollama', base: 'http://127.0.0.1:11434/v1', models: [] },
+  custom: { label: '其他兼容接口', base: '', models: [] },
+} as const satisfies Readonly<Record<string, { readonly label: string; readonly base: string; readonly models: readonly string[] }>>
+
+/** Services on this computer or of unknown kind may work without a key. */
+export const needsKey = (provider: ModelProvider): boolean => provider !== 'ollama' && provider !== 'custom'
+
+/** Most problems a model gets with one instruction; each of them is copied. */
+export const MODEL_PROBLEMS = 50
+
+export type ModelProvider = keyof typeof MODEL_PROVIDERS
+
+/** One model the panel can call itself, without an agent. */
+export interface ModelProfile {
+  readonly id: string
+  readonly provider: ModelProvider
+  readonly name: string
+  /** Address in front of `/chat/completions`. */
+  readonly base: string
+  readonly model: string
+}
+
+/** Tokens the service counted. */
+export interface ModelUsage {
+  readonly input: number
+  readonly output: number
+}
+
+export interface ModelEntry extends ModelProfile {
+  /** Where the key is: in the memory of the panel, or kept by the operating system. */
+  readonly key: 'none' | 'memory' | 'remembered'
+  /** Result of the last test with these settings. */
+  readonly checked?: { readonly ok: boolean; readonly message: string; readonly at: string }
+  /** Since the first of this month. */
+  readonly usage: ModelUsage & { readonly runs: number }
+}
+
+/** What a model does, or did, with one instruction. */
+export interface ModelRun extends ModelUsage {
+  /** What it is doing, in a few words. */
+  readonly step: string
+  /** Files that differ from the problems and wait for the user. */
+  readonly changes: number
+}
+
+/** One file a model changed in its copy of a problem. */
+export interface DraftChange {
+  /** {@link ProblemEntry.name}. */
+  readonly problem: string
+  readonly path: string
+  readonly kind: 'added' | 'changed' | 'deleted'
+  /** Lines added and removed; omitted for binary and very large files. */
+  readonly lines?: { readonly added: number; readonly removed: number }
+  /** Unified diff; omitted when there is no text to show. */
+  readonly diff?: string
+  /** The file in the problem changed after the model started, so this one cannot be written. */
+  readonly conflict: boolean
+}
+
+/** Everything a model changed for one instruction; nothing is written before the user confirms. */
+export interface ModelDraft {
+  readonly id: string
+  readonly changes: readonly DraftChange[]
+  /** State of each copy after the last change. */
+  readonly checks: readonly { readonly problem: string; readonly ok: boolean; readonly message: string }[]
 }
 
 /** One instruction sent from the panel to an agent. */
@@ -1192,6 +1268,8 @@ export interface InboxItem {
   readonly text: string
   /** {@link ProblemEntry.name} of the problem it belongs to. */
   readonly about?: string
+  /** Names of the problems it concerns, needed to send it to a model. */
+  readonly problems?: readonly string[]
   /** The agent that took it, or the only one that may. */
   readonly agent?: string
   /** `waiting`: no agent took it yet. An agent that stops without reporting leaves it at `running`. */
@@ -1201,6 +1279,8 @@ export interface InboxItem {
   readonly finishedAt?: string
   /** Result in the words of the agent. */
   readonly summary?: string
+  /** Present when a model of {@link WorkbenchState.models} works on it. */
+  readonly run?: ModelRun
 }
 
 /** Changes an agent can suggest: `problem-facts` is the difficulty and the tags of a problem, `unlisted-tag` a {@link TagChange} with its `tag`. */
@@ -1659,6 +1739,10 @@ export type WorkbenchAction =
     readonly to?: string
     /** The panel puts it into a conversation of this host itself. */
     readonly direct?: boolean
+    /** Id of the {@link ModelProfile} that does it instead of an agent; needs `problems`. */
+    readonly model?: string
+    /** Names of the problems it concerns. A model sees no others. */
+    readonly problems?: readonly string[]
   }
   /** Withdraw an instruction nobody took yet, or drop the record of another one. */
   | { readonly kind: 'inbox-remove'; readonly id: string }
@@ -1669,6 +1753,18 @@ export type WorkbenchAction =
   | { readonly kind: 'proposal-edit'; readonly id: string; readonly key: string; readonly data: Readonly<Record<string, unknown>> }
   /** Drop suggested changes; without `keys` the whole hand-in. */
   | { readonly kind: 'proposal-dismiss'; readonly id: string; readonly keys?: readonly string[] }
+  /** Save a model; without `id` a new one. An empty `key` keeps the one there is, unless the address leads elsewhere. */
+  | { readonly kind: 'model-save'; readonly profile: Omit<ModelProfile, 'id'> & { readonly id?: string }; readonly key?: string; readonly remember?: boolean }
+  | { readonly kind: 'model-delete'; readonly id: string }
+  /** Send one short request. */
+  | { readonly kind: 'model-test'; readonly id: string }
+  /** Ask the service which models it has. Settings that are not saved yet come with their key. */
+  | { readonly kind: 'model-list'; readonly id?: string; readonly base: string; readonly key?: string }
+  | { readonly kind: 'model-stop'; readonly id: string }
+  /** Write files of a {@link ModelDraft} into the problems. */
+  | { readonly kind: 'draft-apply'; readonly id: string; readonly files: readonly Pick<DraftChange, 'problem' | 'path'>[] }
+  /** Drop everything the model changed. */
+  | { readonly kind: 'draft-dismiss'; readonly id: string }
   | { readonly kind: 'update-check' }
   | { readonly kind: 'update-install' }
   | { readonly kind: 'update-restart' }
@@ -1730,6 +1826,8 @@ export interface ActionOutcome {
   readonly inbox?: InboxState
   /** Answer of `inbox-send` with `direct`: the text for the conversation. */
   readonly delivery?: string
+  /** Answer of `model-list`. */
+  readonly models?: readonly string[]
 }
 
 /** Envelope of every JSON response; `ok: false` carries a readable `error`. */

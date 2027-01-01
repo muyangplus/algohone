@@ -25,11 +25,11 @@ take a problem all the way from choosing a topic to publishing it on a judge.
 - **Package**: build packages for Hydro, HOJ, [AlgoGauge](https://github.com/muyangplus/algogauge) (算衡, formerly SyncOJ), HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ.
 - **Publish**: publish problems to your own Hydro, HOJ, AlgoGauge, DOMjudge, QDUOJ, or UOJ. On all of them except AlgoGauge, you can also compare and update published problems and create contests.
 - **Run contests**: pick problems by difficulty and topic, generate the contest PDF, sample archives, and Lemon data, create the contest on Hydro, HOJ, DOMjudge, QDUOJ, or UOJ, and analyze the results of a contest.
-- **Manage**: create, filter, and batch-process problems in the panel, send instructions to the agent you are using, keep your problem-setting habits in template presets, and save versions of each problem with git.
+- **Manage**: create, filter, and batch-process problems in the panel, send instructions to the agent you are using or to your own model API, keep your problem-setting habits in template presets, and save versions of each problem with git.
 - **Integrate**: other programs on your computer can pick problems, publish them, and create contests through the [external interface](api.md), with access tokens that limit what they may do, and can embed the panel in their own pages.
 
 It works with DeepSeek Harness, Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Antigravity, Qwen Code, Kimi Code, Devin Desktop, Cline, Kiro, and Qoder CLI, and other software that supports MCP can be connected too.
-You can also use the management panel or the command-line scripts without an agent.
+You can also work without an agent: enter a [model API](panel.md#use-a-model-api) compatible with OpenAI in the panel, or use only the panel and the command-line scripts.
 
 > The panel, the command output, and the agent's instructions are in Chinese. These pages give the Chinese label of each
 > button or tab in parentheses. The statement checks and the built-in templates are also designed for Chinese statements.
@@ -39,7 +39,7 @@ You can also use the management panel or the command-line scripts without an age
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.10.1 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.0 with an example problem.
 
 ## Quick start
 
@@ -116,7 +116,7 @@ The following are available only in Chinese:
 - Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. With earlier versions, import the package in its admin site.
 - On DOMjudge, QDUOJ, and UOJ Community Edition, the panel can publish, compare, and update problems and create contests, but cannot read results. This too was verified only on locally hosted instances.
 - For HUSTOJ, Luogu, and DMOJ, only packages are generated and you import them yourself. HUSTOJ and Luogu packages have not been tested on a real instance.
-- Cursor, Windows, and macOS have not been tested.
+- Cursor, Antigravity, Devin, Cline, Kiro, Windows, and macOS have not been tested. Model APIs have only been tested with a simulated service.
 
 The versions verified for each judge are listed in [What has been verified](publishing.md#what-has-been-verified).
 Before publishing to a production site for the first time, try it with a problem hidden from contestants and check the result on the website.

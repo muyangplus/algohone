@@ -6,6 +6,7 @@
  * @module @muyangplus/algohone/api/lines
  */
 import { request as httpRequest } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { connect } from 'node:net'
 import type { Socket } from 'node:net'
@@ -213,6 +214,30 @@ export interface Fetched {
   readonly status: number
   readonly etag?: string
   readonly body: Buffer
+}
+
+/** 发送一个请求并返回还没有读取的响应。不跟随跳转：请求可能带有密钥，不能交给别的地址。 */
+export async function openRequest(target: URL, options: {
+  readonly method: 'GET' | 'POST'
+  readonly headers: Readonly<Record<string, string>>
+  readonly body?: string
+  readonly signal: AbortSignal
+  readonly proxy: string | undefined
+  /** 这么久没有收发任何内容就断开，毫秒。 */
+  readonly idleMs: number
+}): Promise<IncomingMessage> {
+  const { method, headers, body, signal, proxy, idleMs } = options
+  const secure = target.protocol === 'https:'
+  const socket = proxy === undefined ? undefined : await tunnel(new URL(proxy), target.hostname, Number(target.port || (secure ? 443 : 80)), signal)
+  return new Promise((done, fail) => {
+    const request = (secure ? httpsRequest : httpRequest)(target, {
+      method, signal,
+      headers: { 'accept-encoding': 'identity', 'user-agent': 'algohone', ...headers, ...(body === undefined ? {} : { 'content-length': String(Buffer.byteLength(body)) }) },
+      ...(socket === undefined ? { agent: false } : { createConnection: () => secure ? connectTls({ socket, servername: target.hostname }) : socket }),
+    }, done)
+    request.setTimeout(idleMs, () => request.destroy(Object.assign(new Error('很久没有收到回答'), { code: 'ETIMEDOUT' })))
+    request.on('error', fail).end(body)
+  })
 }
 
 /**

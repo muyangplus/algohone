@@ -50,16 +50,16 @@ const REMEMBER_PROBLEMS: Readonly<Record<RememberProblem, readonly [reason: stri
 }
 
 /** Choice to have the operating system keep the password. */
-export function RememberCheck(props: { readonly checked: boolean; readonly onChange: (checked: boolean) => void }): ReactElement {
+export function RememberCheck(props: { readonly what?: string; readonly label?: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void }): ReactElement {
   const problem = useContext(RememberBlocked)
   const [reason, fix] = problem === null ? ['', ''] : REMEMBER_PROBLEMS[problem]
   return (
     <>
       <label className="aho-check">
         <input type="checkbox" checked={problem === null && props.checked} disabled={problem !== null} onChange={(event) => props.onChange(event.target.checked)} />
-        {problem === null ? '记住密码，登录失效后自动重新登录' : `记住密码（不可用：${reason}）`}
+        {problem === null ? props.label ?? '记住密码，登录失效后自动重新登录' : `记住${props.what ?? '密码'}（不可用：${reason}）`}
       </label>
-      {problem === null ? null : <p className="aho-hint">{fix}</p>}
+      {problem === null ? null : <p className="aho-hint">{props.what === undefined ? fix : fix.replace('密码会以明文', `${props.what}会以明文`)}</p>}
     </>
   )
 }

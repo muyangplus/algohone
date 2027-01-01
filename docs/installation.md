@@ -91,6 +91,8 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 - 支持 MCP 的工具：登记启动命令 `npx -y @muyangplus/algohone mcp`，并用环境变量 `AHO_ROOT` 指定工作台根目录。
   面板的「环境」页选择「其他 MCP 客户端」，可以复制写好的配置，有通用、VS Code 与 Zed 三种写法，Claude 桌面版、Trae、Junie 等使用通用写法。
 
+不想安装 agent 时，可以在面板中填写[模型 API](panel.md#使用模型-api)。
+
 没有安装技能时，模型用 `algohone_guide` 工具读取出题流程与规范。软件本身不能读写文件时，只能查看、检查与打包已有的题目。
 
 ## 写入位置

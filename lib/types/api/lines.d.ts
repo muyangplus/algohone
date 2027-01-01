@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 /** 正式的清单地址。 */
 export declare const LINES: {
     url: string;
@@ -61,6 +62,16 @@ export interface Fetched {
     readonly etag?: string;
     readonly body: Buffer;
 }
+/** 发送一个请求并返回还没有读取的响应。不跟随跳转：请求可能带有密钥，不能交给别的地址。 */
+export declare function openRequest(target: URL, options: {
+    readonly method: 'GET' | 'POST';
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string;
+    readonly signal: AbortSignal;
+    readonly proxy: string | undefined;
+    /** 这么久没有收发任何内容就断开，毫秒。 */
+    readonly idleMs: number;
+}): Promise<IncomingMessage>;
 /**
  * 读取一个地址，最多 `limit` 字节，够了就断开。只跟随到 https 的跳转。
  * @param proxyFor - 访问某个地址时使用的代理，不用代理时为 `undefined`。

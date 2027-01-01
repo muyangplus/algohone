@@ -36,6 +36,7 @@ interface Sent {
   readonly label: string
   readonly text: string
   readonly about?: string
+  readonly problems?: readonly string[]
   /** Only this agent may take it. */
   readonly to?: string
   readonly sentAt: string
@@ -78,6 +79,7 @@ export class Inbox {
   private readonly listenerDir: string
   private readonly settings: string
   private readonly root: string
+  private readonly drafts: string
 
   /**
    * @param homeDir - data directory of the system.
@@ -88,6 +90,7 @@ export class Inbox {
     this.listenerDir = join(this.dir, 'listeners')
     this.settings = join(homeDir, 'inbox.json')
     this.root = realPath(root)
+    this.drafts = join(homeDir, 'drafts')
   }
 
   /** Everything the panel shows, newest instruction first. */
@@ -105,7 +108,7 @@ export class Inbox {
   }
 
   /** Queue an instruction. With `takenBy` it was put into a conversation directly and only its result is awaited. */
-  send(input: { readonly label: string; readonly text: string; readonly about?: string; readonly to?: string; readonly takenBy?: string }): Delivery {
+  send(input: { readonly label: string; readonly text: string; readonly about?: string; readonly problems?: readonly string[]; readonly to?: string; readonly takenBy?: string }): Delivery {
     this.prune()
     const { takenBy, ...rest } = input
     // The time comes first, so that names sort in the order of sending.
@@ -181,6 +184,7 @@ export class Inbox {
         label: sent.label,
         text: sent.text,
         ...(sent.about === undefined ? {} : { about: sent.about }),
+        ...(sent.problems === undefined ? {} : { problems: sent.problems }),
         ...(agent === undefined ? {} : { agent }),
         status: done !== undefined ? done.ok === true ? 'done' : 'failed' : existsSync(this.file(sent.id, 'taken')) ? 'running' : 'waiting',
         sentAt: sent.sentAt,
@@ -234,7 +238,9 @@ export class Inbox {
   private prune(): void {
     for (const name of this.names(this.dir)) {
       const id = /^(.+)\.done\.json$/.exec(name)?.[1]
-      if (id !== undefined && ID.test(id) && Date.now() - parseInt(id, 36) > KEEP_MS) this.erase(id)
+      if (id !== undefined && ID.test(id) && Date.now() - parseInt(id, 36) > KEEP_MS
+        // Changes of a model still wait for the user.
+        && !existsSync(join(this.drafts, id, 'work'))) this.erase(id)
     }
   }
 

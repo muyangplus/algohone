@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
-import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type PanelUpdate, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type RenderedMarkdown, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
+import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type ModelDraft, type PanelUpdate, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type RenderedMarkdown, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
 import { BadRequestError, type WorkbenchService } from './service.js'
 import { renderTemplate } from './statement.js'
 
@@ -121,6 +121,13 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'proposal-apply': true,
   'proposal-edit': true,
   'proposal-dismiss': true,
+  'model-save': true,
+  'model-delete': true,
+  'model-test': true,
+  'model-list': true,
+  'model-stop': true,
+  'draft-apply': true,
+  'draft-dismiss': true,
   'update-check': true,
   'update-install': true,
   'update-restart': true,
@@ -361,7 +368,8 @@ export function createRoutes(service: WorkbenchService): WebRoute[] {
     readRoute<ProblemFileText>('file', '读取文件失败', (query) => service.fileText(query.get('dir'), query.get('path'))),
     readRoute<string>('program', '读取程序失败', (query) => service.program(query.get('name'))),
     readRoute<PanelUpdate>('update', '读取更新状态失败', async () => service.updateState()),
-    readRoute<InboxState>('inbox', '读取指令失败', async () => service.inbox.state()),
+    readRoute<InboxState>('inbox', '读取指令失败', async () => service.inboxState()),
+    readRoute<ModelDraft>('draft', '读取模型的改动失败', (query) => service.draft(query.get('id'))),
     readRoute<GitState>('git', '读取 git 仓库失败', () => service.git()),
     readRoute<readonly GitVersion[]>('git-versions', '读取 git 仓库失败', (query) => service.gitVersions(query.get('dir'))),
     readRoute<GitDiff>('git-diff', '读取 git 仓库失败', (query) => service.gitDiff(query.get('dir'), query.get('version') ?? undefined)),

@@ -1,5 +1,6 @@
 /**
- * Environments page: connect the skill and the MCP server to each agent, or install the DeepSeek Harness plugin.
+ * Environments page: connect the skill and the MCP server to each agent, install the DeepSeek Harness plugin, or fill in
+ * the models that the panel calls itself.
  *
  * @module @muyangplus/algohone/client/environments
  */
@@ -10,6 +11,7 @@ import type { EnvironmentEntry, EnvironmentPart, EnvironmentScope, WorkbenchStat
 import { CheckIcon, PlugIcon, TrashIcon } from './icons.js'
 import { DetailHead, Dot, SplitView } from './layout.js'
 import type { Tone } from './layout.js'
+import { ModelDetail, modelStatus, modelTone } from './models.js'
 import { copyText } from './shared.js'
 import type { RunAction } from './shared.js'
 
@@ -64,6 +66,9 @@ export function environmentStatus(entry: EnvironmentEntry): string {
 
 /** List entry of the check of this computer, next to the agents. */
 const LOCAL_TOOLS = 'local-tools'
+
+/** List entries of the models start with this; `model:` alone adds one. */
+const MODEL = 'model:'
 
 /** List entry of every other program that speaks MCP. */
 const OTHER_CLIENTS = 'other-clients'
@@ -131,7 +136,10 @@ export function EnvironmentsTab(props: {
     void props.run(`env:${entry.agent}`, `卸载 ${entry.label}`, { kind: 'env-uninstall', agent: entry.agent, scope })
   }
 
-  const entry = agent === LOCAL_TOOLS || agent === OTHER_CLIENTS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
+  const { models } = props.state
+  const onModel = agent.startsWith(MODEL)
+  const model = onModel ? models.find((candidate) => MODEL + candidate.id === agent) : undefined
+  const entry = onModel || agent === LOCAL_TOOLS || agent === OTHER_CLIENTS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
   const native = entry === undefined ? undefined : nativeOf(entry)
   const parts = entry === undefined ? [] : partsOf(entry)
   const installed = parts.some((part) => part.state === 'current' || part.state === 'outdated')
@@ -141,12 +149,18 @@ export function EnvironmentsTab(props: {
   return (
     <SplitView
       label="环境列表"
-      items={[{ key: LOCAL_TOOLS, title: '本机编译环境', meta: '体检' }, ...entries.map((candidate) => ({
+      items={[{ key: LOCAL_TOOLS, title: '本机编译环境', meta: '体检' }, ...models.map((candidate, index) => ({
+        key: MODEL + candidate.id,
+        title: candidate.name,
+        meta: <><Dot tone={modelTone(candidate)} />{modelStatus(candidate)}</>,
+        ...(index === 0 ? { heading: '模型 API' } : {}),
+      })), { key: MODEL, title: '＋ 添加模型 API', ...(models.length === 0 ? { heading: '模型 API' } : {}) }, ...entries.map((candidate, index) => ({
+        ...(index === 0 ? { heading: 'agent' } : {}),
         key: candidate.agent,
         title: candidate.label,
         meta: <><Dot tone={environmentTone(candidate)} />{environmentStatus(candidate)}</>,
       })), { key: OTHER_CLIENTS, title: '其他 MCP 客户端', meta: '复制配置' }]}
-      selected={entry?.agent ?? agent}
+      selected={entry?.agent ?? (onModel && model === undefined ? MODEL : agent)}
       onSelect={(key) => { setAgent(key); setPendingRemove(null) }}
       top={(
         <div className="aho-list-top">
@@ -166,7 +180,12 @@ export function EnvironmentsTab(props: {
         </div>
       )}
     >
-      {agent === OTHER_CLIENTS ? <OtherClients root={props.state.root} /> : entry === undefined ? (
+      {onModel ? (
+        <ModelDetail
+          key={model?.id ?? MODEL} entry={model} models={models} disabled={disabled} run={props.run}
+          onDone={(id) => setAgent(id === undefined ? LOCAL_TOOLS : MODEL + id)}
+        />
+      ) : agent === OTHER_CLIENTS ? <OtherClients root={props.state.root} /> : entry === undefined ? (
         <>
           <DetailHead title="本机编译环境">
             <button type="button" className="aho-btn primary" disabled={disabled} onClick={() => void props.run('doctor', '环境体检', { kind: 'doctor' })}>

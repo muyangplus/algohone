@@ -21,6 +21,9 @@ python generator/verify_oj_package.py P01-luogu.zip --target luogu
 # 本地评测（C++ 按 spec.json 的 compile.cpp 编译，其他语言见 languages.py），不写 --source 时评测标程
 python generator/local_judge.py examples/demo
 
+# 用一份输入运行一份程序，不写 --source 时运行标程，不写 --output 时显示输出
+python generator/run_once.py examples/demo --input sample/1.in
+
 # 一键验题：运行标程、暴力解法与全部错误解法，核对 spec.json 中的预期结果
 python generator/verify_solutions.py examples/demo
 
