@@ -1835,6 +1835,12 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   assert.ok(gone.ok, gone.message)
   assert.deepEqual((await call('contests')).contests, [])
 
+  // 保存版本要有作者；测试不依赖这台电脑的 git 设置。
+  const gitEnv = { GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' }
+  put(gitEnv.GIT_CONFIG_GLOBAL, '[user]\n\tname = Test\n\temail = test@example.com\n')
+  const previous = Object.fromEntries(Object.keys(gitEnv).map((name) => [name, process.env[name]]))
+  t.after(() => { for (const [name, value] of Object.entries(previous)) { if (value === undefined) delete process.env[name]; else process.env[name] = value } })
+  Object.assign(process.env, gitEnv)
   assert.ok((await call('git-init')).ok)
   assert.ok((await call('git-save', { dir: 'apple', message: '第一版' })).ok)
   const [version] = (await call('git-versions', { dir: 'apple' })).result.versions
