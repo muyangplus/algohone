@@ -1238,7 +1238,7 @@ export class WorkbenchService {
         if (other !== undefined) return { status: 'failed', message: `编号 ${pid} 与 ${other} 相同，请先改其中一个的 spec.json`, local: true }
         if (pid !== '') taken.set(pid, name)
         const message = pid === '' ? '新建，编号由 OJ 分配' : `新建，编号 ${pid}`
-        return { status: 'ok', message: gone === undefined ? message : `线上已经没有 ${gone}，将重新${message}`, plan: { change: 'create', pid } }
+        return { status: 'ok', message: gone === undefined ? message : `线上已经没有 ${gone}，将重新创建${message.slice('新建'.length)}`, plan: { change: 'create', pid } }
       }
       if (published === undefined) {
         const { id: pid, exists, origin, problem } = choosesIds(profile.kind) ? await numberOf(name) : { id: '', exists: false, origin: 'rule', problem: undefined }

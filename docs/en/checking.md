@@ -187,7 +187,7 @@ To run everything and measure actual times, pass `--full` to `verify_solutions.p
 
 ### Tests run at the same time
 
-Tests normally run one by one, so that times are reliable. For a brute-force solution that may time out and has no expected score, the tests after the first timeout run at the same time, with the same conclusion.
+Tests normally run one by one, so that times are reliable. For a brute-force solution that may time out and has no expected score, the tests after the first timeout run at the same time. This does not affect the conclusions; tests close to the time limit may pass or time out from run to run even when run one by one.
 At most 8 run at once, and one core is left for other programs. The model solution and wrong solutions, Java and Kotlin solutions, interactive problems, runs on Windows, and runs with `--full` still go one by one.
 
 ### Retesting after a timeout
