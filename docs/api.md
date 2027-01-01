@@ -302,7 +302,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | `verify` | `dir` | 验题 | `run_checks` |
 | `validate` | `dir` | 用校验程序检查全部输入 | `run_checks` |
 | `stress` | `dir`、`source?`、`rounds?` | 对拍 | `run_checks` |
-| `batch-check` | `dirs`、`steps`、`rerun?` | 批量检查。`steps` 可以写 `data`、`validate`、`verify`、`stress`、`check` | `run_checks`，含 `data` 时还要 `edit_problems` |
+| `batch-check` | `dirs`、`steps`、`rerun?` | 批量检查。`steps` 可以写 `data`、`validate`、`verify`、`stress`、`check` | `run_checks`，含 `data` 时会覆盖已有数据，还要 `edit_problems` 并且要确认 |
 | `speed-check` | | 测量这台电脑的速度 | `run_checks` |
 | `build` | `dir`、`target` | 打包，`target` 与 `algohone build` 的 `--target` 相同 | `build` |
 | `batch-build` | `dirs`、`target` | 给多道题打包 | `build` |

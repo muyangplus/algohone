@@ -16,7 +16,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync }
 import { readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import { ApiTokens, isExpired, isForRoot, SCOPES, type ApiToken, type Scope } from './access.js'
-import { ACTIONS, openAction, scopesOf, type OpenAction } from './actions.js'
+import { ACTIONS, needsConfirm, openAction, scopesOf, type OpenAction } from './actions.js'
 import { CONTEST_RULES, OJ_LABELS, hasTeams, placeName, type ActionOutcome, type CommandResult, type ContestEntry, type ContestRule, type OjProfile, type ProblemEntry, type ProblemPublication, type PublishJob, type TeamRef, type WorkbenchAction, type WorkbenchState } from './contract.js'
 import { listProblemFiles } from './files.js'
 import { isReady, nextContestId, topicResolver } from './pick.js'
@@ -471,7 +471,7 @@ class ExternalApi {
   /** 执行面板的一个动作。 */
   async action(rule: OpenAction): Promise<Result> {
     const fields = rule.fields.split(' ').filter((field) => field !== '')
-    const extra = [...(rule.connection === undefined ? [] : ['connection', 'login', ...(rule.connection === 'profileId' && this.operation !== 'contest-analyze' ? ['place'] : [])]), ...(rule.confirm === true ? ['confirm'] : [])]
+    const extra = [...(rule.connection === undefined ? [] : ['connection', 'login', ...(rule.connection === 'profileId' && this.operation !== 'contest-analyze' ? ['place'] : [])]), ...(needsConfirm(this.operation, this.request) ? ['confirm'] : [])]
     onlyFields(this.request, [...fields.map((field) => field.replace('?', '')), ...extra])
     const missing = fields.filter((field) => !field.endsWith('?') && this.request[field] === undefined)
     if (missing.length > 0) throw usage(`缺少字段：${missing.join('、')}`)
@@ -485,7 +485,7 @@ class ExternalApi {
       const team = await this.team(profile)
       return { ...given, kind: this.operation, [rule.connection]: profile.id, ...(team === undefined ? {} : { team }) } as never
     }
-    if (rule.confirm !== true) return this.perform(await prepare())
+    if (!needsConfirm(this.operation, this.request)) return this.perform(await prepare())
     return this.confirmed(async () => {
       const action = await prepare()
       const { preview, bound = preview, run = action, ...rest } = await this.look(action)
@@ -535,6 +535,13 @@ class ExternalApi {
         const [problem] = this.find(await this.service.state(), [action.dir])
         const files = listNames(join(problem!.path, 'data'))
         return { preview: { dir: problem!.name, replaces: files.length }, bound: [await localDigest(problem!.path), files.length] }
+      }
+      case 'batch-check': {
+        const problems = this.find(await this.service.state(), action.dirs)
+        return {
+          preview: { problems: problems.map(({ name, path }) => ({ dir: name, replaces: listNames(join(path, 'data')).length })) },
+          bound: await Promise.all(problems.map(async ({ path }) => [await localDigest(path), listNames(join(path, 'data')).length])),
+        }
       }
       case 'contest-delete': return { preview: { contest: planOf(this.findContest(await this.service.state(), action.id)) } }
       case 'tag-settle': {

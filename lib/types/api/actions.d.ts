@@ -23,6 +23,8 @@ type Closed = string;
 export declare const ACTIONS: Readonly<Record<ActionKind, OpenAction | Closed>>;
 /** 开放的动作。 */
 export declare function openAction(kind: string): OpenAction | undefined;
+/** 这个请求是否先预演再确认。批量检查只在重造数据时会覆盖内容。 */
+export declare function needsConfirm(kind: string, request: Readonly<Record<string, unknown>>): boolean;
 /** 这次请求要的全部权限，有些字段另外要求权限。 */
 export declare function scopesOf(kind: string, request: Readonly<Record<string, unknown>>): readonly Scope[];
 export {};

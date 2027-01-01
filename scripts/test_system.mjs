@@ -1789,6 +1789,7 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   const requests = {
     'problems-edit': { dirs: ['apple'], difficulty: 9 },
     generate: { dir: 'apple', answersOnly: true },
+    'batch-check': { dirs: ['apple'], steps: ['data', 'validate'] },
     'tag-settle': { tag: '没有的标签', change: { how: 'replace', topics: [] } },
     'contest-delete': { id: 'c1' },
     'preset-delete': { id: copy.id },
@@ -1823,6 +1824,12 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   assert.ok(!('state' in done.result))
   assert.equal((await call('problems-edit', { dirs: ['apple'], difficulty: 5, confirm: first })).error, 'changed')
   assert.equal(spec().difficulty, 9)
+
+  // 批量检查只在重造数据时要确认。
+  const remake = requests['batch-check']
+  const remade = await call('batch-check', { ...remake, confirm: (await call('batch-check', remake)).confirm })
+  assert.deepEqual([remade.stage, remade.result?.batch.steps], ['done', remake.steps], remade.message)
+  assert.ok((await call('batch-check', { dirs: ['apple'], steps: ['check'] })).result.batch.total > 0)
 
   const gone = await call('contest-delete', { id: 'c1', confirm: (await call('contest-delete', { id: 'c1' })).confirm })
   assert.ok(gone.ok, gone.message)

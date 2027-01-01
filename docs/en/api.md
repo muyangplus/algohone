@@ -302,7 +302,7 @@ Interfaces marked as needing confirmation take a [dry run and then confirmation]
 | `verify` | `dir` | Verify the solutions | `run_checks` |
 | `validate` | `dir` | Check every input with the validator | `run_checks` |
 | `stress` | `dir`, `source?`, `rounds?` | Stress testing | `run_checks` |
-| `batch-check` | `dirs`, `steps`, `rerun?` | Batch checking. `steps` can have `data`, `validate`, `verify`, `stress`, `check` | `run_checks`, and also `edit_problems` with `data` |
+| `batch-check` | `dirs`, `steps`, `rerun?` | Batch checking. `steps` can have `data`, `validate`, `verify`, `stress`, `check` | `run_checks`. With `data` it overwrites existing data, so it also needs `edit_problems` and confirmation |
 | `speed-check` | | Measure the speed of this computer | `run_checks` |
 | `build` | `dir`, `target` | Build a package. `target` is the same as `--target` of `algohone build` | `build` |
 | `batch-build` | `dirs`, `target` | Build packages of several problems | `build` |

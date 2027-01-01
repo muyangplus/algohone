@@ -146,12 +146,21 @@ export function openAction(kind: string): OpenAction | undefined {
   return typeof rule === 'object' ? rule : undefined
 }
 
+/** 批量检查选了「数据」时会重造数据。 */
+function remakesData(kind: string, request: Readonly<Record<string, unknown>>): boolean {
+  return kind === 'batch-check' && Array.isArray(request.steps) && request.steps.includes('data')
+}
+
+/** 这个请求是否先预演再确认。批量检查只在重造数据时会覆盖内容。 */
+export function needsConfirm(kind: string, request: Readonly<Record<string, unknown>>): boolean {
+  return openAction(kind)?.confirm === true || remakesData(kind, request)
+}
+
 /** 这次请求要的全部权限，有些字段另外要求权限。 */
 export function scopesOf(kind: string, request: Readonly<Record<string, unknown>>): readonly Scope[] {
   const own = openAction(kind)?.scopes ?? []
   if (kind === 'review' && request.report !== undefined) return [...own, 'edit_problems']
   if ((kind === 'topic-save' || kind === 'topic-merge') && request.retag !== undefined) return [...own, 'edit_problems']
-  // 重造数据会改题目。
-  if (kind === 'batch-check' && Array.isArray(request.steps) && request.steps.includes('data')) return [...own, 'edit_problems']
+  if (remakesData(kind, request)) return [...own, 'edit_problems']
   return own
 }
