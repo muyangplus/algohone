@@ -11,9 +11,11 @@ export interface PanelLink {
     /** Path relative to the workbench root. */
     readonly problem?: string;
     readonly view?: ProblemView;
+    /** Id of a contest plan. */
+    readonly contest?: string;
     /** Open the form for a new problem. */
     readonly create: boolean;
-    /** Leave out the header while the page that was asked for is open. */
+    /** Leave out the header; the page around the panel has its own navigation. */
     readonly bare: boolean;
 }
 /** Read the part of an address after `#`; `undefined` when it asks for nothing. Unknown names are ignored. */

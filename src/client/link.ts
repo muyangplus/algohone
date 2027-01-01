@@ -15,9 +15,11 @@ export interface PanelLink {
   /** Path relative to the workbench root. */
   readonly problem?: string
   readonly view?: ProblemView
+  /** Id of a contest plan. */
+  readonly contest?: string
   /** Open the form for a new problem. */
   readonly create: boolean
-  /** Leave out the header while the page that was asked for is open. */
+  /** Leave out the header; the page around the panel has its own navigation. */
   readonly bare: boolean
 }
 
@@ -25,13 +27,15 @@ export interface PanelLink {
 export function readLink(hash: string): PanelLink | undefined {
   const query = new URLSearchParams(hash.replace(/^#/, ''))
   const problem = query.get('problem') || undefined
+  const contest = query.get('contest') || undefined
   const create = query.has('new')
   const bare = query.has('bare')
   const wanted = TABS.find((tab) => tab === query.get('tab'))
-  if (problem === undefined && !create && !bare && wanted === undefined) return undefined
+  if (problem === undefined && contest === undefined && !create && !bare && wanted === undefined) return undefined
   const view = VIEWS.find((entry) => entry === query.get('view'))
   return {
-    tab: problem !== undefined || create ? 'problems' : wanted ?? 'overview', create, bare,
+    tab: problem !== undefined || create ? 'problems' : contest !== undefined ? 'contests' : wanted ?? 'overview', create, bare,
+    ...(contest === undefined ? {} : { contest }),
     ...(problem === undefined ? {} : { problem }), ...(problem === undefined || view === undefined ? {} : { view }),
   }
 }

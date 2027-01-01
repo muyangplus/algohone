@@ -6,6 +6,9 @@ export declare function ContestsTab(props: {
     readonly state: WorkbenchState;
     readonly busy: string | null;
     readonly run: RunAction;
+    /** Id of the contest on screen; `null` shows the first one. */
+    readonly contestId: string | null;
+    readonly onContest: (id: string | null) => void;
     readonly onConnect: () => void;
     readonly onOpenProblem: (name: string) => void;
 }): ReactElement;

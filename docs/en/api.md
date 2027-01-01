@@ -223,11 +223,18 @@ Add `#` and the parameters below to the end of the address, joined with `&`, for
 |---|---|
 | `problem=<problem>` | Open a problem. The path must be URL-encoded. If it does not exist, a message says so |
 | `view=<step>` | Used with `problem`: `files`, `write`, `data`, `verify`, `publish`, or `git` for its versions |
+| `contest=<contest plan id>` | Open a contest plan. If it does not exist, a message says so |
 | `new` | Open the form for a new problem |
 | `tab=<page>` | Open a tab: `overview`, `problems`, `oj`, `contests`, `templates`, `git`, `environments`, `update`, or `help` |
-| `bare` | Hide the tab bar at the top of the panel. It comes back when the user moves to another tab, so that they can return |
+| `bare` | Hide the title and tab bar at the top of the panel, and the buttons that lead to the Environments and Update tabs. The outer page provides the navigation |
 
-To switch to another problem, set the `src` of the `iframe` again. The page reloads, so input that was not saved is lost. Running tasks are not affected.
+To switch to another page, set the `src` of the `iframe` again:
+
+- Open the panel with the address that contains the token first. After that, `http://127.0.0.1:<port>/#…` is enough. The panel then does not reload, so switching is faster.
+- Write all parameters every time, including `bare` if the tab bar should stay hidden.
+- Input that was not saved is lost. Running tasks are not affected.
+
+When the user moves elsewhere inside the panel, the parameters are removed from the address and only `bare` is kept, so setting the same address again still works. The outer page currently cannot tell which page is open in the panel.
 
 ## What has been tested
 
