@@ -28,7 +28,7 @@ export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuid
           <li>原题查重前检查文字是否脱敏，由你确认后自己提交；体检本机的编译环境</li>
           <li>用 git 保存题目的版本，查看改动、退回旧版本并推送到远程仓库</li>
           <li>用模板预设决定新题与比赛的计分、模板、封面和说明，管理知识点与难度等级</li>
-          <li>管理 OJ 连接与比赛计划，检查登录并发布题目，在 Hydro 与 HOJ 上创建比赛</li>
+          <li>管理 OJ 连接与比赛计划，检查登录并发布题目，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛</li>
         </ul>
       </section>
       <section className="aho-card">

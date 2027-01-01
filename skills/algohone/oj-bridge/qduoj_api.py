@@ -13,7 +13,7 @@ from datetime import timezone
 from html.parser import HTMLParser
 
 from oj_session import COMPILE_FAILED, EXPIRED, Board, OjError, Session, contest_number
-from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
+from remote_problem import Online, Side, problem_diff  # 同时把 generator/ 加入模块路径
 import markdown_html
 import oj_languages
 
@@ -130,6 +130,8 @@ class Qduoj:
     def _require(self, pid):
         row = self.find(pid)
         if row is None:
+            # 编号属于别人的题目时，新建会因为编号重复而被拒绝，不会覆盖。
+            problem_diff.missing(pid)
             raise OjError("QDUOJ 上没有编号为 %s 的题目，或者它不归这个账号管理" % pid)
         return row
 

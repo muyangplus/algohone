@@ -87,6 +87,7 @@ class RemoteProblem:
         key = self.place.find_problem(pid)
         if key is None:
             where = "" if gid is None else f"团队「{self.place.name}」中"
+            problem_diff.missing(self.place.full_id(pid))
             raise HojError(f"{where}没有找到题目 {self.place.full_id(pid)}，请先发布，或填写实际编号")
         self.key = key
         self.problem = self.place.get_problem(key)

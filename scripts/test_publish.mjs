@@ -836,6 +836,40 @@ test('批量发布：先核对，只新建与覆盖确认过的，编号重复�
   assert.ok(!JSON.stringify(service.batch.job).includes(SECRET))
 })
 
+test('批量发布：线上已经删除的题目按新建处理，其他失败不当作已删除', async (t) => {
+  const removers = {
+    hydro: [(oj) => oj.problems.clear(), hydro], hoj: [(oj) => { oj.problems.length = 0; oj.listed.length = 0 }, hoj],
+    domjudge: [(oj) => oj.problems.clear(), domjudge], qduoj: [(oj) => { oj.problems.length = 0 }, qduoj], uoj: [(oj) => oj.problems.delete('2'), uoj],
+  }
+  for (const [kind, [remove, start]] of Object.entries(removers)) {
+    await t.test(kind, async (t) => {
+      const { home, service, connect, publish } = workbench(t)
+      const oj = await start(t, home)
+      await connect({ kind, base: oj.base })
+      await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+      const batch = async (action) => {
+        await service.act({ profileId: 'oj', ...action })
+        while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+        return service.batch.job.items[0]
+      }
+      const plan = () => batch({ kind: 'batch-publish-plan', dirs: ['apple'] })
+      const first = (await publish(kind === 'uoj' ? {} : { pid: 'P1001' })).job
+      assert.equal(first.status, 'ok', JSON.stringify(first))
+      assert.equal((await plan()).plan?.change, 'same')
+      remove(oj)
+      const gone = await plan()
+      assert.deepEqual([gone.status, gone.plan], ['ok', { change: 'create', pid: kind === 'uoj' ? '' : 'P1001' }], JSON.stringify(gone))
+      assert.match(gone.message, /^线上已经没有 \w+，将重新新建，编号/)
+      const again = await batch({ kind: 'batch-publish', items: [{ dir: 'apple', pid: gone.plan.pid }] })
+      assert.equal(again.status, 'ok', JSON.stringify(again))
+      assert.equal((await plan()).plan?.change, 'same')
+      await service.act({ kind: 'oj-credential-set', id: 'oj', value: 'wrong' })
+      const failed = await plan()
+      assert.deepEqual([failed.status, failed.plan], ['failed', undefined], '登录失败不能当作已删除')
+    })
+  }
+})
+
 test('编号规则中的变量', () => {
   const ids = (kind, rule, problems, used = []) => assignIds(kind, rule, problems, used).items
   const [apple, metro, chinese] = [{ path: 'w1/apple', difficulty: 2 }, { path: 'w1/last-metro' }, { path: '练习/2048', difficulty: 3 }]
@@ -1023,8 +1057,16 @@ test('语言映射：Hydro 写入 langs 与时限倍数，核对时没有差异'
   const config = oj.problems.get('P1001').data['config.yaml'].toString()
   assert.match(config, /^langs:\n  - cc\.cc14o2\n  - cc\.cc17o2\nscore/m)
   assert.match(config, /^  py\.pypy310: 2$/m)
-  const { comparison } = await comparer(service, publish).compare({ pid: 'P1001' })
+  const { compare, update } = comparer(service, publish)
+  const { comparison } = await compare({ pid: 'P1001' })
   assert.equal(comparison.same, true, JSON.stringify(comparison.changes))
+
+  // 只有时限倍数不同，更新时也要写入 config.yaml。
+  oj.problems.get('P1001').data['config.yaml'] = Buffer.from(config.replace('py.pypy310: 2', 'py.pypy310: 5'))
+  const changed = (await compare({ pid: 'P1001' })).comparison
+  assert.deepEqual(changed.changes.map(({ name }) => name), ['语言时限倍数'])
+  assert.equal((await update({ pid: 'P1001', expect: changed.fingerprint })).status, 'ok')
+  assert.match(oj.problems.get('P1001').data['config.yaml'].toString(), /^  py\.pypy310: 2$/m)
 
   oj.languages = { 'C(c)': 'gcc foo.c' }
   assert.match((await publish({ pid: 'P7' })).job.message, /没有这些语言，未发布: cc\.cc14o2、cc\.cc17o2/)
@@ -2053,7 +2095,10 @@ test('对外接口：预演给出确认码，只能用一次，内容有变化�
   const publish = (request = {}) => call('publish', { connection: 'oj', problems: ['apple'], login, ...request })
 
   assert.deepEqual((await call('connections')).connections.map(({ id, oj: kind, signedIn, rules }) => [id, kind, signedIn, rules]), [['oj', 'hydro', false, ['oi', 'ioi', 'acm']]])
-  assert.equal((await publish({ login: undefined })).error, 'login')
+  const signedOut = await publish({ login: undefined })
+  assert.deepEqual([signedOut.error, signedOut.message.split('。')[1]], ['login', '请在请求中写 login，在面板登录时勾选「记住密码」，或设置环境变量 AHO_TEST_SECRET'])
+  await connect({ kind: 'hydro', base: oj.base, credentialEnv: '' })
+  assert.match((await publish({ login: undefined })).message, /请在请求中写 login，或在面板登录时勾选「记住密码」$/)
   assert.equal((await publish({ login: { password: 'x' } })).error, 'login')
   assert.equal((await publish({ hiden: true })).error, 'usage')
 
@@ -2086,6 +2131,13 @@ test('对外接口：预演给出确认码，只能用一次，内容有变化�
   assert.equal((await call('oj-compare', { connection: 'oj', dir: 'apple' })).error, 'login')
   assert.equal((await call('oj-test', { connection: 'oj' })).ok, true)
 
+  // 在 OJ 上删除之后，可以按新建重新发布，同样要确认。
+  oj.problems.clear()
+  const gone = await publish()
+  assert.deepEqual([gone.ok, gone.items[0].change, gone.items[0].pid], [true, 'create', 'P1001'], JSON.stringify(gone))
+  const back = await publish({ confirm: gone.confirm })
+  assert.deepEqual([back.ok, back.items[0].status, oj.problems.get('P1001')?.hidden], [true, 'ok', true], JSON.stringify(back))
+
   // 线上在预演之后被别人改了。
   writeFileSync(join(home, 'ws/apple/problem.md'), `${readFileSync(join(home, 'ws/apple/problem.md'), 'utf8')}\n再改。\n`)
   const update = await publish()
@@ -2105,6 +2157,11 @@ test('对外接口：创建比赛先预演，回答中有比赛的编号与网�
   const create = (request = {}) => call('create-contest', { connection: 'oj', contest: 'spring', start: '2026-03-01T08:30', hours: 3.5, rule: 'oi', login: { password: SECRET }, ...request })
   assert.equal((await create({ contest: 'nope' })).error, 'usage')
   assert.equal((await create({ rule: 'x' })).error, 'usage')
+  for (const start of ['2026-03-01 08:30', '2026-02-30T08:30', '2026-03-01T24:00', '2026-03-01T08:30:00']) {
+    const wrong = await create({ start })
+    assert.equal(wrong.ok, false, start)
+    assert.match(wrong.message, /应写成 2027-02-01T09:00 的格式/, start)
+  }
   const preview = await create()
   assert.deepEqual(preview.problems, [{ problem: 'pear', pid: 'T2', published: false }, { problem: 'fig', pid: 'T1', published: false }], JSON.stringify(preview))
   assert.equal((await create({ confirm: preview.confirm, hours: 4 })).error, 'changed', '参数与预演时不同')
