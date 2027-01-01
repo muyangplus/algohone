@@ -74,8 +74,8 @@ export function DataTools(props: {
         <h3>自动对拍</h3>
         <div className="aho-fields">
           <label className="aho-field">
-            <span>与暴力比较的源码</span>
-            <input className="aho-input" value={source} onChange={(event) => setSource(event.target.value)} placeholder="标程；填错解可寻找击杀数据" />
+            <span>与暴力解法比较的源码</span>
+            <input className="aho-input" value={source} onChange={(event) => setSource(event.target.value)} placeholder="标程；填错误解法可寻找击杀数据" />
           </label>
           <label className="aho-field is-short">
             <span>轮数</span>

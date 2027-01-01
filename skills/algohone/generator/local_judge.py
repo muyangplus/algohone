@@ -3,7 +3,7 @@
 """
 local_judge.py —— 本地评测脚本（OI 风格，支持 standard/file IO、spj、三种计分模式）。
 
-C++ 解法的编译命令缺省遵循全国统一评测规范：
+C++ 解法的编译命令默认遵循全国统一评测规范：
     g++ -O2 -std=c++14 -static -o <exe> <source>
 标准与优化级别可以在 spec.json 的 compile.cpp 中修改。checker 与 interactor 总是用上面的命令。
 spec.json 的 time 是 C++ 与 C 的时限，其他语言按 timeFactors 放宽；用 --time 指定时不再放宽。
@@ -261,7 +261,7 @@ class Limits:
         self.interactive_timeout = self.timeout * INTERACTIVE_WAIT if self.measured else self.timeout
 
     def command(self, program, timeout=None):
-        """program 是运行命令的参数列表；timeout 是实际经过的秒数上限，缺省为 self.timeout。"""
+        """program 是运行命令的参数列表；timeout 是实际经过的秒数上限，默认为 self.timeout。"""
         if not self.measured:
             return list(program)
         native = runner.available()
@@ -557,7 +557,7 @@ FAR = 1.3
 
 
 def retest_rule():
-    """这台电脑的重测设置，由面板的开关或 algohone config 写入 <数据目录>/retest.json；没有写或写错的用缺省值。"""
+    """这台电脑的重测设置，由面板的开关或 algohone config 写入 <数据目录>/retest.json；没有写或写错的用默认值。"""
     try:
         with open(os.path.join(home_dir(), "retest.json"), encoding="utf-8") as f:
             saved = json.load(f)
@@ -730,7 +730,7 @@ class Evaluator:
     def run(self, program, names=None, relax=1, wait=None):
         """逐点评测一份程序，依次给出 CaseResult。全部编译完成后才开始运行，避免影响计时。
 
-        names 是要评测的测试点，缺省为全部；relax 是时限再放宽几倍；wait 是运行到什么时候强制结束，缺省见 stop_at。
+        names 是要评测的测试点，默认为全部；relax 是时限再放宽几倍；wait 是运行到什么时候强制结束，默认见 stop_at。
         """
         interactor_exe, checker_exe = self._helper("interactor"), self._helper("checker")
         self._warm_up(program)
@@ -855,7 +855,7 @@ def timeout_mode(evaluator, source):
 def main():
     ap = argparse.ArgumentParser(description="本地 OI 评测器（standard/file IO，spj，三态计分）")
     ap.add_argument("problem_dir")
-    ap.add_argument("--source", help="源码路径，相对题目目录，缺省为标程")
+    ap.add_argument("--source", help="源码路径，相对题目目录，默认为标程")
     ap.add_argument("--compile", default=None, help="编译选项，默认取 spec.json compile.cpp 的标准与优化级别")
     ap.add_argument("--time", type=int, default=None, help="单点时限 ms，写了就不再按语言放宽，默认取 spec.json time 与 timeFactors")
     ap.add_argument("--memory", type=int, default=None, help="内存限制 MB，默认取 spec.json memory")

@@ -68,7 +68,7 @@ def english_names(pdir):
     try:
         with open(os.path.join(pdir, "spec.json"), encoding="utf-8-sig") as f:
             mode, given, _ = resolve_io(json.load(f))
-        if mode == "file" and given != "problem.in":     # 没有写文件名时的缺省值，不算英文名
+        if mode == "file" and given != "problem.in":     # 没有写文件名时的默认值，不算英文名
             names.append(os.path.splitext(given)[0])
     except (OSError, ValueError, TypeError, AttributeError):
         pass        # 配置有误时由题目检查报告

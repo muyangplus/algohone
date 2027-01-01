@@ -31,7 +31,7 @@ def main():
     except (ValueError, OSError):
         pass
     start = time.perf_counter()
-    # Python 自己忽略这两个信号，被测程序应当按系统缺省处理。
+    # Python 自己忽略这两个信号，被测程序应当按系统默认处理。
     child = os.posix_spawnp(sys.argv[4], sys.argv[4:], os.environ, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ])
     expired = []
 

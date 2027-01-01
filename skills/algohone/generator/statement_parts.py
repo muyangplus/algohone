@@ -10,7 +10,7 @@ spec.json 的 statement，都可以省略：
     "statement": {
         "hide": ["explanation", "来源"],     不显示的部分：PARTS 中的名称，或自己增加的小节的标题
         "misleading": true,                  样例解释顺着错误做法讲，规则见 specs/statement-style.md 第 7 节
-        "trap": "wrong_greedy.cpp"           被引向的错解，要写在 solutions 中
+        "trap": "wrong_greedy.cpp"           被引向的错误解法，要写在 solutions 中
     }
 
 题面预览、整卷 PDF、各 OJ 的题目包与盲审都使用去掉以后的题面。题目描述、输入格式、输出格式、样例与数据范围不能去掉。
@@ -79,7 +79,7 @@ def setting_errors(spec):
     if not isinstance(value.get("misleading", False), bool):
         errors.append("statement.misleading 应为 true 或 false")
     if not isinstance(value.get("trap", ""), str):
-        errors.append("statement.trap 应为错解的源码路径")
+        errors.append("statement.trap 应为错误解法的源码路径")
     return errors
 
 

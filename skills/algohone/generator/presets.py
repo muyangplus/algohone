@@ -74,7 +74,7 @@ def current_id():
 
 class Preset:
     def __init__(self, preset_id=None):
-        """preset_id 缺省为正在使用的预设；找不到时抛出 ValueError。"""
+        """preset_id 默认为正在使用的预设；找不到时抛出 ValueError。"""
         self.id = preset_id or current_id()
         if not exists(self.id):
             raise ValueError("没有这个模板预设：%s" % self.id)
@@ -176,7 +176,7 @@ def all_topics():
 
 def main():
     parser = argparse.ArgumentParser(description="显示模板预设")
-    parser.add_argument("--preset", default=None, help="预设 id，缺省为正在使用的预设")
+    parser.add_argument("--preset", default=None, help="预设 id，默认为正在使用的预设")
     parser.add_argument("--topics", action="store_true", help="列出收录的知识点与难度")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()

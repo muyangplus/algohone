@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-misleading.py —— 核对误导向的样例解释：引向的错解有没有被数据卡住，题解有没有点明陷阱。
+misleading.py —— 核对误导向的样例解释：引向的错误解法有没有被数据卡住，题解有没有点明陷阱。
 
     trap_state(pdir, spec)            {"source", "status", "message"}，status 见 trap_state
     misleading_warnings(pdir, spec)   检查题目时的提醒；没有开启时为空
@@ -34,9 +34,9 @@ def verified_solutions(pdir):
 
 
 def trap_state(pdir, spec):
-    """被引向的错解的状态。
+    """被引向的错误解法的状态。
 
-    status: unset 没有写 trap，unknown 不在解法清单的错解中，unverified 没有验题或已过期，
+    status: unset 没有写 trap，unknown 不在解法清单的错误解法中，unverified 没有验题或已过期，
             alive 没有被数据卡住，caught 已被卡住。是否卡住沿用验题的得分标准，见 solutions.py。
     """
     source = settings(spec)["trap"]
@@ -45,13 +45,13 @@ def trap_state(pdir, spec):
         return {"source": source, "status": status, "message": message}
 
     if not source:
-        return state("unset", "没有写明引向哪份错解，请在 spec.json 的 statement.trap 填写它的源码。没有自然的错解时不适合误导，应当关闭")
+        return state("unset", "没有写明引向哪份错误解法，请在 spec.json 的 statement.trap 填写它的源码。没有自然的错误解法时不适合误导，应当关闭")
     try:
         solution = next((entry for entry in load_solutions(pdir, spec) if entry.source == source), None)
     except SolutionError as error:
         return state("unknown", str(error))
     if solution is None or solution.role != "wrong":
-        return state("unknown", "%s 不是解法清单中的错解，请写成代码并加入 spec.json 的 solutions" % source)
+        return state("unknown", "%s 不是解法清单中的错误解法，请写成代码并加入 spec.json 的 solutions" % source)
     results = verified_solutions(pdir)
     result = None if results is None else results.get(source)
     if result is None or not result["cases"]:

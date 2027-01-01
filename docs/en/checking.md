@@ -370,7 +370,7 @@ You can ask the agent to review a problem against a standard and suggest changes
 |---|---|
 | Statement polish (题面打磨) | Ambiguities, missing constraints, hints at the approach, and awkward sentences, with rewritten text |
 | Difficulty estimate (难度评估) | Estimated difficulty and expected scores, with reasons and a comparison with the current settings |
-| Possible wrong solutions (可能的错解) | Mistakes contestants are likely to make, and whether the current data catches them |
+| Possible wrong solutions (可能的错误解法) | Mistakes contestants are likely to make, and whether the current data catches them |
 | Problem selection (选题判断) | What the key step is, whether the problem feels pieced together, and where in a contest it fits |
 | Partial scores (部分分) | Which approach each group rewards, and whether the groups separate contestants |
 | Time limit and data ranges (时限与数据范围) | Whether the limit separates the intended solution from slightly worse ones, and whether anything overflows |

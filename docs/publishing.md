@@ -228,7 +228,7 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 自动核对不能代替人工检查，请在 OJ 网页上确认：
 
 - 题面、公式与样例显示正常；
-- checker 与交互程序能够编译；
+- checker 与 interactor 能够编译；
 - 题目的可见性符合预期；
 - 用标程提交一次，能得到满分。
 

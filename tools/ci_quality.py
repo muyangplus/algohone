@@ -203,8 +203,9 @@ def docs_check():
     assert not problems, "\n  ".join([""] + problems)
 
 
-# 使用说明中容易混用的词，与 docs/dev/docs-style.md 的「用词」一致。
-WORDING = {"帐号": "账号", "登陆": "登录", "题包": "题目包", "缺省": "默认", "如何": "怎样"}
+# 使用说明与源码中容易混用的词，与 docs/dev/docs-style.md 的「用词」一致。
+WORDING = {"帐号": "账号", "登陆": "登录", "题包": "题目包", "缺省": "默认", "错解": "错误解法", "校验器": "校验程序", "交互器": "interactor",
+           "交互程序": "interactor", "数据点": "测试点", "文件夹": "目录", "如何": "怎样"}
 
 
 def format_problems(page, text):
@@ -227,7 +228,7 @@ def format_problems(page, text):
     lead = [line for line in text.splitlines()[1:] if line.strip()]
     if not lead or lead[0].startswith(("#", "|", "- ")):
         found.append("一级标题下缺少说明")
-    # 规范本身要列出不使用的词；技能中的说明沿用脚本输出的用词。
+    # 规范本身要列出不使用的词；给 agent 看的规范不检查，各目录的 README 由 wording_check 检查。
     if page.name != "docs-style.md" and SKILL not in page.parents:
         prose = re.sub(r"`[^`\n]*`", "", text)
         found += ["用词：「%s」应写作「%s」" % pair for pair in WORDING.items() if pair[0] in prose]
@@ -274,6 +275,18 @@ def legacy_name_check():
     assert not found, "仍在使用旧名称: " + "、".join(found[:20])
 
 
+def wording_check():
+    """面板、命令行与脚本的文字使用术语表中的名称。"""
+    files = sorted((REPO / "src").rglob("*.ts*")) + sorted(SKILL.glob("*/*.py")) + sorted(SKILL.glob("*/README.md"))
+    found = []
+    for path in files:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found += ["%s:%d 「%s」应写作「%s」" % (path.relative_to(REPO).as_posix(), number, word, wanted)
+                      for word, wanted in WORDING.items() if word in line
+                      and not (word == "题包" and "参考题包" in line)]
+    assert not found, "\n  ".join(["用词不统一:"] + found)
+
+
 def example_style_check():
     """示例题与参考题是题面的范本，必须通过出题时要求的题面检查。"""
     for problem in [SKILL / "examples" / "demo", *sorted((SKILL / "reference").glob("*/*/"))]:
@@ -311,6 +324,7 @@ def main():
         ("docs", docs_check),
         ("reference-coverage", reference_coverage_check),
         ("legacy-names", legacy_name_check),
+        ("wording", wording_check),
     ]:
         check(name, fn)
     english_docs_notice()

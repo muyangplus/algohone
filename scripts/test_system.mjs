@@ -374,7 +374,7 @@ test('参考环境：估计值写明范围，实测结果可以由别人发来',
   assert.deepEqual([partial.state.machines.list[2].ratio, partial.state.machines.list[2].detail], [2, 'X'])
   assert.equal((await service.act({ kind: 'machine-remove', id: partial.id })).state.machines.current, 'csp-2025')
   await assert.rejects(service.act({ kind: 'machine-remove', id: 'luogu' }), /不能删除/)
-  await assert.rejects(service.act({ kind: 'machine-use', id: 'nope' }), /没有这台/)
+  await assert.rejects(service.act({ kind: 'machine-use', id: 'nope' }), /没有这个参考环境/)
   assert.equal((await service.act({ kind: 'machine-use', id: 'luogu' })).state.machines.current, 'luogu')
 })
 
@@ -466,7 +466,7 @@ test('题面包含的部分：预设决定新题，单题可以单独选择，�
   assert.deepEqual([misled.misleading, misled.trap.status], [true, 'unset'])
   put(join(root, 'a/spec.json'), read().replace('"misleading": true', '"misleading": true, "trap": "wrong.cpp"'))
   await save([], false)
-  assert.ok(read().includes('"statement": { "trap": "wrong.cpp" }'), '关闭后仍记得错解')
+  assert.ok(read().includes('"statement": { "trap": "wrong.cpp" }'), '关闭后仍记得错误解法')
   put(join(root, 'a/spec.json'), spec)
   await save(['explanation'])
   await save([])
@@ -547,7 +547,7 @@ test('题目文件：按用途列出，只读取题目目录中的文本，大�
   const { files, more } = await service.files('a')
   assert.equal(more, false)
   assert.deepEqual(files.map(({ path, note }) => (note === undefined ? path : `${path} ${note}`)), [
-    'problem.md', 'std/std.cpp 标程', 'brute.cpp 暴力', 'alt.cpp 解法', 'greedy.cpp 错解', 'wrong_int.cpp 错解',
+    'problem.md', 'std/std.cpp 标程', 'brute.cpp 暴力解法', 'alt.cpp 解法', 'greedy.cpp 错误解法', 'wrong_int.cpp 错误解法',
     'sample/1.in', 'data/1.in', 'data/1.out', 'data/2.in', 'data/10.in', 'validator.cpp', 'generator/gen.py',
     'solution/solution.md 题解', 'spec.json 配置', 'big.txt', 'image.bin', 'long.md',
   ])
@@ -891,7 +891,7 @@ test('原题查重：带出题面的文字不能提交，通过后才列出网�
   assert.equal(run('similar').code, 2)
 })
 
-test('题目审查：给出所选各项的要求，保存后按项合并，错解的结论取自验题', posix, async (t) => {
+test('题目审查：给出所选各项的要求，保存后按项合并，错误解法的结论取自验题', posix, async (t) => {
   const { home, env, run } = sandbox(t)
   const dir = join(home, tiny(home))
   put(join(dir, 'problem.md'), '# T\n')
@@ -917,7 +917,7 @@ test('题目审查：给出所选各项的要求，保存后按项合并，错�
 
   const finding = { level: 'must', where: '数据范围', issue: '没有下界', suggestion: '补上' }
   assert.ok(!(await call({ report: { statement: { summary: '有一处歧义', findings: [finding] } } })).isError)
-  const mistakes = ['wrong.cpp', 'std/std.cpp', ''].map((source) => ({ layer: '思路', idea: `错解 ${source}`, source }))
+  const mistakes = ['wrong.cpp', 'std/std.cpp', ''].map((source) => ({ layer: '思路', idea: `错误解法 ${source}`, source }))
   assert.ok(!(await call({ report: { mistakes: { summary: '三种', mistakes }, difficulty: { summary: '简单', difficulty: 2, reasons: ['思维：一步'] } } })).isError)
   const statuses = () => state().mistakes.result.mistakes.map((entry) => entry.status)
   assert.deepEqual(state().statement.result.findings, [finding], '没有重新审查的项保留')
@@ -1603,7 +1603,7 @@ function workspace(home) {
   return root
 }
 
-/** 只有两个测试点的题目，错解在第 2 点答错。 */
+/** 只有两个测试点的题目，错误解法在第 2 点答错。 */
 function tiny(root) {
   const dir = join(root, 'tiny')
   put(join(dir, 'spec.json'), JSON.stringify({ title: 'T', solutions: [{ source: 'wrong.cpp', expect: 'WA' }] }))
@@ -1653,7 +1653,7 @@ test('按条件组卷：难度、知识点、分组、是否允许重复与保�
   assert.equal(saved.id, 'contest-1')
   assert.deepEqual(json(contests).map(({ id, title, problems }) => ({ id, title, problems })), [{ id: 'contest-1', title: '第一场', problems: easy.slice(0, 2) }])
 
-  assert.deepEqual(pick('1:-3').problems, [easy[2]], '缺省不选其他比赛用过的题')
+  assert.deepEqual(pick('1:-3').problems, [easy[2]], '默认不选其他比赛用过的题')
   assert.equal(pick('2:-3').groups[0].skipped.used, 2)
   for (let round = 0; round < 8; round += 1) {
     const { problems } = pick('2:-3', '--repeat')
@@ -2605,7 +2605,7 @@ test('批量检查：汇总、续跑与中断', posix, async (t) => {
   for (const name of ['apple', 'pear', 'plum']) tinyProblem(join(library, 'set', name))
   tinyProblem(join(library, 'old/apple'), { std: 'a + b + (a > 50)' })
   rmSync(join(library, 'set/plum/brute.cpp'))
-  // 数据卡不住的错解，验题会自动对拍找反例。
+  // 数据卡不住的错误解法，验题会自动对拍找反例。
   put(join(library, 'old/apple/wrong_zero.cpp'), readFileSync(join(library, 'set/apple/std/std.cpp'), 'utf8').replace('a + b', '(a > 20 ? 0 : a + b)'))
   const report = join(home, 'report.json')
   const batch = (...args) => {
@@ -2751,7 +2751,7 @@ test('检查结果：改动后提示过期，只改标题或原样重写不算',
   put(join(dir, 'std/std.cpp'), `${readFileSync(join(dir, 'std/std.cpp'), 'utf8')}// 改动\n`)
   assert.equal(reminders().length, 2)
 
-  // 找错解的反例不代表标程的结论；没有通过的结果也会提醒；损坏的记录当作没有。
+  // 找错误解法的反例不代表标程的结论；没有通过的结果也会提醒；损坏的记录当作没有。
   const before = readFileSync(join(dir, '.aho/stress.json'), 'utf8')
   python('stress_test.py', [dir, '--source', 'wrong.cpp', '--rounds', '5'], env)
   assert.equal(readFileSync(join(dir, '.aho/stress.json'), 'utf8'), before)
@@ -2838,7 +2838,7 @@ test('对拍：保存并重跑反例，拒绝不合法的数据，支持文件�
   assert.match(stress('--rounds', '1').out, /RE \(/)
   put(join(dir, 'std/std.cpp'), program('printf("%d\\n", a + b + 1);'))
   rmSync(join(dir, 'stress'), { recursive: true })
-  // 按文件名排在前面的暴力写明会答错时，换用下一份。
+  // 按文件名排在前面的暴力解法写明会答错时，换用下一份。
   put(join(dir, 'brute.cpp'), program('puts("99");'))
   put(join(dir, 'brute_full.cpp'), program('printf("%d\\n", a + b);'))
   put(join(dir, 'spec.json'), JSON.stringify({ io: { type: 'file', input: 's.in', output: 's.out' }, judge: { spj: true, checker: 'chk.cpp' }, solutions: [{ source: 'brute.cpp', expect: ['AC', 'WA'] }] }))

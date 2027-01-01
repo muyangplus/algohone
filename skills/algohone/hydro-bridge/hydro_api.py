@@ -156,8 +156,15 @@ class HydroClient:
         return self
 
     def check_access(self, page="problem/import/hydro"):
-        """确认会话有效且有权打开该页面（缺省为题目导入页），否则抛出 HydroError。"""
-        res = self._json("GET", page)
+        """确认会话有效且有权打开该页面（默认为题目导入页），否则抛出 HydroError。"""
+        try:
+            res = self._json("GET", page)
+        except HydroError as e:
+            action = {"problem/import/hydro": "创建题目", "contest/create": "创建比赛"}.get(page)
+            # 访问太频繁时 Hydro 同样返回 403，只有写明缺少权限的才换成说明
+            if e.status == 403 and action and re.search(r"permission|privilege", str(e), re.I):
+                raise HydroError(f"当前账号在域 {self.domain} 中没有{action}的权限，请联系域管理员，或换一个域", 403) from e
+            raise
         redirect = str(res.get("url", ""))
         if "/login" in redirect:
             raise HydroError("未登录，或 Cookie 已失效")
@@ -347,9 +354,9 @@ class HydroClient:
 
     def create_contest(self, title, begin_at_date, begin_at_time, duration_hours, content="",
                        rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None, assign=None):
-        """创建比赛。assign: 只对这些用户组开放，缺省对域内所有人开放。rule: oi|acm|ioi|strictioi|homework|ledo。
+        """创建比赛。assign: 只对这些用户组开放，默认对域内所有人开放。rule: oi|acm|ioi|strictioi|homework|ledo。
         pids: 题目 docId 列表（如 [1000, 1001]），编号要先用 resolve_doc_ids 换算。
-        content 不能为空，缺省用标题。
+        content 不能为空，默认用标题。
         字段见 ContestEditHandler.postUpdate（operation=update）。"""
         data = {
             "operation": "update",

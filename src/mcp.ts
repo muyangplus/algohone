@@ -40,7 +40,7 @@ const INBOX_WAIT_DEFAULT_MS = 45_000
 const INBOX_IDLE_MS = 60 * 60_000
 
 export interface McpOptions {
-  /** 明确指定的工作台根目录；缺省时依次采用客户端声明的 roots 与当前目录。 */
+  /** 明确指定的工作台根目录；省略时依次采用客户端声明的 roots 与当前目录。 */
   readonly root?: string
   readonly python: string
 }
@@ -172,7 +172,7 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
   }, (input) => actOnProblem({ kind: 'judge', dir: input.dir, ...(input.source === undefined ? {} : { source: input.source }), ...(input.timeLimitMs === undefined ? {} : { timeLimitMs: input.timeLimitMs }) }))
 
   server.registerTool('algohone_verify', {
-    description: '一键验题：运行标程、暴力与全部错解，列出每份解法在哪些测试点上没有通过，核对预期结果与得分上限，并检查标程用时是否超过时限的三分之一。得分过高的错解会自动对拍，反例保存到 stress/。会编译并执行题目目录中的源码，可能需要几分钟。有解法不符合预期时返回错误。',
+    description: '一键验题：运行标程、暴力解法与全部错误解法，列出每份解法在哪些测试点上没有通过，核对预期结果与得分上限，并检查标程用时是否超过时限的三分之一。得分过高的错误解法会自动对拍，反例保存到 stress/。会编译并执行题目目录中的源码，可能需要几分钟。有解法不符合预期时返回错误。',
     inputSchema: { dir },
   }, (input) => act({ kind: 'verify', dir: input.dir }))
 
@@ -182,7 +182,7 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
   }, (input) => act({ kind: 'validate', dir: input.dir }))
 
   server.registerTool('algohone_stress', {
-    description: '自动对拍：用 generator/gen_small.py 随机生成小数据，比较一份源码与暴力，把反例保存到题目目录的 stress/。换成错解时用来寻找能击杀它的数据。最多运行约 2 分钟。',
+    description: '自动对拍：用 generator/gen_small.py 随机生成小数据，比较一份源码与暴力解法，把反例保存到题目目录的 stress/。换成错误解法时用来寻找能击杀它的数据。最多运行约 2 分钟。',
     inputSchema: {
       dir,
       source: z.string().min(1).optional().describe('被测源码，相对题目目录；不填时为标程'),
@@ -212,11 +212,11 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
   }))
 
   server.registerTool('algohone_review', {
-    description: '题目审查，可选步骤，只在用户要求审查、打磨题面、评估难度或分析错解时调用。先只传 dir 与 items 取得审查要求、题目现状与报告格式，按要求审查后再传 dir 与 report 保存结果；只传 dir 时查看上次的结果。只提建议，不改动题目，修改前要得到用户同意。',
+    description: '题目审查，可选步骤，只在用户要求审查、打磨题面、评估难度或分析错误解法时调用。先只传 dir 与 items 取得审查要求、题目现状与报告格式，按要求审查后再传 dir 与 report 保存结果；只传 dir 时查看上次的结果。只提建议，不改动题目，修改前要得到用户同意。',
     inputSchema: {
       dir,
       items: z.array(z.enum(['statement', 'difficulty', 'mistakes', 'idea', 'scores', 'limits', 'blind'])).min(1).optional()
-        .describe('审查哪几项：statement 题面打磨、difficulty 难度评估、mistakes 可能的错解、idea 选题判断、scores 部分分、limits 时限与数据范围、blind 盲审。用户没有说明时用前三项。blind 会把题面导出到临时目录，交给独立的审题者，不能由看过标程或难度的会话自己审'),
+        .describe('审查哪几项：statement 题面打磨、difficulty 难度评估、mistakes 可能的错误解法、idea 选题判断、scores 部分分、limits 时限与数据范围、blind 盲审。用户没有说明时用前三项。blind 会把题面导出到临时目录，交给独立的审题者，不能由看过标程或难度的会话自己审'),
       report: z.record(z.string(), z.unknown()).optional().describe('审查报告，以审查项为键，格式见审查要求。只写这次审查的项'),
     },
   }, (input) => guard(async () => {

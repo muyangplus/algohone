@@ -484,10 +484,10 @@ def hydro_judge(draft, config, kind):
             raise ImportFailure("交互题没有写 interactor")
         path = hydro_file(folder, interactor)
         if path not in folder:
-            raise ImportFailure("缺少交互程序: %s" % interactor)
+            raise ImportFailure("缺少 interactor: %s" % interactor)
         add_judge_source(draft, "interactor", path, interactor, folder.text(path))
         if checker and style not in ("default", "strict"):
-            draft.note("交互题另外配置了 checker，工作台只使用交互程序的结论")
+            draft.note("交互题另外配置了 checker，工作台只使用 interactor 的结论")
     elif style == "strict":
         draft.judge["compare"] = "strict"
         draft.note("原题逐字节比较输出，已写成 judge.compare=strict。这个设置只有 SyncOJ 支持，打包到其他 OJ 前要删掉它")
@@ -830,12 +830,12 @@ def polygon_assets(draft, root):
     interactor, checker = root.find("assets/interactor"), root.find("assets/checker")
     path = path_of(interactor)
     if interactor is not None and not path:
-        raise ImportFailure("缺少交互程序的源码")
+        raise ImportFailure("缺少 interactor 的源码")
     if path:
         add_judge_source(draft, "interactor", path, path.split("/")[-1], folder.text(path))
         if path_of(checker):
             draft.add("checker/" + safe_name(path_of(checker).split("/")[-1]), path_of(checker))
-            draft.note("交互题在交互结束后还会运行 checker，工作台只使用交互程序的结论；checker 保存在 checker/")
+            draft.note("交互题在交互结束后还会运行 checker，工作台只使用 interactor 的结论；checker 保存在 checker/")
     elif checker is not None:
         path = path_of(checker)
         if not path:

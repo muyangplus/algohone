@@ -32,7 +32,7 @@ const byName = new Intl.Collator('zh-CN', { numeric: true }).compare
 const GROUPS: readonly ProblemFileGroup[] = ['statement', 'solutions', 'data', 'tools', 'other']
 
 /** 组内的先后；没有列出的排在后面，按名称排序。 */
-const NOTES = ['标程', '暴力', '解法', '错解', '校验器', '题解', '配置']
+const NOTES = ['标程', '暴力解法', '解法', '错误解法', '校验程序', '题解', '配置']
 
 /** 一个文件属于哪一组，以及它的作用。 */
 function classify(path: string, solutions: ReadonlyMap<string, boolean>): Pick<ProblemFile, 'group' | 'note'> {
@@ -47,8 +47,8 @@ function classify(path: string, solutions: ReadonlyMap<string, boolean>): Pick<P
   if (SOURCES.has(extname(name).toLowerCase())) {
     if (top === 'std') return { group: 'solutions', note: '标程' }
     const wrong = solutions.get(path)
-    if (wrong === true || top === 'wrong' || /^wrong/i.test(name)) return { group: 'solutions', note: '错解' }
-    if (/^brute/i.test(name)) return { group: 'solutions', note: '暴力' }
+    if (wrong === true || top === 'wrong' || /^wrong/i.test(name)) return { group: 'solutions', note: '错误解法' }
+    if (/^brute/i.test(name)) return { group: 'solutions', note: '暴力解法' }
     if (wrong === false) return { group: 'solutions', note: '解法' }
     if (/^(validator|checker|interactor|gen)/i.test(name)) return { group: 'tools' }
   }
@@ -58,7 +58,7 @@ function classify(path: string, solutions: ReadonlyMap<string, boolean>): Pick<P
 /**
  * 列出题目目录中的文件，已按显示顺序排好。符号链接不列出，它可能指向题目之外。
  * @param dir - 题目目录的绝对路径。
- * @param spec - `spec.json` 的内容，用来辨认错解；读不出时为 undefined。
+ * @param spec - `spec.json` 的内容，用来辨认错误解法；读不出时为 undefined。
  */
 export async function listProblemFiles(dir: string, spec: unknown): Promise<{ readonly files: readonly ProblemFile[]; readonly more: boolean }> {
   const declared = (spec as { readonly solutions?: unknown } | null | undefined)?.solutions

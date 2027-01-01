@@ -97,7 +97,7 @@ test('被忽略的测试数据不会顺带提交，确认后才保存，推送�
   write('.gitignore', '**/data/*\n!**/data/*.cpp\n')
   git('add', '.gitignore')
   git('commit', '-q', '-m', '忽略规则')
-  write('pear/data/interactor.cpp', '// 交互器\n')
+  write('pear/data/interactor.cpp', '// interactor\n')
   write('旧题/fig/data/checker.cpp', '// checker\n')
   const saved = () => git('ls-files').split('\n').filter((path) => /\.(?:in|out)$/.test(path))
   // data/ 里的程序照常保存，不代表要保存数据

@@ -275,7 +275,7 @@ function SpeedStep(props: {
   const [saving, save] = useTask(props.onState)
   const [choosing, choose] = useTask(props.onState)
   const [standard, setStandard] = useState(false)
-  if (props.waiting) return <Waiting text="等待环境检查完成" />
+  if (props.waiting) return <Waiting text="等待环境体检完成" />
   if (task.running) return <Waiting text="正在测速，需要几秒，请先不要运行其他程序" />
   if (task.error !== undefined) return <Failed text={task.error} onRetry={props.onMeasure} />
   const measured = task.outcome?.speed

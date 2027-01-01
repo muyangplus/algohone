@@ -24,7 +24,7 @@ LINE_CHARS = 160
 TEXT_BYTES = 256 * 1024
 CHUNK = 1 << 20
 # Snapshot.texts 中属于评测设置的名称，其余是题面
-JUDGE_TEXTS = ("checker 或交互程序", "评测配置")
+JUDGE_TEXTS = ("checker 或 interactor", "评测配置")
 
 
 class Snapshot:
@@ -250,7 +250,7 @@ def add_update_arguments(parser):
     parser.add_argument("--apply", action="store_true", help="按差异更新线上题目；需要 --expect")
     parser.add_argument("--expect", default=None, help="查看差异时给出的确认码，线上或本地有变化时会失效")
     parser.add_argument("--delete-extra", action="store_true", help="同时删除线上多出的测试数据文件")
-    parser.add_argument("--backup-dir", default=None, help="更新前线上内容的备份位置，缺省为 ~/.algohone/backups")
+    parser.add_argument("--backup-dir", default=None, help="更新前线上内容的备份位置，默认为 ~/.algohone/backups")
 
 
 def run_update(args, steps, first_look, look, apply):

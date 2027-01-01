@@ -137,7 +137,7 @@ class Domjudge:
             "评测类型": str(settings.get("validation") or "default"),
         }, {
             "题面": "（PDF 题面，共 %d 字节）" % len(files[statement]) if statement.endswith(".pdf") else text(statement),
-            "checker 或交互程序": "\n".join(text(name) for name in sorted(files) if VALIDATOR.fullmatch(name)),
+            "checker 或 interactor": "\n".join(text(name) for name in sorted(files) if VALIDATOR.fullmatch(name)),
         }, {name[len("data/"):]: content for name, content in files.items() if re.fullmatch(r"data/(?:sample|secret)/.+\.(?:in|ans)", name)})
 
     def online(self, pid, local):

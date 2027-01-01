@@ -451,8 +451,8 @@ def main():
     ap = argparse.ArgumentParser(description="赛后分析：每题平均分、得分分布、区分度与各测试点通过率")
     ap.add_argument("results", help="成绩表（.csv、.xlsx）或 fetch_results.py 取回的 .json")
     ap.add_argument("--problems", nargs="+", default=[], metavar="题目目录", help="本地题目，按比赛顺序")
-    ap.add_argument("--columns", nargs="+", metavar="列名", help="成绩表中的得分列，缺省自动识别")
-    ap.add_argument("--full", nargs="+", type=float, metavar="满分", help="每题满分，只写一个时用于全部题目，缺省 100")
+    ap.add_argument("--columns", nargs="+", metavar="列名", help="成绩表中的得分列，默认自动识别")
+    ap.add_argument("--full", nargs="+", type=float, metavar="满分", help="每题满分，只写一个时用于全部题目，默认 100")
     ap.add_argument("--json", metavar="文件", help="把完整结果写入 JSON 文件")
     args = ap.parse_args()
     if args.full and min(args.full) <= 0:

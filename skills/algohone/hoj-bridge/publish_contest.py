@@ -126,7 +126,7 @@ def main():
     ap.add_argument("--duration", type=float, required=True, help="时长（小时）")
     ap.add_argument("--rule", default="oi", choices=sorted(CONTEST_TYPES))
     ap.add_argument("--pids", nargs="+", required=True, help="题目展示编号，按出场顺序")
-    ap.add_argument("--content", default="", help="比赛说明，缺省用标题")
+    ap.add_argument("--content", default="", help="比赛说明，默认用标题")
     ap.add_argument("--visible", action="store_true", help="创建后立即对选手可见")
     add_team_argument(ap)
     ap.add_argument("--dry-run", action="store_true")

@@ -1,5 +1,5 @@
 export interface McpOptions {
-    /** 明确指定的工作台根目录；缺省时依次采用客户端声明的 roots 与当前目录。 */
+    /** 明确指定的工作台根目录；省略时依次采用客户端声明的 roots 与当前目录。 */
     readonly root?: string;
     readonly python: string;
 }

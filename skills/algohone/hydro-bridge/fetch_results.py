@@ -27,7 +27,7 @@ from publish_problem import client
 
 ACCEPTED, COMPILE_ERROR, CANCELED = 1, 7, 9
 UNJUDGED = {0, 20, 21, 22}
-INTERVAL = 0.065        # Hydro 缺省每 5 秒最多 100 次请求
+INTERVAL = 0.065        # Hydro 默认每 5 秒最多 100 次请求
 PROGRESS_EVERY = 20
 
 
@@ -55,7 +55,12 @@ def get(oj, path):
 
 
 def scoreboard(oj, tid):
-    tdoc = oj.get_contest(tid)
+    try:
+        tdoc = oj.get_contest(tid)
+    except HydroError as e:
+        if e.status != 404:
+            raise
+        raise HydroError(f"域 {oj.domain} 中没有这场比赛。比赛在其他域时，请填写完整的比赛网址", 404) from e
     if not tdoc:
         raise HydroError("没有读到这场比赛，请核对网址与账号权限")
     locked = tdoc.get("lockAt") and not tdoc.get("unlocked")
@@ -143,7 +148,7 @@ def main():
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；缺省为 --base 中的域或 system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；默认为 --base 中的域或 system")
     ap.add_argument("--contest", required=True, help="比赛网址或 id")
     ap.add_argument("--no-cases", action="store_true", help="只读每题得分，不读逐点结果")
     ap.add_argument("--out", required=True, help="输出的 JSON 文件")

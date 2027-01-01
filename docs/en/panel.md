@@ -228,7 +228,7 @@ This only shows whether it is visible without logging in, not who its members ar
 ### Change the remote repository
 
 In the Versions tab, click Set (设置) or Change (更换) next to Remote repository (远程仓库) and enter an address. The panel first checks whether it can be reached, whether it is public, and whether it holds other content, and then asks you to confirm.
-You can enter an HTTPS address, an SSH address, or the full path of a folder on this computer, which is created if it does not exist.
+You can enter an HTTPS address, an SSH address, or the full path of a directory on this computer, which is created if it does not exist.
 
 - An address with a username or password in it is not saved. Signing in is left to your computer's git.
 - Only the setting on this computer changes, and the previous remote is not affected. Versions the new repository lacks count as not pushed again.
@@ -240,11 +240,11 @@ Click Change (更改) next to Location (位置) and choose one of three ways:
 
 | Choice | Result | Note |
 |---|---|---|
-| Move only the version records (只搬版本记录) | Problems stay where they are and the history goes to another folder. Agents and git commands work as before | While that folder cannot be read, you cannot see the history or save. You can point to its new path, or move the records back |
-| Keep a second copy (原位不动，另存一份) | Every version saved in the panel is also synced to another folder | Test data that was never saved is not included. Get everything back with `git clone <folder>` |
+| Move only the version records (只搬版本记录) | Problems stay where they are and the history goes to another directory. Agents and git commands work as before | While that directory cannot be read, you cannot see the history or save. You can point to its new path, or move the records back |
+| Keep a second copy (原位不动，另存一份) | Every version saved in the panel is also synced to another directory | Test data that was never saved is not included. Get everything back with `git clone <directory>` |
 | Move the whole workbench (整个题库一起搬) | Problems and history are copied in full to a new directory | Reopen the panel and agents there. The old directory is kept for you to delete once you have checked the new one |
 
-Everything is copied and verified first, and nothing changes if the copy is incomplete. The target must be a new or empty folder outside the workbench.
+Everything is copied and verified first, and nothing changes if the copy is incomplete. The target must be a new or empty directory outside the workbench.
 The location cannot be changed in the panel if the repository is in a parent directory of the workbench, or if it uses git worktrees or submodules.
 
 ### Branches and conflicts

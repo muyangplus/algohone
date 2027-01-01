@@ -108,7 +108,7 @@ def check_problem(pdir):
     if not has("generator"):
         warns.append("缺少 generator/")
     if not any(has("brute" + suffix) for suffix in SUFFIXES):
-        warns.append("缺少暴力 brute.cpp，或其他语言的 brute.*")
+        warns.append("缺少暴力解法 brute.cpp，或其他语言的 brute.*")
     if not has("validator.cpp"):
         warns.append("缺少 validator.cpp，无法校验数据合法性（不影响打包）")
 
@@ -128,7 +128,7 @@ def check_problem(pdir):
 def main():
     parser = argparse.ArgumentParser(description="检查题目目录是否完整，题面、配置与数据是否一致")
     parser.add_argument("problem_dirs", nargs="+", metavar="题目目录")
-    parser.add_argument("--root", metavar="题库目录", help="在这个目录中查找英文名相同的题目，缺省见脚本开头的说明")
+    parser.add_argument("--root", metavar="题库目录", help="在这个目录中查找英文名相同的题目，默认见脚本开头的说明")
     args = parser.parse_args()
     if args.root and not os.path.isdir(args.root):
         sys.exit("[error] 题库目录不存在: %s" % args.root)

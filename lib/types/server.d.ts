@@ -11,11 +11,11 @@ export interface PanelOptions {
     readonly python: string;
     /** 监听端口；0 表示由系统分配。 */
     readonly port: number;
-    /** 沿用的令牌；缺省时新生成一个。 */
+    /** 沿用的令牌；省略时新生成一个。 */
     readonly token?: string;
-    /** 允许嵌入面板的网页来源，见 {@link embedOrigin}；缺省时禁止嵌入。 */
+    /** 允许嵌入面板的网页来源，见 {@link embedOrigin}；省略时禁止嵌入。 */
     readonly embed?: string | undefined;
-    /** 用户确认重启时调用，此时回复已经发出。缺省时面板不提供重启。 */
+    /** 用户确认重启时调用，此时回复已经发出。省略时面板不提供重启。 */
     readonly onRestart?: () => void;
 }
 export interface RunningPanel {

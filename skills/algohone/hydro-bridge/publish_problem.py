@@ -235,7 +235,7 @@ def add_account_arguments(ap):
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="已有会话 Cookie；建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；缺省为 --base 中的域或 system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；默认为 --base 中的域或 system")
 
 
 def main():

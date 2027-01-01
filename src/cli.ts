@@ -62,7 +62,7 @@ const HELP = `用法：
 选题条件（algohone pick）：
   写成 <题数>[:<难度>[:<知识点>]]，例如 1:2-3 2:4-6:贪心,堆 1:7- 依次选 1 道、2 道、1 道
   难度可以写 3、2-5、4-（4 以上）、-5（5 以下）或等级名称，留空表示不限；知识点满足任意一个即可
-  --repeat          允许选用其他比赛计划中已有的题，仍优先选没用过的；缺省不允许
+  --repeat          允许选用其他比赛计划中已有的题，仍优先选没用过的；默认不允许
   --save <标题>     选够后保存为新的比赛计划
 
 模板（algohone template）：${Object.entries(TEMPLATE_LABELS).map(([key, label]) => `${key} ${label}`).join('，')}
@@ -72,7 +72,7 @@ ${AGENT_IDS.map((id) => `  ${id.padEnd(10)}${agentLabel(id)}`).join('\n')}
   ${HARNESS_ID.padEnd(10)}${HARNESS_LABEL}，用 dsh 命令安装插件，需要联网；all 不包含它
 
 接入选项：
-  --project <目录>  只对该项目生效；缺省对当前用户的所有项目生效
+  --project <目录>  只对该项目生效；默认对当前用户的所有项目生效
   --skill-only      只安装技能，不登记 MCP 服务，也不安装内置面板
   --link            指向当前安装位置而不是复制，适合从仓库检出目录开发
   --force           覆盖来源不明的同名内容
@@ -93,7 +93,7 @@ ${AGENT_IDS.map((id) => `  ${id.padEnd(10)}${agentLabel(id)}`).join('\n')}
   retest         on|off   评测与验题时，超时的测试点自动重测，默认 on
   retest-times   最多重测几次，1 到 100，默认 10
   limit-factor   用到时限的多少倍强制结束，超过时限但在这之内跑完的可以重测，1 到 10，默认 1.2
-  on-timeout     不该超时的解法超时后怎么办：strict（算不符合预期，默认）| wide（放宽时限后再判断）| accept（错解与暴力只提醒）
+  on-timeout     不该超时的解法超时后怎么办：strict（算不符合预期，默认）| wide（放宽时限后再判断）| accept（错误解法与暴力解法只提醒）
   wide-factor    on-timeout 为 wide 时时限放宽到多少倍，1 到 10，默认 3
   standard-ms    标准环境运行 benchmark.cpp 的毫秒数，设置后按换算用时判断是否超时，默认 none
   batch-jobs     批量检查最多同时处理几道题，1 到 256，默认 none（处理器核数）

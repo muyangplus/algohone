@@ -364,7 +364,7 @@ export class ProblemHistory {
       const { url } = check
       if (check.content === 'new') {
         await mkdir(url, { recursive: true })
-        await this.must(['init', '--quiet', '--bare', url], repo.top, '无法在这个文件夹中创建仓库')
+        await this.must(['init', '--quiet', '--bare', url], repo.top, '无法在这个目录中创建仓库')
       }
       if (current === undefined) {
         const names = (await git(['remote'], { cwd: repo.top })).stdout.split('\n')
@@ -409,7 +409,7 @@ export class ProblemHistory {
       const home = text.trim() === ''
       if (home && !records.moved) throw new GitError('版本记录已经在默认位置')
       const target = home ? link : await this.moveTarget(repo, records.dir, text)
-      if (!home) await mkdir(dirname(target), { recursive: true }).catch((error: unknown) => { throw new GitError(`无法创建文件夹：${messageOf(error)}`) })
+      if (!home) await mkdir(dirname(target), { recursive: true }).catch((error: unknown) => { throw new GitError(`无法创建目录：${messageOf(error)}`) })
 
       const copy = `${target}.copy-${process.pid}`
       const old = `${link}.old-${process.pid}`
@@ -445,7 +445,7 @@ export class ProblemHistory {
     })
   }
 
-  /** 每次保存后另存一份到这个文件夹，并立即同步；`text` 为空时停止。 */
+  /** 每次保存后另存一份到这个目录，并立即同步；`text` 为空时停止。 */
   setCopy(text: string): Promise<string> {
     return exclusive(async () => {
       const repo = await this.repository()
@@ -457,10 +457,10 @@ export class ProblemHistory {
       }
       const { check: { url: path, content } } = await this.inspectRemote(repo, await localPath(text))
       // 历史被改写后，已经在用的这一份看起来也像别的仓库。
-      if ((content === 'other' && path !== current?.path) || content === 'unreachable') throw new GitError(`这个文件夹里是别的仓库，请写一个新的，例如 ${join(dirname(path), `${basename(repo.top)}-版本.git`)}`)
+      if ((content === 'other' && path !== current?.path) || content === 'unreachable') throw new GitError(`这个目录里是别的仓库，请写一个新的，例如 ${join(dirname(path), `${basename(repo.top)}-版本.git`)}`)
       if (content === 'new') {
-        await mkdir(path, { recursive: true }).catch((error: unknown) => { throw new GitError(`无法创建文件夹：${messageOf(error)}`) })
-        await this.must(['init', '--quiet', '--bare', path], repo.top, '无法在这个文件夹中创建仓库')
+        await mkdir(path, { recursive: true }).catch((error: unknown) => { throw new GitError(`无法创建目录：${messageOf(error)}`) })
+        await this.must(['init', '--quiet', '--bare', path], repo.top, '无法在这个目录中创建仓库')
       }
       const failure = await this.syncCopy(repo, path)
       if (failure !== undefined) throw new GitError(`没有设置，无法另存到 ${path}：${failure}`)
@@ -525,7 +525,7 @@ export class ProblemHistory {
   private async updateCopy(repo: Repository): Promise<string> {
     const copy = await this.copy(repo)
     if (copy === undefined) return ''
-    const failure = copy.status === 'missing' ? '现在读不到这个文件夹' : await this.syncCopy(repo, copy.path)
+    const failure = copy.status === 'missing' ? '现在读不到这个目录' : await this.syncCopy(repo, copy.path)
     return failure === undefined ? '，并已同步到另存的一份' : `。另存的一份没有更新（${copy.path}）：${failure}`
   }
 
@@ -588,27 +588,27 @@ export class ProblemHistory {
   /** 搬动的目的地：不存在或空的目录，不能在题库与原来的记录里面。 */
   private async moveTarget(repo: Repository, records: string, text: string): Promise<string> {
     const target = await localPath(text)
-    if (target === records) throw new GitError('版本记录已经在这个文件夹')
-    if (isInside(target, repo.top)) throw new GitError('请选择题库以外的文件夹')
-    if (isInside(target, records) || isInside(records, target)) throw new GitError('不能搬到现在这份记录的里面或上级，请另选一个文件夹')
+    if (target === records) throw new GitError('版本记录已经在这个目录')
+    if (isInside(target, repo.top)) throw new GitError('请选择题库以外的目录')
+    if (isInside(target, records) || isInside(records, target)) throw new GitError('不能搬到现在这份记录的里面或上级，请另选一个目录')
     const info = statSync(target, { throwIfNoEntry: false })
-    if (info !== undefined && !info.isDirectory()) throw new GitError('这个位置已经有一个文件，请另选一个文件夹')
-    if (info !== undefined && readdirSync(target).length > 0) throw new GitError(`这个文件夹里已有内容，请写一个新的，例如 ${join(target, `${basename(repo.top)}.git`)}`)
+    if (info !== undefined && !info.isDirectory()) throw new GitError('这个位置已经有一个文件，请另选一个目录')
+    if (info !== undefined && readdirSync(target).length > 0) throw new GitError(`这个目录里已有内容，请写一个新的，例如 ${join(target, `${basename(repo.top)}.git`)}`)
     return target
   }
 
   /** 记录所在的盘换了路径时，指向新的位置。只认能读出本机题目版本的目录。 */
   private async relink(link: string, text: string): Promise<string> {
-    if (text.trim() === '') throw new GitError('请填写版本记录现在所在的文件夹')
+    if (text.trim() === '') throw new GitError('请填写版本记录现在所在的目录')
     const target = await localPath(text)
     const { ok, stdout } = existsSync(target) ? await git([`--git-dir=${target}`, 'rev-parse', '--is-bare-repository'], { cwd: dirname(link) }) : { ok: false, stdout: '' }
-    if (!ok || stdout.trim() !== 'false') throw new GitError('这个文件夹里没有找到搬走的版本记录')
+    if (!ok || stdout.trim() !== 'false') throw new GitError('这个目录里没有找到搬走的版本记录')
     const before = await readFile(link, 'utf8')
     await writeFile(link, `gitdir: ${target}\n`, 'utf8')
     const { ok: readable, stderr } = await git(['status', '--porcelain', '--untracked-files=no'], { cwd: dirname(link) })
     if (!readable) {
       await writeFile(link, before, 'utf8')
-      throw new GitError(`无法读取这个文件夹中的版本记录：${stderr}`)
+      throw new GitError(`无法读取这个目录中的版本记录：${stderr}`)
     }
     return `已重新连接到 ${target} 中的版本记录`
   }
@@ -822,13 +822,13 @@ export class ProblemHistory {
     const url = await remoteAddress(text)
     const local = isAbsolute(url)
     if (local) {
-      if (isInside(url, repo.top)) throw new GitError('请选择题库以外的文件夹')
+      if (isInside(url, repo.top)) throw new GitError('请选择题库以外的目录')
       const info = statSync(url, { throwIfNoEntry: false })
-      if (info !== undefined && !info.isDirectory()) throw new GitError('这个位置已经有一个文件，请另选一个文件夹')
+      if (info !== undefined && !info.isDirectory()) throw new GitError('这个位置已经有一个文件，请另选一个目录')
       if (info === undefined || readdirSync(url).length === 0) return { check: { url, visibility: 'local', content: 'new' }, heads: new Map() }
       const bare = await git([`--git-dir=${url}`, 'rev-parse', '--is-bare-repository'], { cwd: repo.top })
       if (!bare.ok || bare.stdout.trim() !== 'true') {
-        throw new GitError(`这个文件夹里已有内容，又不是用来接收推送的仓库。请写一个新的，例如 ${join(url, `${basename(repo.top)}.git`)}`)
+        throw new GitError(`这个目录里已有内容，又不是用来接收推送的仓库。请写一个新的，例如 ${join(url, `${basename(repo.top)}.git`)}`)
       }
     }
     const [visibility, listed] = await Promise.all([
@@ -906,10 +906,10 @@ function isInside(path: string, dir: string): boolean {
   return way === '' || (way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way))
 }
 
-/** 用户填写的本机文件夹。已经存在的上级目录换成真实路径，避免经过链接绕回题库里。 */
+/** 用户填写的本机目录。已经存在的上级目录换成真实路径，避免经过链接绕回题库里。 */
 async function localPath(text: string): Promise<string> {
   const value = text.trim().replace(/^~(?=$|[\\/])/, homedir())
-  if (/[\0-\x1f]/.test(value)) throw new GitError('文件夹的路径无效')
+  if (/[\0-\x1f]/.test(value)) throw new GitError('目录的路径无效')
   if (process.platform !== 'win32' && /^[a-z]:[\\/]/i.test(value)) {
     throw new GitError(`这是 Windows 的写法，在 WSL 中请写成 /mnt/${value[0]!.toLowerCase()}/${value.slice(3).replaceAll('\\', '/')}`)
   }
@@ -925,7 +925,7 @@ export async function remoteAddress(text: string): Promise<string> {
   const value = text.trim()
   if (value === '' || /[\0-\x20]/.test(value) && !/^(?:~?[\\/]|[a-z]:[\\/])/i.test(value)) throw new GitError('远程仓库地址无效')
   if (/^(?:~?[\\/]|[a-z]:[\\/])/i.test(value)) return localPath(value)
-  if (/^file:/i.test(value)) throw new GitError('本机的文件夹请直接填写路径')
+  if (/^file:/i.test(value)) throw new GitError('本机的目录请直接填写路径')
   if (/^https?:\/\//i.test(value)) {
     if (!URL.canParse(value)) throw new GitError('远程仓库地址无效')
     const { username, password, pathname } = new URL(value)
@@ -935,7 +935,7 @@ export async function remoteAddress(text: string): Promise<string> {
   }
   if (/^ssh:\/\/[^/@]*:[^/@]*@/i.test(value)) throw new GitError('地址里带有密码，没有保存。请改用 SSH 密钥登录')
   if (value.startsWith('-') || await anonymousUrl(value) === undefined || /^\.{1,2}[\\/]/.test(value)) {
-    throw new GitError('认不出这个地址。可以填写 https:// 开头的地址、git@ 开头的 SSH 地址，或本机文件夹的完整路径')
+    throw new GitError('认不出这个地址。可以填写 https:// 开头的地址、git@ 开头的 SSH 地址，或本机目录的完整路径')
   }
   return value
 }

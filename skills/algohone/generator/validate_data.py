@@ -153,8 +153,8 @@ def validate(pdir, source, recorder=None, jobs=None):
 def main():
     parser = argparse.ArgumentParser(description="用题目自带的校验程序检查全部输入数据")
     parser.add_argument("problem_dir")
-    parser.add_argument("--validator", help="校验程序，相对题目目录，缺省为 validator.cpp")
-    parser.add_argument("--jobs", type=int, help="最多同时检查几个输入，缺省为核数")
+    parser.add_argument("--validator", help="校验程序，相对题目目录，默认为 validator.cpp")
+    parser.add_argument("--jobs", type=int, help="最多同时检查几个输入，默认为核数")
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs 必须大于 0")
