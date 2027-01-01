@@ -25,6 +25,8 @@ interface Props {
   /** Something is running in this page. */
   readonly busy: boolean
   readonly open: boolean
+  /** Only open when the user asks. */
+  readonly quiet: boolean
   readonly onOpen: () => void
   readonly onClose: () => void
   readonly onState: (state: WorkbenchState) => void
@@ -39,12 +41,12 @@ function occupied(): boolean {
 
 /** Looks for a pending update in the background and brings up the window when the host asks for it. */
 export function UpdatePrompt(props: Props): ReactElement | null {
-  const { open, busy, onOpen } = props
+  const { open, busy, quiet, onOpen } = props
   const [fresh, setFresh] = useState<PanelUpdate | null>(null)
   // A newer snapshot of the whole state wins.
   useEffect(() => setFresh(null), [props.update])
   useEffect(() => {
-    if (open || busy) return undefined
+    if (open || busy || quiet) return undefined
     let ended = false
     const look = async (): Promise<void> => {
       if (document.visibilityState !== 'visible') return
@@ -61,7 +63,7 @@ export function UpdatePrompt(props: Props): ReactElement | null {
       clearInterval(timer)
     }
     // `onOpen` only sets a state, so an older one does the same.
-  }, [open, busy])
+  }, [open, busy, quiet])
   return open ? <UpdateDialog {...props} update={fresh ?? props.update} /> : null
 }
 

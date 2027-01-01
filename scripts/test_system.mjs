@@ -2010,6 +2010,7 @@ test('独立面板：令牌、Host 与来源校验，以及环境接入', async 
   const page = await hit('/', { headers: { cookie } })
   assert.equal(page.status, 200)
   assert.match(page.headers['content-security-policy'], /frame-ancestors http:\/\/127\.0\.0\.1:8123;/)
+  assert.match(page.body, /<meta name="aho-embed" content="http:\/\/127\.0\.0\.1:8123">/)
   assert.equal((await hit('/panel.js', { headers: { cookie } })).status, 200)
   assert.equal((await hit('/', { headers: { cookie, host: `evil.example:${url.port}` } })).status, 403)
   const state = JSON.parse((await hit('/algohone/api/state', { headers: { cookie } })).text).value

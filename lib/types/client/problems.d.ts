@@ -4,6 +4,10 @@ import type { Ticks } from './layout.js';
 import type { RunAction } from './shared.js';
 /** Groups of tools in the detail of a problem, in the order a problem goes through them. */
 export type ProblemView = 'files' | 'write' | 'data' | 'verify' | 'publish' | 'git';
+export declare const PROBLEM_VIEWS: readonly {
+    readonly key: ProblemView;
+    readonly label: string;
+}[];
 /** Tools that belong to the next step of a problem. */
 export declare function viewOf(problem: ProblemEntry, profiles: readonly OjProfile[]): ProblemView;
 /** Problems tab: searchable list on the left, the whole workflow of one problem on the right. */

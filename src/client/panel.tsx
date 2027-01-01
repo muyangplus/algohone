@@ -24,14 +24,15 @@ import { HelpTab } from './help.js'
 import { BranchIcon, DashboardIcon, DownloadIcon, HelpIcon, HomeIcon, ListIcon, PlugIcon, RefreshIcon, TemplateIcon, TrophyIcon } from './icons.js'
 import type { GlyphProps } from './icons.js'
 import { Highlight, useTicks } from './layout.js'
-import { readLink } from './link.js'
+import { EMBEDDER, tellLocation } from './embed.js'
+import { readLink, writeLink } from './link.js'
 import type { PanelLink } from './link.js'
 import { LogDrawer, publishLog } from './log.js'
 import type { LogEntry } from './log.js'
 import { OjTab } from './oj.js'
 import { OverviewTab } from './overview.js'
 import { PresetsTab } from './presets.js'
-import { ProblemsTab, viewOf } from './problems.js'
+import { PROBLEM_VIEWS, ProblemsTab, viewOf } from './problems.js'
 import type { ProblemView } from './problems.js'
 import { Proposals } from './proposals.js'
 import { RememberBlocked } from './credential.js'
@@ -172,7 +173,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
   const [updating, setUpdating] = useState(false)
   // Opens by itself once, on a computer that has not used the workbench.
   // Not over a page that was asked for.
-  const welcomed = useRef(link !== undefined)
+  const welcomed = useRef(link !== undefined || EMBEDDER !== undefined)
   const guideStatus = state?.guide.status
   useEffect(() => {
     if (guideStatus !== 'new' || welcomed.current) return
@@ -368,6 +369,14 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
 
   const problems = state?.problems ?? []
   const problem = problems.find((entry) => entry.name === problemName) ?? problems[0]
+  // The page around the panel keeps its own address and title in step.
+  const here = tab === 'problems' ? { problem: problemName ?? undefined, view: problemView ?? undefined, create: creating } : { create: false }
+  const contest = tab === 'contests' && contestId !== null ? contestId : undefined
+  const place = writeLink({ tab, ...here, contest })
+  const placeTitle = here.create ? '新建题目'
+    : here.problem !== undefined ? [problems.find((entry) => entry.name === here.problem)?.badges.title || here.problem, PROBLEM_VIEWS.find((entry) => entry.key === here.view)?.label].filter((text) => text !== undefined).join(' · ')
+      : state?.contests.find((entry) => entry.id === contest)?.title ?? contest ?? TABS.find((entry) => entry.key === tab)!.label
+  useEffect(() => tellLocation(place, placeTitle), [place, placeTitle])
   const openTab = (next: TabKey): void => {
     setConnecting(null)
     setCreating(false)
@@ -462,6 +471,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
         busy={busy}
         run={run}
         bare={bare}
+        quiet={EMBEDDER !== undefined}
         onNavigate={openTab}
         onOpenProblem={openStep}
         onCreate={create}
@@ -533,7 +543,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
             )}
           </div>
         </div>
-        {state === null ? null : <UpdatePrompt update={state.update} host={state.host} busy={busy !== null} open={updating} onOpen={() => setUpdating(true)} onClose={() => setUpdating(false)} onState={setState} />}
+        {state === null ? null : <UpdatePrompt update={state.update} host={state.host} busy={busy !== null} open={updating} quiet={EMBEDDER !== undefined} onOpen={() => setUpdating(true)} onClose={() => setUpdating(false)} onState={setState} />}
         {!guiding || state === null ? null : (
           <Guide
             state={state}
