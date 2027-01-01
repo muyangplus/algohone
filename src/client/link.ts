@@ -23,6 +23,17 @@ export interface PanelLink {
   readonly bare: boolean
 }
 
+/** The same as the text after `#`, without `bare`: that belongs to the page around the panel. */
+export function writeLink(link: Omit<PanelLink, 'bare'>): string {
+  if (link.create) return 'new'
+  const query = new URLSearchParams()
+  if (link.problem !== undefined) query.set('problem', link.problem)
+  else if (link.contest !== undefined) query.set('contest', link.contest)
+  else query.set('tab', link.tab)
+  if (link.problem !== undefined && link.view !== undefined) query.set('view', link.view)
+  return query.toString()
+}
+
 /** Read the part of an address after `#`; `undefined` when it asks for nothing. Unknown names are ignored. */
 export function readLink(hash: string): PanelLink | undefined {
   const query = new URLSearchParams(hash.replace(/^#/, ''))

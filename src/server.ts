@@ -17,13 +17,14 @@ import { WorkbenchService } from './api/service.js'
 
 const PANEL_SCRIPT = fileURLToPath(new URL('./panel.js', import.meta.url))
 
-const PAGE = `<!doctype html>
+/** `embed` 是校验过的来源，页面据此收发消息；空串表示没有允许嵌入。 */
+const pageOf = (embed: string): string => `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>算砚 AlgoHone</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:,">${embed === '' ? '' : `\n<meta name="aho-embed" content="${embed}">`}
 </head>
 <body><div id="root"></div><script src="/panel.js"></script></body>
 </html>
@@ -82,7 +83,9 @@ export async function startPanel(options: PanelOptions): Promise<RunningPanel> {
   // 启动时读入：运行期间程序文件可能被自动更新，页面要与正在运行的接口保持同一版本。
   const panelScript = await readFile(PANEL_SCRIPT)
   const token = options.token ?? randomBytes(24).toString('hex')
-  const policy = `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors ${embedOrigin(options.embed) ?? "'none'"}; base-uri 'none'; form-action 'none'`
+  const embed = embedOrigin(options.embed)
+  const page = pageOf(embed ?? '')
+  const policy = `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors ${embed ?? "'none'"}; base-uri 'none'; form-action 'none'`
   let origin = ''
   let cookieName = ''
 
@@ -104,7 +107,7 @@ export async function startPanel(options: PanelOptions): Promise<RunningPanel> {
       return send(res, 403, 'text/plain', '拒绝访问：请使用 algohone panel 在终端里给出的完整地址打开')
     }
     if (req.method !== 'GET' && req.headers.origin !== origin) return send(res, 403, 'text/plain', '拒绝访问：来源不匹配')
-    if (url.pathname === '/') return send(res, 200, 'text/html', PAGE)
+    if (url.pathname === '/') return send(res, 200, 'text/html', page)
     if (url.pathname === '/panel.js') return send(res, 200, 'text/javascript', panelScript)
     const route = routes.get(url.pathname)
     if (route === undefined) return send(res, 404, 'text/plain', '未找到')

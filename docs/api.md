@@ -234,7 +234,45 @@ AHO_EMBED_ORIGIN=http://127.0.0.1:8123 algohone panel --root <工作台根目录
 - 每次都要写全参数，需要隐藏标签栏时每次都带上 `bare`。
 - 没有保存的输入会丢失，正在运行的任务不受影响。
 
-使用者在面板里转到别处时，地址中的参数会清除，只留下 `bare`，因此再次设置同一个地址仍然有效。外层网页目前不能得知面板里打开了哪一页。
+使用者在面板里转到别处时，地址中的参数会清除，只留下 `bare`，因此再次设置同一个地址仍然有效。外层网页从下面的消息得知面板里打开了哪一页。
+
+### 与外层网页收发消息
+
+设置了 `AHO_EMBED_ORIGIN` 并且面板在 `iframe` 中时，双方用 `postMessage` 收发消息。面板只发给这个来源，也只接受它的外层网页发来的消息。单独打开时不收发。
+消息是一个对象，用 `type` 区分。不认识的 `type` 与字段应当忽略。
+
+| 面板发出的消息 | 时机 | 字段 |
+|---|---|---|
+| `algohone:ready` | 页面每次载入后，可以开始接收消息 | `api` |
+| `algohone:location` | 载入后，以及打开的页面或它的标题有变化时 | `api`、`link`、`title` |
+
+- `link` 的写法与地址中 `#` 后面的参数相同，例如 `problem=dp%2Fbags&view=verify`，不含 `bare`。没有指定步骤、显示列表默认的一项时，不写出具体是哪一项。
+- `title` 是给人看的标题，例如「背包 · 验题」，可以用作外层网页的标题。载入题目之前可能先发一次英文名。
+- 收到 `algohone:location` 后只记下位置，不要再用它设置 `src`，否则会丢失没有保存的输入。
+
+外层网页可以发送 `algohone:theme`，让面板跟随它的明暗与配色。收到 `algohone:ready` 时发一次，以后有变化时再发：
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.origin !== panelOrigin || event.source !== frame.contentWindow) return
+  if (event.data.type === 'algohone:ready') {
+    frame.contentWindow.postMessage({ type: 'algohone:theme', scheme: 'dark', colors: { page: '#101418', accent: '#4f8cff' } }, panelOrigin)
+  }
+})
+```
+
+| 字段 | 内容 |
+|---|---|
+| `scheme` | `light`、`dark` 或 `auto`，`auto` 跟随系统，默认为 `auto` |
+| `colors` | 要改的颜色，值是 CSS 颜色，不能用 `var()`。不认识的名称与无效的颜色会忽略 |
+
+`colors` 可以写 `page` 页面背景、`background` 卡片背景、`text` 正文、`textSecondary` 与 `textTertiary` 次要文字、`border` 与 `borderStrong` 边框、`accent` 强调色、`accentFill` 主要按钮的背景、`danger`、`warning` 与 `success`。
+
+- 每条消息都完整替换上一条，没有写的颜色恢复为面板自己的。
+- 主要按钮上的文字是白色，`accentFill` 要足够深。不写时与 `accent` 相同。
+- 正文的颜色要与 `scheme` 相配，面板按它的深浅调整代码高亮与阴影。
+
+嵌入时，面板不会自己弹出首次使用引导与更新提示，也不在「总览」页显示它们。使用者仍然可以在「总览」「帮助」与「更新」页自己打开。
 
 ## 验证情况
 

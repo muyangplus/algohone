@@ -18,5 +18,7 @@ export interface PanelLink {
     /** Leave out the header; the page around the panel has its own navigation. */
     readonly bare: boolean;
 }
+/** The same as the text after `#`, without `bare`: that belongs to the page around the panel. */
+export declare function writeLink(link: Omit<PanelLink, 'bare'>): string;
 /** Read the part of an address after `#`; `undefined` when it asks for nothing. Unknown names are ignored. */
 export declare function readLink(hash: string): PanelLink | undefined;

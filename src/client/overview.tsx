@@ -26,6 +26,8 @@ export function OverviewTab(props: {
   readonly onNavigate: (tab: TabKey) => void
   /** The panel shows no header, so nothing here leads to the pages about the workbench itself. */
   readonly bare: boolean
+  /** Leave out the offers of an update and of the guide. */
+  readonly quiet: boolean
   readonly onCreate: () => void
   readonly onGuide: () => void
   readonly onGuideDone: () => void
@@ -56,7 +58,7 @@ export function OverviewTab(props: {
   const agents = state.environments.filter((entry) => entry.scope === 'user')
   return (
     <div className="aho-stack">
-      {!props.bare && (state.update?.available || state.update?.restart) ? (
+      {!props.bare && !props.quiet && (state.update?.available || state.update?.restart) ? (
         <div className="aho-banner">
           <span>{state.update.restart ? `已更新到 v${state.version}，重新启动后生效。` : `有新版本 v${state.update.latest}。`}</span>
           <button type="button" className="aho-btn" onClick={() => props.onNavigate('update')}>查看更新日志</button>
@@ -70,7 +72,7 @@ export function OverviewTab(props: {
           </span>
         </div>
       )}
-      {state.guide.status !== 'news' ? null : (
+      {props.quiet || state.guide.status !== 'news' ? null : (
         <div className="aho-banner">
           <span>可以比对这台电脑与内置标准环境的速度，看看标程会不会因为电脑较慢而超时。</span>
           <button type="button" className="aho-btn" onClick={props.onGuide}>打开引导</button>

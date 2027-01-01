@@ -234,7 +234,45 @@ To switch to another page, set the `src` of the `iframe` again:
 - Write all parameters every time, including `bare` if the tab bar should stay hidden.
 - Input that was not saved is lost. Running tasks are not affected.
 
-When the user moves elsewhere inside the panel, the parameters are removed from the address and only `bare` is kept, so setting the same address again still works. The outer page currently cannot tell which page is open in the panel.
+When the user moves elsewhere inside the panel, the parameters are removed from the address and only `bare` is kept, so setting the same address again still works. The messages below tell the outer page which page is open in the panel.
+
+### Exchange messages with the outer page
+
+When `AHO_EMBED_ORIGIN` is set and the panel is in an `iframe`, the two exchange messages with `postMessage`. The panel sends only to this origin, and accepts only messages from its outer page at this origin. Nothing is exchanged when the panel is opened on its own.
+A message is an object whose `type` tells what it is. Ignore every `type` and field you do not know.
+
+| Message from the panel | When | Fields |
+|---|---|---|
+| `algohone:ready` | Every time the page has loaded and can receive messages | `api` |
+| `algohone:location` | After loading, and when the open page or its title changes | `api`, `link`, `title` |
+
+- `link` is written like the parameters after `#` in an address, for example `problem=dp%2Fbags&view=verify`, without `bare`. If no step was chosen, or a list shows its default entry, it does not say which one.
+- `title` is for people, in Chinese, for example 「背包 · 验题」, and can be used as the title of the outer page. Before the problems have loaded, the English name may be sent first.
+- After `algohone:location`, only remember the place. Do not set `src` to it, or input that was not saved is lost.
+
+The outer page can send `algohone:theme` to make the panel follow its light or dark theme and its colors. Send it on `algohone:ready`, and again when something changes:
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.origin !== panelOrigin || event.source !== frame.contentWindow) return
+  if (event.data.type === 'algohone:ready') {
+    frame.contentWindow.postMessage({ type: 'algohone:theme', scheme: 'dark', colors: { page: '#101418', accent: '#4f8cff' } }, panelOrigin)
+  }
+})
+```
+
+| Field | Content |
+|---|---|
+| `scheme` | `light`, `dark`, or `auto`. `auto` follows the system and is the default |
+| `colors` | The colors to change, as CSS colors without `var()`. Unknown names and invalid colors are ignored |
+
+`colors` can have `page` for the page background, `background` for cards, `text`, `textSecondary` and `textTertiary` for less important text, `border` and `borderStrong`, `accent`, `accentFill` for the background of primary buttons, `danger`, `warning`, and `success`.
+
+- Each message replaces the one before it completely. Colors that are left out go back to the panel's own.
+- The text on primary buttons is white, so `accentFill` has to be dark enough. It is the same as `accent` by default.
+- The text color has to match `scheme`. The panel adjusts code highlighting and shadows to its lightness.
+
+When embedded, the panel does not open the first-start guide or the update prompt by itself, and does not offer them in the Overview tab. The user can still open them in the Overview, Help, and Update tabs.
 
 ## What has been tested
 

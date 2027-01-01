@@ -68,7 +68,7 @@ export const STYLES = `
      in dark ones. The lightness of the text tells the two apart, because a host may switch
      themes without setting color-scheme. Without relative colors, only borders separate them. */
   --aho-base: var(--dsw-alias-bg-base, Canvas);
-  --aho-page: transparent;
+  --aho-page: var(--aho-host-page, transparent);
   --aho-lift: transparent;
   --aho-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   --aho-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -91,8 +91,8 @@ export const STYLES = `
 }
 @supports (color: oklch(from red l c h)) {
   [data-aho-view] {
-    --aho-page: oklch(from var(--aho-text) 0.45 0.03 h / clamp(0, (0.6 - l) * 0.2, 0.06));
-    --aho-lift: oklch(from var(--aho-text) 1 0 0 / clamp(0, (l - 0.6) * 0.16, 0.05));
+    --aho-page: var(--aho-host-page, oklch(from var(--aho-text) 0.45 0.03 h / clamp(0, (0.6 - l) * 0.2, 0.06)));
+    --aho-lift: var(--aho-host-lift, oklch(from var(--aho-text) 1 0 0 / clamp(0, (l - 0.6) * 0.16, 0.05)));
   }
 }
 [data-aho-view] *,

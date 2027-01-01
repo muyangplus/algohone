@@ -6,6 +6,8 @@ interface Props {
     /** Something is running in this page. */
     readonly busy: boolean;
     readonly open: boolean;
+    /** Only open when the user asks. */
+    readonly quiet: boolean;
     readonly onOpen: () => void;
     readonly onClose: () => void;
     readonly onState: (state: WorkbenchState) => void;

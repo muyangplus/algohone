@@ -59,7 +59,7 @@ function problemRow(entry: IndexedProblem, levels: readonly DifficultyLevel[], c
   return row.item
 }
 
-const PROBLEM_VIEWS: readonly { readonly key: ProblemView; readonly label: string }[] = [
+export const PROBLEM_VIEWS: readonly { readonly key: ProblemView; readonly label: string }[] = [
   { key: 'files', label: '文件' },
   { key: 'write', label: '编写' },
   { key: 'data', label: '数据' },
