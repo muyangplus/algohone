@@ -80,7 +80,7 @@ The target judge cannot judge this problem correctly. For example, QDUOJ does no
 - With an environment variable, the value must be the password if the connection has a user name, and a cookie or token if it has none.
 - When you provide the HOJ token in an environment variable, use it as it is, without `Bearer` in front. Logging out on the website invalidates the old token.
 - Hydro limits login attempts, so wait a while after repeated failures.
-- The address of SyncOJ must use the admin port (8000 by default), see [Publish to SyncOJ](publishing.md#publish-to-syncoj).
+- The address of AlgoGauge must use the admin port (8000 by default), see [Publish to AlgoGauge](publishing.md#publish-to-algogauge).
 
 ### Connecting to a judge times out
 

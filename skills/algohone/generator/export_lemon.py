@@ -58,7 +58,7 @@ def load_problem(problem_dir):
     if not groups:
         sys.exit("[error] %s: data/ 下没有可用的测试数据" % stem)
     judge = spec_support.resolve_judge(spec)
-    # LemonLime 支持函数交互题，其余 SyncOJ 专有的设置都不支持。
+    # LemonLime 支持函数交互题，其余算衡专有的设置都不支持。
     reason = None if judge["type"] == "grader" else spec_support.unsupported_reason(spec)
     errors = ([reason] if reason else []) + spec_support.limit_errors(spec)
     if errors:
@@ -254,7 +254,7 @@ def write_files(contest_dir, problems):
         else:
             print("[warn] %s 的标程不是 C++，没有放进 std 选手，评测 std 时这道题没有分数" % p["file"])
         if p["checker"]:
-            # 源码放在可执行文件旁边：换一种系统时需要重新编译，SyncOJ 导入时也读取源码。
+            # 源码放在可执行文件旁边：换一种系统时需要重新编译，算衡导入时也读取源码。
             shutil.copyfile(p["checker"], os.path.join(dst_data, os.path.basename(p["checker"])))
             binary = os.path.join(dst_data, checker_binary(p))
             built = subprocess.run(

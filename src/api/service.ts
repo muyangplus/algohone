@@ -202,8 +202,8 @@ const DOMAIN_ID = /^\w[\w-]{0,63}$/
 /** In a HOJ team the id starts with the short name of the team, which can hold any characters. */
 const TEAM_PROBLEM_ID = /^[^\s-]\S{0,49}$/
 
-/** Answer to comparing or updating a problem on SyncOJ, whose own preview covers both. */
-const SYNCOJ_COMPARE = 'SyncOJ 上的题目请用「预演」核对，再选择覆盖'
+/** Answer to comparing or updating a problem on AlgoGauge, whose own preview covers both. */
+const SYNCOJ_COMPARE = '算衡上的题目请用「预演」核对，再选择覆盖'
 
 /** Bridge scripts that write to an OJ. */
 type PublishScript = 'publish_problem.py' | 'update_problem.py' | 'publish_contest.py'
@@ -1097,7 +1097,7 @@ export class WorkbenchService {
   private async batchPublishPlan(action: Extract<WorkbenchAction, { kind: 'batch-publish-plan' }>): Promise<ActionOutcome> {
     const names = await this.namedDirs(action.dirs)
     const profile = await this.requireOjProfile(action.profileId)
-    if (profile.kind === 'syncoj') throw new BadRequestError('SyncOJ 按场次导入题目，请先把题目加入比赛，再在比赛页发布整场')
+    if (profile.kind === 'syncoj') throw new BadRequestError('算衡按场次导入题目，请先把题目加入比赛，再在比赛页发布整场')
     const team = requireTeam(action.team, profile)
     const target = { profileId: profile.id, ...(team === undefined ? {} : { team }) }
     const known = new Map((await this.problems()).map((problem) => [problem.name, problem.publications.find((entry) => isPublishedAt(entry, profile, team))]))
@@ -1885,7 +1885,7 @@ export class WorkbenchService {
    * background job, because uploads can outlast one HTTP request.
    */
   private async publish(action: Extract<WorkbenchAction, { kind: 'publish' }>): Promise<ActionOutcome> {
-    const { dir, profile, team, args } = await this.publishTarget(action, '发布到 SyncOJ 需要先选择场次')
+    const { dir, profile, team, args } = await this.publishTarget(action, '发布到算衡需要先选择场次')
     if (profile.kind === 'hoj') args.push('--direct')
     if (action.hidden !== false) args.push('--hidden')
     args.push(...languageArgs(profile))
@@ -2044,7 +2044,7 @@ export class WorkbenchService {
     return { ok: command.ok, message: resultLine(command, `读取${teamWord(profile.kind)}失败`), command: shown, ...(teams === undefined ? {} : { teams }) }
   }
 
-  /** List the contests of a SyncOJ server, so that the panel can offer them. */
+  /** List the contests of an AlgoGauge server, so that the panel can offer them. */
   private async syncojContests(action: Extract<WorkbenchAction, { kind: 'syncoj-contests' }>): Promise<ActionOutcome> {
     const profile = await this.requireSyncoj(action.id)
     const command = await this.runPublisher(profile, ['--list-contests'], await this.requireSecret(profile))
@@ -2053,8 +2053,8 @@ export class WorkbenchService {
   }
 
   /**
-   * Import problems into a SyncOJ contest. The dry run uploads the
-   * package for SyncOJ to review, which leaves the contest unchanged. The script
+   * Import problems into an AlgoGauge contest. The dry run uploads the
+   * package for AlgoGauge to review, which leaves the contest unchanged. The script
    * reviews again before writing, and stops at an overwrite or a running contest
    * that the request does not accept.
    */
@@ -2095,16 +2095,16 @@ export class WorkbenchService {
       if (failed !== undefined) return { ...job, status: 'failed', message: failed.message, ...(failed.command === undefined ? {} : { command: failed.command }) }
       const startedAt = Date.now()
       const result = await this.runPublishJob(job, 'publish_problem.py', profile, args, secret)
-      // SyncOJ names a problem after its directory unless told otherwise.
+      // AlgoGauge names a problem after its directory unless told otherwise.
       if (result.status === 'ok') await Promise.all(dirs.map((dir) => this.remember(dir, profile, ident || basename(dir), startedAt)))
       return result
     })
   }
 
-  /** Find one SyncOJ connection by id. */
+  /** Find one AlgoGauge connection by id. */
   private async requireSyncoj(id: unknown): Promise<OjProfile> {
     const profile = await this.requireOjProfile(id)
-    if (profile.kind !== 'syncoj') throw new BadRequestError(`${profile.name || profile.id} 不是 SyncOJ 连接`)
+    if (profile.kind !== 'syncoj') throw new BadRequestError(`${profile.name || profile.id} 不是算衡连接`)
     profileUrl(profile)
     return profile
   }
@@ -2186,7 +2186,7 @@ export class WorkbenchService {
       if (!SCORE_TABLE.test(source)) throw new BadRequestError('只支持 .csv 与 .xlsx 成绩表，旧版 .xls 请先另存为 .xlsx')
     } else {
       const profile = await this.requireOjProfile(action.profileId)
-      if (profile.kind === 'syncoj') throw new BadRequestError('SyncOJ 没有读取成绩的接口，请在它的「成绩」页导出 CSV 后选择文件')
+      if (profile.kind === 'syncoj') throw new BadRequestError('算衡没有读取成绩的接口，请在它的「成绩」页导出 CSV 后选择文件')
       profileUrl(profile)
       const target = requireString(action.contest, 'contest').trim()
       const secret = await this.requireSecret(profile)
@@ -2332,7 +2332,7 @@ export class WorkbenchService {
     const command = await this.runPython(script, [
       ...(isBasicOj(profile.kind) ? ['--oj', profile.kind] : []),
       '--base', profile.base,
-      // SyncOJ tokens carry their own account.
+      // AlgoGauge tokens carry their own account.
       ...(profile.user === '' || (profile.kind === 'syncoj' && secret?.token !== false) ? [] : ['--user', profile.user]),
       ...args,
     ], { ...options, env })

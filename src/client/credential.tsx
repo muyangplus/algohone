@@ -18,7 +18,7 @@ const COPY_REQUEST = '在浏览器中登录后，按 F12 打开「网络」并�
 const PASTE_HINTS: Readonly<Record<OjKind, string>> = {
   hydro: COPY_REQUEST,
   hoj: '在浏览器中登录后，按 F12 打开「网络」并刷新页面，右键网址含 /api/ 的请求，选择「复制为 cURL」，整段粘贴到这里，会自动识别。登录状态一天后失效。',
-  syncoj: '在 SyncOJ 的「评测」→「题目」卡片 →「访问令牌」中签发，粘贴到这里。',
+  syncoj: '在算衡的「评测」→「题目」卡片 →「访问令牌」中签发，粘贴到这里。',
   domjudge: `${COPY_REQUEST}约半小时不用就会失效，经常使用时建议用账号密码。`,
   qduoj: `${COPY_REQUEST}开启了两步验证的账号只能用这种方式。`,
   uoj: COPY_REQUEST,
@@ -29,7 +29,7 @@ const ONCE = '密码只用来登录这一次，不保存。'
 const PASSWORD_HINTS: Readonly<Record<OjKind, string>> = {
   hydro: ONCE,
   hoj: `${ONCE}HOJ 的登录状态一天后失效，到时需要重新登录。`,
-  syncoj: `${ONCE}登录时签发一个 7 天有效、可用于全部场次的访问令牌，可以在 SyncOJ 中吊销。`,
+  syncoj: `${ONCE}登录时签发一个 7 天有效、可用于全部场次的访问令牌，可以在算衡中吊销。`,
   domjudge: 'DOMjudge 的登录状态很快失效，所以密码会留在内存中，每次使用时重新登录，不写入磁盘。',
   qduoj: ONCE,
   uoj: ONCE,

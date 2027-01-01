@@ -9,7 +9,7 @@ export type SyncojSource = {
     readonly plan: string;
     readonly name: string;
 };
-/** Publish form of one SyncOJ connection. Mount it with a key that changes with the connection and the source. */
+/** Publish form of one AlgoGauge connection. Mount it with a key that changes with the connection and the source. */
 export declare function SyncojForm(props: {
     readonly profile: OjProfile;
     readonly source: SyncojSource;

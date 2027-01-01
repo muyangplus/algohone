@@ -114,7 +114,7 @@ test('成绩表：各 OJ 导出的格式与无法使用的内容', async (t) => 
   // Hydro：序号加标题，「-」表示没有提交
   await good('\ufeff#,用户,电子邮件,学校,名称,学号,总分数,#1 摘梨,#2 无花果\n1,甲,a@b.c,一中,甲,7,140,100,40\n2,乙,,,,,50,50,-\n', [['#1 摘梨', 75, 2], ['#2 无花果', 20, 2]])
   assert.deepEqual((await report()).problems.map(({ title }) => title), ['摘梨', '无花果'])
-  // SyncOJ：「待评测」不当作 0 分；列的顺序与计划不同时按名称对应
+  // 算衡：「待评测」不当作 0 分；列的顺序与计划不同时按名称对应
   await good('选手编号,姓名,总分,无花果(fig),摘梨(pear)\nS1,甲,100,待评测,100\nS2,乙,40,40,\n', [['无花果(fig)', 40, 1], ['摘梨(pear)', 50, 2]])
   assert.match((await report()).warnings.join(), /无花果\(fig\) 有 1 人没有成绩/)
   assert.doesNotMatch((await report()).warnings.join(), /对不上/)

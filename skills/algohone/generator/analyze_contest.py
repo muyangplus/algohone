@@ -9,7 +9,7 @@ analyze_contest.py —— 赛后分析：统计每题平均分、得分分布、
     python generator/analyze_contest.py results.json --problems apple pear plum --json report.json
 
 成绩来源:
-    .csv / .xlsx  每行一名选手，每题一列得分。Hydro、HOJ、SyncOJ 导出的 OI 成绩表可以直接使用。
+    .csv / .xlsx  每行一名选手，每题一列得分。Hydro、HOJ、算衡导出的 OI 成绩表可以直接使用。
                   逐点结果写在「题目#测试点」列中，例如 A#1，通过写 1 或 AC，没有通过写 0。
     .json         各 bridge 的 fetch_results.py 取回的成绩，含逐点结果。
 
@@ -233,7 +233,7 @@ def match_problems(problems, folders, warnings):
         raise AnalysisError("成绩中有 %d 道题，比赛计划中有 %d 道题，请核对是不是同一场比赛" % (len(problems), len(local)))
     matched = []
     for problem in problems:
-        # SyncOJ 的列名是「标题(标识)」
+        # 算衡的列名是「标题(标识)」
         words = {problem["label"], problem.get("title"), *re.findall(r"\(([^()]*)\)$", problem["label"])}
         titles = words | {re.sub(r"^#\d+ ", "", problem["label"])}
         found = [entry for entry in local if entry["keys"] & words or entry["title"] in titles]

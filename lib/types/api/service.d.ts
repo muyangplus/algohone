@@ -318,16 +318,16 @@ export declare class WorkbenchService {
     private ojUpdate;
     /** List the teams the account can publish to, so that the panel can offer them. */
     private ojTeams;
-    /** List the contests of a SyncOJ server, so that the panel can offer them. */
+    /** List the contests of an AlgoGauge server, so that the panel can offer them. */
     private syncojContests;
     /**
-     * Import problems into a SyncOJ contest. The dry run uploads the
-     * package for SyncOJ to review, which leaves the contest unchanged. The script
+     * Import problems into an AlgoGauge contest. The dry run uploads the
+     * package for AlgoGauge to review, which leaves the contest unchanged. The script
      * reviews again before writing, and stops at an overwrite or a running contest
      * that the request does not accept.
      */
     private syncojPublish;
-    /** Find one SyncOJ connection by id. */
+    /** Find one AlgoGauge connection by id. */
     private requireSyncoj;
     /** Start the one background job allowed at a time. */
     private startJob;

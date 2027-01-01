@@ -91,12 +91,12 @@ They also limit only `algohone api`, not the other `algohone` commands.
 
 Connections are added in the OJ tab of the panel. The external interface cannot create them. Interfaces that need a login use the first of these that is available:
 
-1. `login` in the request: `{"password": "…"}` or `{"token": "…"}`. It is used for this call only and never saved. SyncOJ accepts only `token`.
+1. `login` in the request: `{"password": "…"}` or `{"token": "…"}`. It is used for this call only and never saved. AlgoGauge accepts only `token`.
 2. The [password remembered](panel.md#remember-password) when logging in from the panel.
 3. The [environment variable](reference.md#environment-variables) named in the connection.
 
 If you only logged in from the panel without choosing to remember the password, the login stays in the panel process and the external interface cannot use it.
-If the SyncOJ administrator password is remembered, every call issues a new access token, so it is better to provide a token through `login` or the environment variable.
+If the AlgoGauge administrator password is remembered, every call issues a new access token, so it is better to provide a token through `login` or the environment variable.
 
 ## Pick by criteria
 
@@ -201,7 +201,7 @@ Lists the judge connections, without passwords or login data:
 
 ## `places`
 
-Lists the places a connection can publish to: HOJ teams, other Hydro domains, or SyncOJ sessions. The request has `connection` and optionally `login`.
+Lists the places a connection can publish to: HOJ teams, other Hydro domains, or AlgoGauge sessions. The request has `connection` and optionally `login`.
 Each place has an `id` and a `name`. Sessions also have a `status`.
 
 ## `publish`
@@ -212,8 +212,8 @@ Publishes new problems, or updates problems that are already published.
 |---|---|
 | `connection` | The id of the connection, required |
 | `problems` or `contest` | The problems to publish, or the id of a contest plan. Only one of the two |
-| `place` | The id of the place. Required for SyncOJ. Without it, HOJ and Hydro publish to the whole site or to the domain of the connection |
-| `accept` | Only for SyncOJ: `overwrite` to replace a problem of the same name in the session, `running` to change a session in progress |
+| `place` | The id of the place. Required for AlgoGauge. Without it, HOJ and Hydro publish to the whole site or to the domain of the connection |
+| `accept` | Only for AlgoGauge: `overwrite` to replace a problem of the same name in the session, `running` to change a session in progress |
 | `confirm`, `login` | See above |
 
 `items` in the answer has one entry per problem:
@@ -227,10 +227,10 @@ Publishes new problems, or updates problems that are already published.
 | `changes`, `warnings` | What an update would change, and warnings. Only in the dry run |
 | `status` | The result: `ok`, `failed`, `same` if there was nothing to publish, `not-run` if it was not executed. Only after execution |
 
-- New problems are hidden from contestants. SyncOJ is the exception, where the session decides visibility.
+- New problems are hidden from contestants. AlgoGauge is the exception, where the session decides visibility.
 - If one problem is `blocked`, the whole request cannot be executed. Fix that problem or leave it out.
 - Updates keep extra test data found online. A problem that was never published from here is not overwritten if its ID already exists on the judge. Compare it in the panel first.
-- SyncOJ takes one problem or one contest plan at a time. In the dry run, `needs` lists what has to be named in `accept`, and `notes` are reminders.
+- AlgoGauge takes one problem or one contest plan at a time. In the dry run, `needs` lists what has to be named in `accept`, and `notes` are reminders.
 
 ## `create-contest`
 
@@ -250,7 +250,7 @@ Creates a contest on the judge from a contest plan. The problems must be publish
 The dry run returns `title`, `description`, and `problems`. There, `published` says whether this computer has a record of publishing the problem to that place. If not, make sure first that the problem is on the judge.
 After success, `created` has the `id` and `url` of the contest.
 
-- SyncOJ sessions cannot be created this way. Create them in its admin pages.
+- AlgoGauge sessions cannot be created this way. Create them in its admin pages.
 - For whether contestants can see the new contest, and what happens if adding a problem fails halfway, see [Create the contest](contests.md#create-the-contest).
 
 ## `pick`
@@ -457,5 +457,5 @@ When embedded, the panel does not open the first-start guide or the update promp
 ## What has been tested
 
 - Access tokens were tested on Linux, not on Windows or macOS.
-- Publishing and creating contests were tested with simulated Hydro and SyncOJ servers. HOJ, DOMjudge, QDUOJ, and UOJ use the same scripts as the panel and were not tested separately through the external interface.
+- Publishing and creating contests were tested with simulated Hydro and AlgoGauge servers. HOJ, DOMjudge, QDUOJ, and UOJ use the same scripts as the panel and were not tested separately through the external interface.
 - Embedding was tested in Chromium on Linux. It was not tested in Firefox, Safari, Windows, or macOS.

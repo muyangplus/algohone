@@ -295,7 +295,7 @@ async function hoj(t) {
   return { ...server, ...state }
 }
 
-/** SyncOJ 的对外接口，行为与它的 docs/reference/integration-api.md 一致。 */
+/** 算衡的对外接口，行为与它的 docs/reference/integration-api.md 一致。 */
 async function syncoj(t, home) {
   const state = { api: 1, applied: [], issued: [], failApply: undefined,
     contests: [{ id: 3, name: '春季赛', status: 'draft' }, { id: 4, name: '期中', status: 'running' }, { id: 5, name: '期末', status: 'draft', inWindow: true }],
@@ -1103,17 +1103,17 @@ test('HOJ：核对线上题目，更新时保留语言、代码模板与可见�
   assert.equal(readdirSync(join(home, 'data/backups')).length, 1)
 })
 
-test('SyncOJ：选场次、预演与发布，覆盖和进行中的场次分别确认', async (t) => {
+test('算衡：选场次、预演与发布，覆盖和进行中的场次分别确认', async (t) => {
   const { home, service, connect, publish } = workbench(t)
   const oj = await syncoj(t, home)
-  // SyncOJ 只用令牌，填写的用户名不保存
+  // 算衡只用令牌，填写的用户名不保存
   const saved = await connect({ kind: 'syncoj', base: oj.base })
   assert.equal(saved.state.oj.profiles[0].user, 'root')
   const login = () => service.act({ kind: 'oj-login', id: 'oj' })
   await service.act({ kind: 'oj-credential-set', id: 'oj', value: 'wrong' })
   assert.match((await login()).message, /访问令牌无效或已吊销/)
   await service.act({ kind: 'oj-credential-set', id: 'oj', value: TOKEN })
-  assert.match((await login()).message, /令牌有效，SyncOJ 0\.7\.0，可以访问 3 个场次/)
+  assert.match((await login()).message, /令牌有效，算衡 0\.7\.0，可以访问 3 个场次/)
 
   const listed = await service.act({ kind: 'syncoj-contests', id: 'oj' })
   assert.deepEqual(listed.contests.map((entry) => [entry.id, entry.name, entry.status]), [[3, '春季赛', 'draft'], [4, '期中', 'running'], [5, '期末', 'draft']])
@@ -1152,7 +1152,7 @@ test('SyncOJ：选场次、预演与发布，覆盖和进行中的场次分别�
   assert.equal(oj.applied.at(-1).confirmed, true)
 })
 
-test('SyncOJ：服务器太旧、场次不可用、预演后开赛与写入中断', async (t) => {
+test('算衡：服务器太旧、场次不可用、预演后开赛与写入中断', async (t) => {
   const { home, service, connect, publish } = workbench(t)
   const oj = await syncoj(t, home)
   await connect({ kind: 'syncoj', base: oj.base })
@@ -2117,7 +2117,7 @@ test('对外接口：创建比赛先预演，回答中有比赛的编号与网�
   assert.deepEqual(created, { id: 'c1', url: `${oj.base}/d/system/contest/c1` })
 })
 
-test('对外接口：SyncOJ 列出场次，覆盖与进行中的场次要另外写明', async (t) => {
+test('对外接口：算衡列出场次，覆盖与进行中的场次要另外写明', async (t) => {
   const { home, service, connect } = workbench(t)
   const oj = await syncoj(t, home)
   await connect({ kind: 'syncoj', base: oj.base })

@@ -317,7 +317,7 @@ export function OjTab(props: {
       <div className="aho-page">
         <div className="aho-placeholder">
           <h2>还没有 OJ 连接</h2>
-          <p>新增 Hydro、HOJ、SyncOJ、DOMjudge、QDUOJ 或 UOJ 连接后，就可以在「题目」页直接发布。</p>
+          <p>新增 Hydro、HOJ、算衡（原名 SyncOJ）、DOMjudge、QDUOJ 或 UOJ 连接后，就可以在「题目」页直接发布。</p>
           <button type="button" className="aho-btn primary" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新增连接
           </button>
