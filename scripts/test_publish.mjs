@@ -859,7 +859,7 @@ test('批量发布：线上已经删除的题目按新建处理，其他失败�
       remove(oj)
       const gone = await plan()
       assert.deepEqual([gone.status, gone.plan], ['ok', { change: 'create', pid: kind === 'uoj' ? '' : 'P1001' }], JSON.stringify(gone))
-      assert.match(gone.message, /^线上已经没有 \w+，将重新新建，编号/)
+      assert.match(gone.message, /^线上已经没有 \w+，将重新创建，编号/)
       const again = await batch({ kind: 'batch-publish', items: [{ dir: 'apple', pid: gone.plan.pid }] })
       assert.equal(again.status, 'ok', JSON.stringify(again))
       assert.equal((await plan()).plan?.change, 'same')
