@@ -143,6 +143,13 @@
 3. 进度与用量显示在总览的指令列表中，可以随时停止。
 4. 完成后点击「核对改动」，逐个文件查看差异，勾选需要的，再写入题目。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/model-api-dark.png">
+  <img src="images/model-api-light.png" alt="核对模型的改动：列出改动的文件与差异，下方是检查与验题的结果">
+</picture>
+
+核对模型写的题解（0.11.0），图中的模型是模拟的。
+
 | 服务商 | 说明 |
 |---|---|
 | DeepSeek、Kimi、智谱 | 填写密钥即可 |

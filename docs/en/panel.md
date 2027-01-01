@@ -143,6 +143,13 @@ Without any agent, you can enter your own model API and let the model write prob
 3. Progress and usage are shown in the list of instructions in the Overview tab. You can stop it at any time.
 4. When it is done, click Review changes (核对改动), read the differences of each file, tick the ones you want, and write them to the problem.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/model-api-dark.png">
+  <img src="../images/model-api-light.png" alt="Reviewing the changes of a model: the changed file with its differences, and the results of the checks below">
+</picture>
+
+Reviewing an editorial written by a model (0.11.0). The model in the picture is simulated.
+
 | Provider | Notes |
 |---|---|
 | DeepSeek, Kimi, Zhipu (智谱) | Only the key is needed |

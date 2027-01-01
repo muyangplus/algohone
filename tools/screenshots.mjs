@@ -83,10 +83,58 @@ async function prepare(root, home) {
   await act({ kind: 'oj-save', profile: { id: 'demo', kind: 'hydro', name: '示例 OJ', base: 'http://hydro.example.com', user: 'teacher', credentialEnv: 'HYDRO_PASSWORD' } })
 }
 
-/** 代替 Hydro 应答。面板经 HTTP_PROXY 访问 hydro.example.com，请求都到这里。 */
+// 模型 API 的画面：模拟的模型给 spiral-seat 补写题解，检查与验题是真实运行的。
+const EDITORIAL = `# 螺旋座位 题解
+
+## 思路
+
+编号是一圈一圈排的。设当前一圈有 $h$ 行 $w$ 列，$h, w \\ge 2$ 时它有 $2(h + w) - 4$ 个座位。
+$k$ 超过这个数就减去它，进入里面一圈；否则答案就在这一圈的某一条边上，直接算出行号和列号。
+
+## 细节
+
+只剩一行或一列时没有完整的一圈，要单独处理。
+
+## 复杂度
+
+最多经过 $\\min(n, m) / 2$ 圈，时间 $O(\\min(n, m))$，空间 $O(1)$。
+`
+const MODEL_STEPS = [
+  [['read_file', { path: 'problem.md' }], ['read_file', { path: 'std/std.cpp' }]],
+  [['write_file', { path: 'solution/solution.md', content: EDITORIAL }]],
+]
+
+async function addModelDraft(root, home, base) {
+  const { WorkbenchService } = await import('../lib/api/service.js')
+  const service = new WorkbenchService({ rootDir: root, homeDir: home, python: PYTHON })
+  const act = async (action) => { const result = await service.act(action); if (!result.ok) throw new Error(result.message); return result }
+  const { id: model } = await act({ kind: 'model-save', profile: { provider: 'custom', name: '示例模型', base, model: 'example-model' } })
+  const problem = `${FOLDER}/spiral-seat`
+  await act({ kind: 'inbox-send', label: '写题解', text: '按题解规范写出这道题的题解。', about: problem, model, problems: [problem] })
+  await service.models.idle()
+  const run = service.inboxState().items[0]?.run
+  if (run?.changes !== 1) throw new Error(`模拟的模型没有改好：${JSON.stringify(run)}`)
+}
+
+/** 代替兼容 OpenAI 接口的模型应答：依次给出 MODEL_STEPS 中的工具调用，最后说明做了什么。 */
+function answerModel(text, response) {
+  const step = MODEL_STEPS[JSON.parse(text).messages.filter((message) => message.role === 'assistant').length]
+  const delta = step === undefined ? { content: '已写好题解。' } : { tool_calls: step.map(([name, input], index) => ({ index, id: `call_${index}`, type: 'function', function: { name, arguments: JSON.stringify(input) } })) }
+  response.writeHead(200, { 'content-type': 'text/event-stream' })
+  for (const part of [
+    { choices: [{ index: 0, delta: { role: 'assistant', ...delta } }] },
+    { choices: [{ index: 0, delta: {}, finish_reason: step === undefined ? 'stop' : 'tool_calls' }] },
+    { choices: [], usage: { prompt_tokens: 6200, completion_tokens: 480 } },
+  ]) response.write(`data: ${JSON.stringify(part)}\n\n`)
+  response.end('data: [DONE]\n\n')
+}
+
+/** 代替 Hydro 与模型应答。面板经 HTTP_PROXY 访问 hydro.example.com，请求都到这里。 */
 const fakeHydro = createServer((request, response) => {
-  request.resume().on('end', () => {
+  let text = ''
+  request.on('data', (chunk) => { text += chunk }).on('end', () => {
     const path = request.url.replace(/^https?:\/\/[^/]+/, '')
+    if (path.endsWith('/chat/completions')) return answerModel(text, response)
     const say = (body, headers = {}) => { response.writeHead(200, { 'content-type': 'application/json', ...headers }); response.end(JSON.stringify(body)) }
     if (/\/login/.test(path)) return say({ url: '/' }, { 'set-cookie': ['sid=abc; path=/', 'sid.sig=def; path=/'] })
     if (/\/p\?page=/.test(path)) return say({ page: 1, ppcount: 1, pdocs: Array.from({ length: 12 }, (_, index) => ({ docId: index + 1, title: '示例', pid: `P${1001 + index}` })) })
@@ -168,6 +216,12 @@ const SCREENS = {
     await blur(page)
     await scrollTo(page, '按条件选题')
   },
+  // 放在最后：有改动等待核对时，每个标签页上方都会显示提示。
+  'model-api': async (page) => {
+    await page.getByRole('button', { name: '核对改动' }).first().click()
+    await page.locator('dialog[open] .aho-draft').first().waitFor()
+    await blur(page)
+  },
 }
 
 const launch = () => createRequire(import.meta.url)('playwright').chromium.launch()
@@ -193,6 +247,7 @@ async function capture(names) {
     browser = await launch()
     mkdirSync(OUT, { recursive: true })
     for (const name of names) {
+      if (name === 'model-api') await addModelDraft(resolve(options.root), home, `${proxy}/v1`)
       for (const phone of [false, true]) {
         const context = await browser.newContext({
           deviceScaleFactor: 2, locale: 'zh-CN', timezoneId: 'Asia/Shanghai', colorScheme: 'light',
