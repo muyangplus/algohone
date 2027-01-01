@@ -109,7 +109,7 @@ export function OverviewTab(props: {
             <h2 className="aho-card-title">
               比赛<button type="button" className="aho-link" onClick={() => props.onNavigate('contests')}>管理</button>
             </h2>
-            {state.contests.length === 0 ? <p className="aho-hint">还没有比赛方案。可以把若干题目组合起来，一键构建整场。</p> : (
+            {state.contests.length === 0 ? <p className="aho-hint">还没有比赛计划。可以把若干题目组合起来，一键构建整场。</p> : (
               <ul className="aho-rows">
                 {state.contests.map((contest) => (
                   <li key={contest.id}>
