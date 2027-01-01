@@ -1,5 +1,5 @@
 /**
- * SyncOJ part of the publish forms: pick a contest, preview the import, then
+ * AlgoGauge part of the publish forms: pick a contest, preview the import, then
  * confirm. Overwriting problems and changing a running contest each need their
  * own confirmation.
  *
@@ -25,7 +25,7 @@ function contestNote(contest: SyncojContest): string {
   return STATUS_LABELS[contest.status] ?? contest.status
 }
 
-/** Publish form of one SyncOJ connection. Mount it with a key that changes with the connection and the source. */
+/** Publish form of one AlgoGauge connection. Mount it with a key that changes with the connection and the source. */
 export function SyncojForm(props: {
   readonly profile: OjProfile
   readonly source: SyncojSource
@@ -159,7 +159,7 @@ export function SyncojForm(props: {
       )}
       <p className="aho-hint">
         {props.configured
-          ? '先选场次并预演，再确认发布。预演会上传题目包供 SyncOJ 核对，不改动场次。'
+          ? '先选场次并预演，再确认发布。预演会上传题目包供算衡核对，不改动场次。'
           : '此连接还没有登录，请先在下面登录。'}
       </p>
       {props.configured ? null : <CredentialForm profile={profile} disabled={disabled} run={props.run} />}

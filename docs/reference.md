@@ -116,8 +116,8 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `AHO_NATIVE` | 设为 0 时不使用 C++ 加速内核，评测与对拍的结论不变，只是较慢 |
 | `HYDRO_PASSWORD`、`HYDRO_COOKIE` | 发布到 Hydro 的凭据 |
 | `HOJ_PASSWORD`、`HOJ_TOKEN` | 发布到 HOJ 的凭据 |
-| `SYNCOJ_TOKEN` | 发布到 SyncOJ 的访问令牌 |
-| `SYNCOJ_PASSWORD` | SyncOJ 管理员的密码，只供面板签发访问令牌 |
+| `SYNCOJ_TOKEN` | 发布到算衡的访问令牌 |
+| `SYNCOJ_PASSWORD` | 算衡管理员的密码，只供面板签发访问令牌 |
 | `DOMJUDGE_PASSWORD`、`QDUOJ_PASSWORD`、`UOJ_PASSWORD` | 发布到 DOMjudge、QDUOJ 与 UOJ 的密码 |
 | `DOMJUDGE_COOKIE`、`QDUOJ_COOKIE`、`UOJ_COOKIE` | 同上，改用网页登录后的 Cookie |
 
@@ -178,7 +178,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `generator/blind_review.py` | 检查脱离上下文的表述 |
 | `generator/build_package.py`、`verify_package.py` | Hydro 题目包 |
 | `generator/build_hoj_package.py`、`verify_hoj_package.py` | HOJ 题目包 |
-| `generator/build_oj_package.py`、`verify_oj_package.py` | SyncOJ、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 题目包 |
+| `generator/build_oj_package.py`、`verify_oj_package.py` | 算衡、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 题目包 |
 | `generator/import_package.py` | 导入 Hydro、HOJ 与 Polygon 题目包 |
 | `generator/package_samples.py` | 打包完整样例并更新题面引用 |
 | `generator/build_statement_pdf.py` | 整卷 PDF，需要 XeLaTeX |
@@ -191,10 +191,10 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `hydro-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py`、`manage_contest.py` | 管理 Hydro |
 | `hydro-bridge/fetch_results.py`、`hoj-bridge/fetch_results.py`、`oj-bridge/fetch_results.py` | 取回比赛成绩与逐点结果 |
 | `hoj-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py`、`manage_hoj.py` | 管理 HOJ，除 `list_languages.py` 与 `manage_hoj.py` 外用 `--gid` 指定[团队](publishing.md#发布到团队) |
-| `syncoj-bridge/publish_problem.py` | 发布到 SyncOJ 的场次 |
+| `syncoj-bridge/publish_problem.py` | 发布到算衡的场次 |
 | `oj-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py` | 管理 DOMjudge、QDUOJ 与 UOJ |
 
 参数说明与示例见[生成器说明](../skills/algohone/generator/README.md)、
 [Hydro 对接](../skills/algohone/hydro-bridge/README.md)、[HOJ 对接](../skills/algohone/hoj-bridge/README.md)、
-[SyncOJ 对接](../skills/algohone/syncoj-bridge/README.md)与
+[算衡对接](../skills/algohone/syncoj-bridge/README.md)与
 [DOMjudge、QDUOJ 与 UOJ 对接](../skills/algohone/oj-bridge/README.md)。

@@ -91,12 +91,12 @@ algohone token create --root <工作台根目录>
 
 连接在面板的「OJ」页添加，对外接口不能新建连接。需要登录的接口依次使用：
 
-1. 请求中的 `login`：`{"password": "…"}` 或 `{"token": "…"}`，只用于这一次调用，不会保存。SyncOJ 只接受 `token`；
+1. 请求中的 `login`：`{"password": "…"}` 或 `{"token": "…"}`，只用于这一次调用，不会保存。算衡只接受 `token`；
 2. 在面板登录时[记住的密码](panel.md#记住密码)；
 3. 连接中填写的[环境变量](reference.md#环境变量)。
 
 只在面板中登录、没有勾选「记住密码」时，登录状态留在面板的进程里，对外接口用不到。
-记住了 SyncOJ 管理员密码时，每次调用都会签发一个新的访问令牌，建议改用 `login` 或环境变量提供令牌。
+记住了算衡管理员密码时，每次调用都会签发一个新的访问令牌，建议改用 `login` 或环境变量提供令牌。
 
 ## 按条件选题
 
@@ -201,7 +201,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 
 ## `places`
 
-列出一个连接中可以发布到的位置：HOJ 的团队、Hydro 的其他域，或 SyncOJ 的场次。请求写 `connection`，可以加 `login`。
+列出一个连接中可以发布到的位置：HOJ 的团队、Hydro 的其他域，或算衡的场次。请求写 `connection`，可以加 `login`。
 每个位置有 `id` 与 `name`，场次还有 `status`。
 
 ## `publish`
@@ -212,8 +212,8 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 |---|---|
 | `connection` | 连接的 id，必填 |
 | `problems` 或 `contest` | 要发布的题目，或一个比赛计划的 id，只能写一个 |
-| `place` | 位置的 id。SyncOJ 必填，HOJ 与 Hydro 不写时发布到全站或连接的域 |
-| `accept` | 只用于 SyncOJ：`overwrite` 覆盖场次中同名的题目，`running` 改动进行中的场次 |
+| `place` | 位置的 id。算衡必填，HOJ 与 Hydro 不写时发布到全站或连接的域 |
+| `accept` | 只用于算衡：`overwrite` 覆盖场次中同名的题目，`running` 改动进行中的场次 |
 | `confirm`、`login` | 见上文 |
 
 回答中的 `items` 每题一项：
@@ -227,10 +227,10 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | `changes`、`warnings` | 更新会改动的地方与提醒，只在预演中出现 |
 | `status` | 执行的结果：`ok`、`failed`、`same` 不需要发布、`not-run` 没有执行。只在执行后出现 |
 
-- 新建的题目对选手隐藏。SyncOJ 除外，它的可见性由场次决定。
+- 新建的题目对选手隐藏。算衡除外，它的可见性由场次决定。
 - 有一道题为 `blocked` 时，整个请求都不能执行。请先处理，或去掉这道题。
 - 更新时保留线上多出的测试数据。从来没有在这里发布过、但编号在 OJ 上已经存在的题目不会被覆盖，请先在面板中核对。
-- SyncOJ 一次只能发布一道题或一个比赛计划。预演的 `needs` 列出要在 `accept` 中写明的事项，`notes` 是提醒。
+- 算衡一次只能发布一道题或一个比赛计划。预演的 `needs` 列出要在 `accept` 中写明的事项，`notes` 是提醒。
 
 ## `create-contest`
 
@@ -250,7 +250,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 预演返回 `title`、`description` 与 `problems`。`problems` 中的 `published` 表示这台电脑有没有把它发布到那里的记录，没有时请先确认题目已经在 OJ 上。
 执行成功后，`created` 中有比赛的 `id` 与 `url`。
 
-- SyncOJ 不能创建场次，请在它的后台新建。
+- 算衡不能创建场次，请在它的后台新建。
 - 比赛创建后是否对选手可见，以及加题中途失败时怎样处理，见[创建比赛](contests.md#创建比赛)。
 
 ## `pick`
@@ -457,5 +457,5 @@ window.addEventListener('message', (event) => {
 ## 验证情况
 
 - 访问令牌在 Linux 上测试过，没有在 Windows 与 macOS 上测试。
-- 发布与创建比赛用模拟的 Hydro 与 SyncOJ 测试过，HOJ、DOMjudge、QDUOJ 与 UOJ 与面板使用同一套脚本，没有通过对外接口单独测试。
+- 发布与创建比赛用模拟的 Hydro 与算衡测试过，HOJ、DOMjudge、QDUOJ 与 UOJ 与面板使用同一套脚本，没有通过对外接口单独测试。
 - 嵌入在 Linux 的 Chromium 中实测过。没有在 Firefox、Safari、Windows 与 macOS 上测试。

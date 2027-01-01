@@ -152,18 +152,18 @@
 | `oj-credential-clear` | `id` | 清除登录状态与已保存的凭据 | 无 |
 | `oj-teams` | `id` | 列出当前账号可以管理的团队，结果在 `teams`。Hydro 列出可以建题的其他域 | `hoj-bridge/publish_problem.py --list-teams`、`hydro-bridge/publish_problem.py --list-domains` |
 | `publish` | `dir`、`profileId`、`team`、`pid`、`hidden`、`dryRun` | 检查题目后发布；`hidden` 与 `dryRun` 缺省为真。实际发布在后台进行，用 §3.3 查询 | `publish_problem.py --problem-dir <dir> [--dry-run]` |
-| `oj-next-ids` | `profileId`、`team`、`dirs` | 给新题目编排编号，结果在 `nextIds`。连接已登录时读取 OJ 上已有的编号（缓存一分钟），不改动线上。连接有 `idRule` 时按规则编排，否则先用 `spec.json` 的 `pid`，其余接着线上的编号。团队中的编号不含团队简称。不用于 UOJ 与 SyncOJ | `list_ids.py` |
-| `oj-compare` | `dir`、`profileId`、`team`、`pid` | 检查题目后取回 OJ 上的同一道题（SyncOJ 除外）并比较，结果在 `comparison`，不改动线上 | `update_problem.py --problem-dir <dir>` |
+| `oj-next-ids` | `profileId`、`team`、`dirs` | 给新题目编排编号，结果在 `nextIds`。连接已登录时读取 OJ 上已有的编号（缓存一分钟），不改动线上。连接有 `idRule` 时按规则编排，否则先用 `spec.json` 的 `pid`，其余接着线上的编号。团队中的编号不含团队简称。不用于 UOJ 与算衡 | `list_ids.py` |
+| `oj-compare` | `dir`、`profileId`、`team`、`pid` | 检查题目后取回 OJ 上的同一道题（算衡除外）并比较，结果在 `comparison`，不改动线上 | `update_problem.py --problem-dir <dir>` |
 | `oj-update` | `dir`、`profileId`、`team`、`pid`、`expect`、`deleteExtra` | 用本地内容更新线上题目。`expect` 是 `comparison.fingerprint`，线上或本地有变化时拒绝更新；更新前备份到 `backups/`。在后台进行，用 §3.3 查询 | `update_problem.py --problem-dir <dir> --apply --expect <确认码> [--delete-extra]` |
 | `syncoj-contests` | `id` | 列出访问令牌可用的未归档场次，结果在 `contests` | `syncoj-bridge/publish_problem.py --list-contests` |
-| `syncoj-publish` | `profileId`、`contestId`、`dir` 或 `plan`、`ident`、`overwrite`、`running`、`dryRun` | 把一道题或比赛计划中的全部题目导入 SyncOJ 场次。`dryRun` 缺省为真，会上传题目包取得预览，结果在 `preview`，不改动场次。覆盖同名题目与修改进行中的场次分别需要 `overwrite` 与 `running` | `syncoj-bridge/publish_problem.py --contest <场次> --problem-dir <题目>... [--dry-run]` |
+| `syncoj-publish` | `profileId`、`contestId`、`dir` 或 `plan`、`ident`、`overwrite`、`running`、`dryRun` | 把一道题或比赛计划中的全部题目导入算衡场次。`dryRun` 缺省为真，会上传题目包取得预览，结果在 `preview`，不改动场次。覆盖同名题目与修改进行中的场次分别需要 `overwrite` 与 `running` | `syncoj-bridge/publish_problem.py --contest <场次> --problem-dir <题目>... [--dry-run]` |
 | `contest-save` | `contest`（`id`/`title`/`problems`，可选 `preset`/`subtitle`/`level`/`time`） | 保存比赛计划。没有给出的可选项保持不变，空字符串清除 | 写入比赛配置 |
 | `contest-pick` | `groups`（每组 `count`、`min`、`max`、`tags`，或用难度等级名称 `level` 代替范围）、`repeat`、`id`、`preset`（取难度等级的预设） | 按条件随机选题，结果在 `picked`，不保存。`repeat` 缺省为假，不选其他比赛计划中已有的题；`id` 是正在编辑的计划，它自己的题目不算用过。题目不够时 `ok` 为假，仍返回已选到的题 | 只读取题目与比赛配置 |
 | `contest-delete` | `id` | 删除比赛计划，以及它的赛后分析 | 写入比赛配置 |
 | `contest-build` | `id` | 按比赛采用的预设与封面文字构建交付物 | `python generator/build_contest.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-solutions` | `id` | 按比赛顺序合并各题题解，缺题解等提醒写在 `message` 中 | `python generator/merge_solutions.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-publish` | `id`、`profileId`、`team`、`groups`、`start`、`durationHours`、`rule`、`pids`、`dryRun` | 用已发布的题目在 OJ 上创建比赛；`groups` 是只对哪些用户组开放，仅 Hydro 支持；`pids` 缺省取各题发布时的编号，没有记录时取 `spec.json` 的 `pid`（UOJ 除外），`dryRun` 缺省为真。比赛说明由预设的 `contest` 模板填写，预演时显示。实际创建在后台进行，用 §3.3 查询 | `publish_contest.py --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号> [--dry-run]` |
-| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从 SyncOJ 以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
+| `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从算衡以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
 | `env-install` | `agent`、`scope=user/project` | 接入或更新一个 agent | `algohone install --agent <agent>` |
 | `env-uninstall` | `agent`、`scope` | 断开一个 agent | `algohone uninstall --agent <agent>` |
 | `git-init` | 无 | 把 root 变成 git 仓库，并写入缺少的 `.gitignore` 与 `.gitattributes` | `git init` |
@@ -253,7 +253,7 @@
 
 - 档案字段：`id`、`kind`（`hydro`、`hoj`、`syncoj`、`domjudge`、`qduoj` 或 `uoj`）、`name`、`base`、`user`、`credentialEnv`。
 - `credentialEnv` 是**凭据名**，与环境变量同名（例如 `HYDRO_PASSWORD`、`HOJ_TOKEN`），不是密码本身。
-  填了 `user` 时它是密码；没填时是 Cookie 或 Token。SyncOJ 的总是访问令牌。Hydro 的非默认域写在 `base` 里：`https://hydro.example.com/d/<域>`。
+  填了 `user` 时它是密码；没填时是 Cookie 或 Token。算衡的总是访问令牌。Hydro 的非默认域写在 `base` 里：`https://hydro.example.com/d/<域>`。
 - 在面板中登录后使用登录状态，忽略 `credentialEnv`。登录状态按档案的 `id`、`kind`、`base` 与 `user` 保存，改动其中一项或删除档案时清除。
   DOMjudge 的会话很快失效，所以改为把密码留在进程内存中。
 - 用户勾选「记住密码」时，密码经 `password_vault.py` 交给操作系统保管（DPAPI、macOS 钥匙串或 GNOME 钥匙串），名称与登录状态相同，一起清除。

@@ -1,6 +1,6 @@
 ---
 name: algohone
-description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/专家级）、设计测试点表格与分数表、针对性构造测试数据与击杀矩阵、制作大样例附件、生成题目变式、编写故事题面或整场连载、本地评测、打包 Hydro/HOJ 原生题目包或 SyncOJ/HUSTOJ/QDUOJ/洛谷/UOJ/DOMjudge/DMOJ 题目包、导入已有的 Hydro/HOJ/Polygon 题目包、把题目/比赛/团队发布到 Hydro 与 HOJ、把题目发布到 SyncOJ 场次、或在 DSH Web 图形界面中原生管理出题工作台时调用。覆盖知识点锁定、分数表设计、数据构造、评测验证、打包、双 OJ 发布与原生面板管理的完整流程。
+description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/专家级）、设计测试点表格与分数表、针对性构造测试数据与击杀矩阵、制作大样例附件、生成题目变式、编写故事题面或整场连载、本地评测、打包 Hydro/HOJ 原生题目包或算衡/HUSTOJ/QDUOJ/洛谷/UOJ/DOMjudge/DMOJ 题目包、导入已有的 Hydro/HOJ/Polygon 题目包、把题目/比赛/团队发布到 Hydro 与 HOJ、把题目发布到算衡（原名 SyncOJ）场次、或在 DSH Web 图形界面中原生管理出题工作台时调用。覆盖知识点锁定、分数表设计、数据构造、评测验证、打包、双 OJ 发布与原生面板管理的完整流程。
 ---
 
 # 角色
@@ -8,7 +8,7 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
 作为严谨的 OI 出题人执行任务。本技能资源目录下：
 `knowledge-base/`（参考大纲整理的速查，非官方原文）、`specs/`（规范）、`templates/`（模板）、
 `generator/`（打包器 + 本地评测）、`hydro-bridge/`（Hydro 对接）、
-`hoj-bridge/`（HOJ 对接）、`syncoj-bridge/`（SyncOJ 对接）、`oj-bridge/`（DOMjudge、QDUOJ 与 UOJ 对接）、`reference/`（自出原创参考题）。
+`hoj-bridge/`（HOJ 对接）、`syncoj-bridge/`（算衡对接）、`oj-bridge/`（DOMjudge、QDUOJ 与 UOJ 对接）、`reference/`（自出原创参考题）。
 主动读写文件、编译、运行和修复；不要只给用户命令让其代为执行。
 
 # 快速上手
@@ -40,7 +40,7 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
   特殊评测 `judge.spj` 配 `checker`，checker 源码放 `data/` 或 `checker/`；
   交互题配 `judge.interactor`（interactor 源码同样放 `data/` 或 `checker/`）；
   函数交互题用 `judge.type=grader` 配 `judge.grader`，提交答案题用 `judge.type=answer_only`，
-  没有 checker 时的比较方式用 `judge.compare`；这三项只能打包到 SyncOJ（函数交互题还支持 LemonLime）。
+  没有 checker 时的比较方式用 `judge.compare`；这三项只能打包到算衡（函数交互题还支持 LemonLime）。
 - `generator/local_judge.py` 支持 testlib checker 与交互题 interactor 本地真机评测：
   自动加 `-I generator/testlib`（内置 testlib.h v0.9.41，MIT，见 `generator/testlib/README.md`）。
 
@@ -273,13 +273,13 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
 5. 完整管理：`python hoj-bridge/manage_hoj.py --help`，子命令覆盖题目、比赛、训练、用户、团队、公告、标签、重判、系统信息。
 6. 发布后告知用户到网页核对题面渲染、特殊/交互程序与隐藏状态，并用标程提交一次。
 
-## SyncOJ
+## 算衡（原名 SyncOJ）
 
 1. 列出场次：`python syncoj-bridge/publish_problem.py --base <地址，管理端口默认 8000> --list-contests`，请用户选定目标场次。
-   访问令牌由用户在 SyncOJ 后台签发并写入环境变量 `SYNCOJ_TOKEN`；提示服务器版本太旧时，改为构建 SyncOJ 题目包并请用户手动导入。
+   访问令牌由用户在算衡后台签发并写入环境变量 `SYNCOJ_TOKEN`；提示服务器版本太旧时，改为构建算衡题目包并请用户手动导入。
 2. 预演：`... --contest <场次 id> --problem-dir <题目目录>... --dry-run`，把计划给用户看，确认后去掉 `--dry-run` 执行。
 3. 脚本因场次已有同名题目或场次正在进行而停止时，说明后果并得到用户明确同意，才能加 `--allow-overwrite` 或 `--allow-running`。
-4. SyncOJ 不保存题面、样例与附件，提醒用户另行分发。
+4. 算衡不保存题面、样例与附件，提醒用户另行分发。
 
 ## DOMjudge、QDUOJ 与 UOJ 社区版
 
@@ -291,7 +291,7 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
 4. 创建比赛：`python oj-bridge/publish_contest.py --oj … --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号>... --dry-run`，确认后去掉 `--dry-run`。
    DOMjudge 只有 `acm`，QDUOJ 有 `oi` 与 `acm`，UOJ 有 `oi` 与 `ioi`。
 
-题目没有 `pid`、需要排号时，先用对应目录的 `list_ids.py`（登录参数与发布脚本相同）列出 OJ 上已有的编号，接着往后排，没有成组的编号时从 `P1001` 开始；把编号告诉用户，用户确认后再发布。UOJ 与 SyncOJ 不需要。
+题目没有 `pid`、需要排号时，先用对应目录的 `list_ids.py`（登录参数与发布脚本相同）列出 OJ 上已有的编号，接着往后排，没有成组的编号时从 `P1001` 开始；把编号告诉用户，用户确认后再发布。UOJ 与算衡不需要。
 
 用户要求在 Hydro、HOJ 或 QDUOJ 上使用特定版本的语言时，用对应目录的 `list_languages.py` 列出 OJ 上的语言，发布时加 `--languages '{"submit": ["cpp"], "ids": {"cpp": ["C++ With O2"]}}'`。更新 Hydro 题目时要用同样的参数。用户在面板中设置的映射只用于面板中的发布。
 
@@ -313,7 +313,7 @@ DeepSeek Harness 的会话工具只有 `algohone_status`，其余操作使用脚
 
 面板的主要标签页：**总览** 显示工作台根目录、插件版本、题目数与
 `algohone` 技能注册状态；**题目** 扫描含 `spec.json` 的题目目录，提供检查、构建（Hydro、HOJ 与其他七种 OJ）、
-本地评测、一键验题、重造数据、数据校验、自动对拍、发布与打开目录，并显示每道题的出题进度；**OJ** 管理 Hydro/HOJ/SyncOJ/DOMjudge/QDUOJ/UOJ 档案（`id`/`kind`/`name`/`base`/`user`/`credentialEnv`）、凭据、连接测试与登录检查；
+本地评测、一键验题、重造数据、数据校验、自动对拍、发布与打开目录，并显示每道题的出题进度；**OJ** 管理 Hydro/HOJ/算衡/DOMjudge/QDUOJ/UOJ 档案（`id`/`kind`/`name`/`base`/`user`/`credentialEnv`）、凭据、连接测试与登录检查；
 **比赛** 保存比赛计划并一键构建，可以为一场比赛指定预设；**模板** 管理预设、知识点与难度；**环境** 把技能与 MCP 服务接入各个 agent；**帮助** 给出用法与安全边界。
 
 面板、工具与脚本一一对应（路径相对本技能目录）：
@@ -338,7 +338,7 @@ DeepSeek Harness 的会话工具只有 `algohone_status`，其余操作使用脚
 | 提交修改建议 | `algohone_propose` | `npx @muyangplus/algohone propose <JSON 文件>`，内容为 `{"kind", "items", "note"}`；只保存建议，用户在面板中确认后才写入，不要自己改这些内容 |
 | 接收面板的指令 | `algohone_inbox`、`algohone_inbox_done` | `npx @muyangplus/algohone inbox wait`、`inbox done <编号>`；用户说“开始接收算砚的指令”时使用 |
 | OJ 连接测试 | `algohone_oj_test` | 对档案 `base` 做 HTTP 可达性探测（只回显状态码与耗时，不发送凭据） |
-| 登录检查 | 无 | `python hydro-bridge/publish_problem.py ... --check-login`（HOJ 用 `hoj-bridge/`，SyncOJ 用 `syncoj-bridge/`，其余用 `oj-bridge/`） |
+| 登录检查 | 无 | `python hydro-bridge/publish_problem.py ... --check-login`（HOJ 用 `hoj-bridge/`，算衡用 `syncoj-bridge/`，其余用 `oj-bridge/`） |
 | 发布 | 无 | 见第 8 节；面板必须先预演 |
 | 核对与更新已发布的题目 | 无 | `python hydro-bridge/update_problem.py ...`（HOJ 用 `hoj-bridge/`），见第 8 节 |
 | 查看预设与知识点 | `algohone_preset` | `python generator/presets.py [--preset <预设>] [--topics]` |

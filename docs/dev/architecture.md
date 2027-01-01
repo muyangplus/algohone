@@ -17,7 +17,7 @@ flowchart LR
   plugin --> service
   skill --> scripts[Python 脚本]
   service --> scripts
-  scripts --> oj[(Hydro / HOJ / SyncOJ / DOMjudge / QDUOJ / UOJ)]
+  scripts --> oj[(Hydro / HOJ / 算衡 / DOMjudge / QDUOJ / UOJ)]
 ```
 
 - `WorkbenchService` 负责扫描题目、限制路径、保存比赛计划与 OJ 连接，并以固定参数调用 Python 脚本。

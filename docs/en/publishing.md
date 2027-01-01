@@ -10,7 +10,7 @@ In the commands, `apple` is a problem directory. For `<skill-dir>`, see [Where t
 | Hydro | Supported | Panel or script |
 | HOJ | Supported | Panel or script |
 | Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
-| SyncOJ | Supported, native format | Panel or script, or import manually in the SyncOJ admin site |
+| AlgoGauge | Supported, native format | Panel or script, or import manually in the AlgoGauge admin site |
 | DOMjudge, QDUOJ, UOJ Community Edition | Supported, with differences | Panel or script, or import manually on the judge's website |
 | HUSTOJ, Luogu, DMOJ | Supported, with differences | Import manually on the judge's website |
 
@@ -23,7 +23,7 @@ see the [comparison table in the generator notes](../../skills/algohone/generato
 |---|---|
 | Hydro 5.1.5 and 4.19.1, HOJ | Publishing, comparing, updating, and creating contests on locally hosted instances, not on production sites |
 | HOJ teams | Publishing, comparing, updating, and creating contests in a team on a locally hosted instance (April 2024 version). No submissions were judged |
-| SyncOJ | Packages on a 0.6.0 test instance |
+| AlgoGauge | Packages on a 0.6.0 test instance |
 | DOMjudge 9.0.3, QDUOJ, UOJ Community Edition | Publishing, comparing, updating, and creating contests on locally hosted instances. QDUOJ and UOJ were images from 2021 and 2019. Not verified on production sites |
 | DMOJ judge 4.1.0 | Packages judged on a locally hosted instance |
 | HUSTOJ, Luogu | Not verified on a real instance |
@@ -52,7 +52,7 @@ When packaging for other judges, watch for two marks in the output:
 - `[note]` is something to do by hand after importing, such as pasting the statement;
 - `[error]` means that the target judge cannot judge this problem correctly, and no file is generated.
 
-### SyncOJ
+### AlgoGauge
 
 ```bash
 # One problem
@@ -62,9 +62,9 @@ python <skill-dir>/generator/build_oj_package.py apple --target syncoj --out app
 python <skill-dir>/generator/build_oj_package.py apple pear plum --target syncoj --out contest-syncoj.zip
 ```
 
-To publish it, see [Publish to SyncOJ](#publish-to-syncoj). You can also import this zip into a contest in the SyncOJ admin site, where the format is detected automatically. Traditional problems need SyncOJ 0.2.0 or later.
+To publish it, see [Publish to AlgoGauge](#publish-to-algogauge). You can also import this zip into a contest in the AlgoGauge admin site, where the format is detected automatically. Traditional problems need AlgoGauge 0.2.0 or later.
 Interactive, function-interaction, and output-only problems, as well as non-default comparison methods, need 0.5.0 or later, and you are told so when packaging.
-For how settings are mapped, see the [generator notes](../../skills/algohone/generator/README.md#syncoj) (Chinese).
+For how settings are mapped, see the [generator notes](../../skills/algohone/generator/README.md#算衡) (Chinese).
 
 ### Language time limits and compiler options
 
@@ -74,7 +74,7 @@ Local judging uses [`timeFactors` and `compile.cpp`](spec.md#limits-and-io) in `
 |---|---|---|
 | Hydro | Written to the package | Chosen by the contestant when submitting |
 | HOJ | Always 2 times the time and memory for languages other than C and C++, cannot be changed | For C++14, 17, or 20 with `-O0` or `-O2`, the matching language is added to the allowed languages |
-| SyncOJ | Only C and C++, so there is no difference | Written to the package |
+| AlgoGauge | Only C and C++, so there is no difference | Written to the package |
 | HUSTOJ, DOMjudge | Decided by the server settings | Decided by the server settings |
 | QDUOJ, Luogu, UOJ, DMOJ | Decided by the judge | Chosen by the judge or the contestant |
 
@@ -158,18 +158,18 @@ python <skill-dir>/hydro-bridge/publish_problem.py --problem-dir apple --domain 
 - The same problem can be published to several domains. The workbench records them separately and numbers them separately.
 - When you create a contest, problems are looked up only in the chosen domain.
 
-## Publish to SyncOJ
+## Publish to AlgoGauge
 
-First prepare the SyncOJ admin site:
+AlgoGauge (算衡) was formerly called SyncOJ, and script options, environment variables, and the token prefix still use `syncoj`. First prepare the AlgoGauge admin site:
 
-1. Create a session (场次). Every problem in SyncOJ belongs to one;
+1. Create a session (场次). Every problem in AlgoGauge belongs to one;
 2. Under Judging (评测), in the Problems (题目) card, open Access tokens (访问令牌) and click Issue (签发). Enter a name, session, and expiry. The token is shown only once.
 
-Access tokens require SyncOJ 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. You can then import the package manually.
+Access tokens require AlgoGauge 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. You can then import the package manually.
 
 Then, in the panel:
 
-1. Add a SyncOJ connection in the OJ tab, using the admin port (8000 by default) in the address, and enter the access token, or log in with an administrator account and let the workbench issue one;
+1. Add an AlgoGauge connection in the OJ tab, using the admin port (8000 by default) in the address, and enter the access token, or log in with an administrator account and let the workbench issue one;
 2. Publish one problem in the Problems (题目) tab or a whole contest in the Contests (比赛) tab. Click Load sessions (读取场次) and select the target session;
 3. Click Dry run (预演), check the problem names, number of tests, and total score, and confirm.
 
@@ -184,10 +184,10 @@ python <skill-dir>/syncoj-bridge/publish_problem.py --base http://192.168.1.10:8
     --contest 3 --problem-dir apple pear --dry-run
 ```
 
-- A dry run uploads the package, which SyncOJ only stores temporarily without changing the session.
+- A dry run uploads the package, which AlgoGauge only stores temporarily without changing the session.
 - Problems published together are either all written or not written at all.
-- SyncOJ uses HTTP by default, so the token is sent in plain text. Use it only on a trusted internal network, and limit the token to one session and a short expiry.
-- SyncOJ does not store statements, samples, or attachments, so distribute them separately.
+- AlgoGauge uses HTTP by default, so the token is sent in plain text. Use it only on a trusted internal network, and limit the token to one session and a short expiry.
+- AlgoGauge does not store statements, samples, or attachments, so distribute them separately.
 
 ## Publish to DOMjudge, QDUOJ, or UOJ
 
@@ -222,7 +222,7 @@ python <skill-dir>/oj-bridge/publish_problem.py --oj domjudge \
 
 ## Check after publishing
 
-After publishing to any judge except SyncOJ, the workbench fetches the problem and compares the statement, time limit, memory limit, scores, and all test data with your local copy, and shows the visibility.
+After publishing to any judge except AlgoGauge, the workbench fetches the problem and compares the statement, time limit, memory limit, scores, and all test data with your local copy, and shows the visibility.
 Differences are listed but never fixed automatically. If the comparison does not finish, the problem is still published, and you can click Compare online problem (核对线上题目) later.
 
 The automatic comparison does not replace checking by hand. On the judge's website, confirm that:
@@ -234,7 +234,7 @@ The automatic comparison does not replace checking by hand. On the judge's websi
 
 ## Update a published problem
 
-After changing the statement, settings, or data, you can update the original problem directly on any judge except SyncOJ. In the panel, under Publish to OJ (发布到 OJ):
+After changing the statement, settings, or data, you can update the original problem directly on any judge except AlgoGauge. In the panel, under Publish to OJ (发布到 OJ):
 
 1. Problems published from here use the ID they were given. For others, enter the problem ID, or leave it empty to use `pid` from `spec.json`. UOJ always needs an ID;
 2. For a problem in an HOJ team or another Hydro domain, choose it under Place in (放在) first, or use `--gid` or `--domain` in the script;

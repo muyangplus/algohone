@@ -138,21 +138,21 @@ P01-hoj.zip
 | `dmoj` | `<编号>/init.yml` + `data.zip` | 需手动填写 | 分值、捆绑与依赖 | 有 | 有 |
 
 - 数据按评测顺序重新编号，从 `1.in` 开始。
-- 除 SyncOJ 外都不能写编译选项与各语言的时限，与默认不同或题目写了 `timeFactors` 时给出提示。
+- 除算衡外都不能写编译选项与各语言的时限，与默认不同或题目写了 `timeFactors` 时给出提示。
   Hydro 写入 `time_limit_rate`；HOJ 的 `languages` 加上对应的 C++ 版本，倍数固定为 2。
 - 求和型 subtask 拆成单个测试点；`max` 型不支持；ACM 模式按全部通过得 100 分处理。
-- 除 SyncOJ 外都只支持标准输入输出，`io.type=file` 的题目会报错。
+- 除算衡外都只支持标准输入输出，`io.type=file` 的题目会报错。
 - 会改变评测结果的差异报 `[error]` 且不生成文件；其余差异以 `[note]` 列出，需要在导入后处理。
 - checker 与 interactor 必须使用 testlib；HUSTOJ、DOMjudge 与 DMOJ 的包已并入 `testlib.h`。
 - 这些包由用户在网页上导入，格式依据各 OJ 的公开文档与解析代码。
   UOJ 社区版、QDUOJ、DOMjudge 与 DMOJ 在本地搭建的实例上导入并评测过，HUSTOJ 与洛谷尚未在真实实例上验收。
 - 整场构建加 `--also luogu uoj` 可同时生成这些包；`--also syncoj` 把整场比赛写进一个包。
 
-#### SyncOJ
+#### 算衡
 
-直接生成 SyncOJ 自己的 `syncoj-judge` 格式，导入时不经过其他 OJ 格式的转换。
+直接生成算衡自己的 `syncoj-judge` 格式，导入时不经过其他 OJ 格式的转换。
 
-| `spec.json` 设置 | SyncOJ 中的结果 | 最低版本 |
+| `spec.json` 设置 | 算衡中的结果 | 最低版本 |
 |---|---|---|
 | 默认 | 传统题，标准输入输出 | 0.2.0 |
 | `io.type=file` | 传统题，文件读写，文件名照写 | 0.2.0 |
@@ -163,9 +163,9 @@ P01-hoj.zip
 | `judge.type=grader` + `judge.grader` | 函数交互题，`grader.cpp` 与同目录的头文件一起写入 | 0.5.0 |
 | `judge.type=answer_only` | 提交答案题，答案文件名为 `<标识>1.out` 起 | 0.5.0 |
 
-- 只有包里用到 0.5.0 的功能时才写格式版本 2，其余写版本 1。低于 0.5.0 的 SyncOJ 会拒绝整个版本 2 的包。
+- 只有包里用到 0.5.0 的功能时才写格式版本 2，其余写版本 1。低于 0.5.0 的算衡会拒绝整个版本 2 的包。
 - 题目标识是选手的目录与源文件名：文件读写题取输入文件的主名，其余取题目目录名，不合规时取 `pid`。
-- `compile.cpp` 会写成该题的编译参数，其中标准与优化级别以外的参数只有 SyncOJ 使用。不写时使用 SyncOJ 的默认参数 `-O2 -std=c++14`。
+- `compile.cpp` 会写成该题的编译参数，其中标准与优化级别以外的参数只有算衡使用。不写时使用算衡的默认参数 `-O2 -std=c++14`。
 - 题面、样例、附件、subtask 依赖与 `stackLimit` 没有对应的位置，不会写入。
 - `judge.type=grader` 与 `answer_only`、非默认的 `judge.compare` 不能打包到 Hydro、HOJ 等 OJ，会报错；LemonLime 支持函数交互题。
 

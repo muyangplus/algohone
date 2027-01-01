@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-oj_targets.py —— SyncOJ / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 的题目包生成规则（纯标准库）。
+oj_targets.py —— 算衡 / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 的题目包生成规则（纯标准库）。
 
 Hydro 与 HOJ 有各自的打包器；这里的七种 OJ 共用一份归一化后的题目，再分别输出。
 各 OJ 能表达的内容不同：会改变评测结果的差异直接报错，只影响展示或计分粒度的差异给出提示。
@@ -59,7 +59,7 @@ class Problem:
     source: str = ""
     notes: list = field(default_factory=list)
     spec: dict = field(default_factory=dict)
-    # 以下设置只有 SyncOJ 能表达
+    # 以下设置只有算衡能表达
     folder: str = ""
     kind: str = "traditional"                       # traditional | grader | answer_only | interactive
     compare: str = "both"
@@ -169,7 +169,7 @@ def resolve_groups(spec, data_dir):
 
 
 def load_problem(pdir, native=False):
-    """native 为真时保留只有 SyncOJ 能表达的设置，否则遇到它们直接报错。"""
+    """native 为真时保留只有算衡能表达的设置，否则遇到它们直接报错。"""
     pdir = os.path.normpath(pdir)
     data_dir = os.path.join(pdir, "data")
     if not os.path.isdir(data_dir):
@@ -353,7 +353,7 @@ def note_lost_scores(problem, name):
         problem.notes.append("%s 的题目包不能携带分值，原有的分值、捆绑与依赖设置没有写入" % name)
 
 
-# ---------- SyncOJ ----------
+# ---------- 算衡 ----------
 
 SYNCOJ_MANIFEST = "syncoj-problems.json"
 SYNCOJ_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -369,7 +369,7 @@ def syncoj_ident(p):
     for name in (os.path.splitext(p.files[0])[0] if p.files else None, p.folder, p.code):
         if name and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
             return name
-    raise PackageError("SyncOJ 的题目标识只能用字母、数字、_ 与 -，请修改目录名或 spec.json 的 pid: %s" % p.folder)
+    raise PackageError("算衡的题目标识只能用字母、数字、_ 与 -，请修改目录名或 spec.json 的 pid: %s" % p.folder)
 
 
 def headers_beside(source):
@@ -412,7 +412,7 @@ def syncoj_testdata(p):
 
 
 def syncoj_flags(spec):
-    """SyncOJ 的编译参数；没有写 compile.cpp 时返回 None，由 SyncOJ 使用自己的默认参数，与默认选项相同。"""
+    """算衡的编译参数；没有写 compile.cpp 时返回 None，由算衡使用自己的默认参数，与默认选项相同。"""
     given = (spec.get("compile") or {}).get("cpp")
     if not given:
         return None
@@ -424,20 +424,20 @@ def syncoj_flags(spec):
 def syncoj_entry(p):
     """清单中的一道题与它的内层数据包。"""
     if not 100 <= p.time_ms <= 60000 or not 16 <= p.memory_mb <= 4096:
-        raise PackageError("SyncOJ 的时限范围是 100 到 60000 ms，内存范围是 16 到 4096 MB")
+        raise PackageError("算衡的时限范围是 100 到 60000 ms，内存范围是 16 到 4096 MB")
     if len(p.cases) > 500:
-        raise PackageError("SyncOJ 每题最多 500 个测试点，这道题有 %d 个" % len(p.cases))
+        raise PackageError("算衡每题最多 500 个测试点，这道题有 %d 个" % len(p.cases))
     if p.files and p.kind in ("interactive", "answer_only"):
-        raise PackageError("SyncOJ 的交互题与提交答案题不能设置文件读写")
+        raise PackageError("算衡的交互题与提交答案题不能设置文件读写")
     ident = syncoj_ident(p)
     for name in p.files or ():
         if not SYNCOJ_NAME.fullmatch(name) or name in SYNCOJ_RESERVED:
-            raise PackageError("SyncOJ 不接受这个输入输出文件名: %s" % name)
+            raise PackageError("算衡不接受这个输入输出文件名: %s" % name)
     if p.files and p.files[0] == p.files[1]:
         raise PackageError("输入与输出文件不能同名: %s" % p.files[0])
     bad = [flag for flag in (p.compile_flags or "").split() if not SYNCOJ_FLAG.fullmatch(flag)]
     if bad:
-        raise PackageError("SyncOJ 不接受这些编译参数: %s" % " ".join(bad))
+        raise PackageError("算衡不接受这些编译参数: %s" % " ".join(bad))
     # 函数交互题的 grader 可能自己 freopen，也可能读标准输入，auto 两种都能评测。
     io_mode = "file" if p.files else "auto" if p.kind == "grader" else "stdio"
     answer_only = p.kind == "answer_only"
@@ -456,9 +456,9 @@ def syncoj_entry(p):
         "testdata": {"path": path, "name": ident + ".zip", "sha256": hashlib.sha256(content).hexdigest(), "size": len(content)},
     }
     if any(g.depends for g in p.groups):
-        p.notes.append("SyncOJ 没有 subtask 依赖，依赖设置没有写入，各 subtask 独立计分")
+        p.notes.append("算衡没有 subtask 依赖，依赖设置没有写入，各 subtask 独立计分")
     if p.stack_mb and p.stack_mb != p.memory_mb:
-        p.notes.append("SyncOJ 不能单独设置栈空间，stackLimit 没有写入")
+        p.notes.append("算衡不能单独设置栈空间，stackLimit 没有写入")
     if p.kind == "interactive":
         p.notes.append("交互题需要评测机使用 isolate 沙箱")
     if answer_only:
@@ -467,7 +467,7 @@ def syncoj_entry(p):
 
 
 def syncoj_package(problems):
-    """一道或多道题的原生包。只在用到新功能时写版本 2，旧版 SyncOJ 才能导入其余题目。"""
+    """一道或多道题的原生包。只在用到新功能时写版本 2，旧版算衡才能导入其余题目。"""
     entries, files, seen, newer = [], {}, set(), False
     for p in problems:
         entry, content = syncoj_entry(p)
@@ -480,8 +480,8 @@ def syncoj_package(problems):
         files[entry["testdata"]["path"]] = content
     manifest = {"format": "syncoj-judge", "version": 2 if newer else 1, "problems": entries}
     for p in problems:
-        p.notes[:0] = ["需要 SyncOJ %s 或更高版本" % ("0.5.0" if newer else "0.2.0"),
-                       "SyncOJ 的题目包只含评测配置与数据，不含题面、样例与附件"]
+        p.notes[:0] = ["需要算衡 %s 或更高版本" % ("0.5.0" if newer else "0.2.0"),
+                       "算衡的题目包只含评测配置与数据，不含题面、样例与附件"]
     return {SYNCOJ_MANIFEST: json.dumps(manifest, ensure_ascii=False, indent=2), **files}
 
 
@@ -707,7 +707,7 @@ class Target:
 
 
 TARGETS = {
-    "syncoj": Target("SyncOJ", build_syncoj, "后台比赛的题目配置中选择导入，格式会自动识别"),
+    "syncoj": Target("算衡", build_syncoj, "后台比赛的题目配置中选择导入，格式会自动识别"),
     "hustoj": Target("HUSTOJ", build_hustoj, "后台「导入问题」上传，zip 与其中的 fps.xml 都可以"),
     "qduoj": Target("QDUOJ", build_qduoj, "后台 Problem → Import QDUOJ Problems 上传"),
     "luogu": Target("洛谷", build_luogu, "题目管理页的「测试数据」中上传"),
@@ -728,7 +728,7 @@ def zip_bytes(files):
 def build_files(problem, target):
     """返回 {包内文件名: 内容}，并在 problem.notes 中说明没有写入的编译选项与语言时限。"""
     files = TARGETS[target].build(problem)
-    if target != "syncoj":    # SyncOJ 写入了编译参数，也只有 C 与 C++，时限没有差别
+    if target != "syncoj":    # 算衡写入了编译参数，也只有 C 与 C++，时限没有差别
         std = languages.language_of(problem.std) if problem.std else None
         problem.notes += spec_support.language_notes(problem.spec, TARGETS[target].label, std)
     return files
@@ -741,6 +741,6 @@ def build(pdir, target):
 
 
 def build_syncoj_contest(pdirs):
-    """把多道题写进同一个 SyncOJ 原生包，返回 (problems, zip 内容)。"""
+    """把多道题写进同一个算衡原生包，返回 (problems, zip 内容)。"""
     problems = [load_problem(pdir, native=True) for pdir in pdirs]
     return problems, zip_bytes(syncoj_package(problems))

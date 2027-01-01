@@ -36,7 +36,7 @@ Time limits, factors, compiler options, and memory limits that cannot be recogni
 - the standard, for example `-std=c++14`, `-std=c++17`, or `-std=c++20`. Newer standards supported by your g++ also work;
 - the optimization level: `-O0` (no optimization), `-O1`, `-O2`, or `-O3`. C solutions use the same level.
 
-Local judging, verification, stress testing, data regeneration, and the contest PDF all use it. Local builds always add `-static`, and other options are only written to SyncOJ packages.
+Local judging, verification, stress testing, data regeneration, and the contest PDF all use it. Local builds always add `-static`, and other options are only written to AlgoGauge packages.
 Checkers, interactors, validators, and data generators always use `-O2 -std=c++14 -static`.
 
 New problems take their compiler options and time factors from the [template preset](presets.md). Once written to `spec.json`, they no longer change with the preset.
@@ -78,11 +78,11 @@ Put the source of a checker, interactor, or grader in `data/` or `checker/`, and
 | Problem type | How to write it | Can be packaged for |
 |---|---|---|
 | Custom checker | `"judge": { "spj": true, "checker": "checker.cpp" }` | All judges except QDUOJ |
-| Interactive | `"judge": { "type": "interactive", "interactor": "interactor.cpp" }` | Hydro, HOJ, SyncOJ, DOMjudge, DMOJ |
-| Function interaction | `"judge": { "type": "grader", "grader": "grader.cpp" }` | SyncOJ, LemonLime |
-| Output only | `"judge": { "type": "answer_only" }` | SyncOJ |
+| Interactive | `"judge": { "type": "interactive", "interactor": "interactor.cpp" }` | Hydro, HOJ, AlgoGauge, DOMjudge, DMOJ |
+| Function interaction | `"judge": { "type": "grader", "grader": "grader.cpp" }` | AlgoGauge, LemonLime |
+| Output only | `"judge": { "type": "answer_only" }` | AlgoGauge |
 
-Without a checker, `judge.compare` decides how output is compared. Values other than `both` can only be packaged for SyncOJ:
+Without a checker, `judge.compare` decides how output is compared. Values other than `both` can only be packaged for AlgoGauge:
 
 | Value | Comparison |
 |---|---|

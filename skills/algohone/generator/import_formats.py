@@ -376,7 +376,7 @@ def hydro_config(draft, config):
         raise ImportFailure("这道题使用多轮评测（multi_pass），工作台不支持")
     if kind == "submit_answer":
         draft.judge["type"] = "answer_only"
-        draft.note("这是提交答案题，工作台只能把它打包到 SyncOJ")
+        draft.note("这是提交答案题，工作台只能把它打包到算衡")
     elif kind not in ("default", "interactive"):
         raise ImportFailure("不支持的题目类型: %s" % kind)
 
@@ -490,7 +490,7 @@ def hydro_judge(draft, config, kind):
             draft.note("交互题另外配置了 checker，工作台只使用 interactor 的结论")
     elif style == "strict":
         draft.judge["compare"] = "strict"
-        draft.note("原题逐字节比较输出，已写成 judge.compare=strict。这个设置只有 SyncOJ 支持，打包到其他 OJ 前要删掉它")
+        draft.note("原题逐字节比较输出，已写成 judge.compare=strict。这个设置只有算衡支持，打包到其他 OJ 前要删掉它")
     elif style != "default":
         if not checker:
             raise ImportFailure("没有写 checker 的文件名")

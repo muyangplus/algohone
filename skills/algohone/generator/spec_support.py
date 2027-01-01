@@ -16,7 +16,7 @@ spec_support.py —— spec.json 的 io / judge 解析共享工具（批次 2，
     }
 
 compare 是没有 checker 时的比较方式：both（默认）忽略行末空白与文末空行，strict 逐字节比较，
-另外两种各忽略一项。只有本地评测与 SyncOJ 包按它评测，见 unsupported_reason。
+另外两种各忽略一项。只有本地评测与算衡包按它评测，见 unsupported_reason。
 
 旧字段兼容：
     "fileIO": {"input": "...", "output": "..."}         等效 io.type=file
@@ -83,7 +83,7 @@ def memory_text(value):
 
 @dataclass(frozen=True)
 class CompileOptions:
-    """编译 C++ 解法的选项。others 是 spec.json 中另外写的参数，只有 SyncOJ 使用。"""
+    """编译 C++ 解法的选项。others 是 spec.json 中另外写的参数，只有算衡使用。"""
 
     standard: str = DEFAULT_STANDARD
     optimize: str = DEFAULT_OPTIMIZE
@@ -269,11 +269,11 @@ def unsupported_reason(spec):
     """Hydro、HOJ 等包无法表达的评测设置；都能表达时返回 None。"""
     judge = resolve_judge(spec)
     if judge["type"] == "grader":
-        return "函数交互题（judge.type=grader）只能打包到 SyncOJ 与 LemonLime"
+        return "函数交互题（judge.type=grader）只能打包到算衡与 LemonLime"
     if judge["type"] == "answer_only":
-        return "提交答案题（judge.type=answer_only）只能打包到 SyncOJ"
+        return "提交答案题（judge.type=answer_only）只能打包到算衡"
     if judge["compare"] != "both":
-        return "比较方式 judge.compare=%s 只能打包到 SyncOJ" % judge["compare"]
+        return "比较方式 judge.compare=%s 只能打包到算衡" % judge["compare"]
     return None
 
 

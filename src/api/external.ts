@@ -308,7 +308,7 @@ class ExternalApi {
   }
 
   private async previewPublish(profile: OjProfile, problems: readonly ProblemEntry[], contents: readonly string[]): Promise<Preview> {
-    if (this.request.accept !== undefined) throw usage('accept 只用于 SyncOJ')
+    if (this.request.accept !== undefined) throw usage('accept 只用于算衡')
     const team = await this.team(profile)
     const place = { profileId: profile.id, ...(team === undefined ? {} : { team }) }
     const plan = await this.batch({ kind: 'batch-publish-plan', dirs: problems.map(({ name }) => name), ...place })
@@ -346,9 +346,9 @@ class ExternalApi {
   }
 
   private async previewSyncoj(profile: OjProfile, problems: readonly ProblemEntry[], plan: ContestEntry | undefined, contents: readonly string[]): Promise<Preview> {
-    if (plan === undefined && problems.length > 1) throw usage('发布多道题到 SyncOJ 时，请先存成比赛计划，再用 contest 指定')
+    if (plan === undefined && problems.length > 1) throw usage('发布多道题到算衡时，请先存成比赛计划，再用 contest 指定')
     const { place } = this.request
-    if (typeof place !== 'number') throw usage('发布到 SyncOJ 时，place 要写场次的 id，可以用 places 列出')
+    if (typeof place !== 'number') throw usage('发布到算衡时，place 要写场次的 id，可以用 places 列出')
     const accept = texts(this.request, 'accept') ?? []
     const unknown = accept.filter((entry) => entry !== 'overwrite' && entry !== 'running')
     if (unknown.length > 0) throw usage(`accept 只能包含 overwrite 与 running，不能写 ${unknown.join('、')}`)
@@ -367,7 +367,7 @@ class ExternalApi {
       execute: async () => {
         const job = await this.job(await this.service.act({ ...action, dryRun: false, overwrite: accept.includes('overwrite'), running: accept.includes('running') }))
         const done = job.status === 'ok'
-        // SyncOJ 一次全部写入或全部不写入。
+        // 算衡一次全部写入或全部不写入。
         return { ok: done, message: job.message, connection: profile.id, place: shownPlace, items: items.map(({ problem, change, pid }) => ({ problem, change, status: done ? 'ok' : 'failed', pid, message: job.message })) }
       },
     }

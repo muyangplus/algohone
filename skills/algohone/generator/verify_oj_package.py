@@ -140,7 +140,7 @@ def check_dmoj(files):
 def check_syncoj(files):
     manifest = json.loads(files["syncoj-problems.json"])
     if manifest["format"] != "syncoj-judge" or manifest["version"] not in (1, 2):
-        return ["不是 SyncOJ 原生题目包"]
+        return ["不是算衡原生题目包"]
     errors, idents = [], [p["ident"] for p in manifest["problems"]]
     if not idents or len({ident.lower() for ident in idents}) != len(idents):
         errors.append("没有题目，或题目标识重复")

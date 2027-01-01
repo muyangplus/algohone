@@ -116,8 +116,8 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `AHO_NATIVE` | Set to 0 to turn off the C++ acceleration core. Judging and stress testing give the same results, only more slowly |
 | `HYDRO_PASSWORD`, `HYDRO_COOKIE` | Credentials for publishing to Hydro |
 | `HOJ_PASSWORD`, `HOJ_TOKEN` | Credentials for publishing to HOJ |
-| `SYNCOJ_TOKEN` | Access token for publishing to SyncOJ |
-| `SYNCOJ_PASSWORD` | Password of a SyncOJ administrator, only used by the panel to issue an access token |
+| `SYNCOJ_TOKEN` | Access token for publishing to AlgoGauge |
+| `SYNCOJ_PASSWORD` | Password of an AlgoGauge administrator, only used by the panel to issue an access token |
 | `DOMJUDGE_PASSWORD`, `QDUOJ_PASSWORD`, `UOJ_PASSWORD` | Passwords for publishing to DOMjudge, QDUOJ, and UOJ |
 | `DOMJUDGE_COOKIE`, `QDUOJ_COOKIE`, `UOJ_COOKIE` | The same, with the cookie from a browser login |
 
@@ -178,7 +178,7 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `generator/blind_review.py` | Check for phrases that lack context |
 | `generator/build_package.py`, `verify_package.py` | Hydro packages |
 | `generator/build_hoj_package.py`, `verify_hoj_package.py` | HOJ packages |
-| `generator/build_oj_package.py`, `verify_oj_package.py` | SyncOJ, HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ packages |
+| `generator/build_oj_package.py`, `verify_oj_package.py` | AlgoGauge, HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ packages |
 | `generator/import_package.py` | Import Hydro, HOJ, and Polygon packages |
 | `generator/package_samples.py` | Package the full samples and update the references in the statement |
 | `generator/build_statement_pdf.py` | Contest PDF, needs XeLaTeX |
@@ -191,10 +191,10 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `hydro-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_contest.py` | Manage Hydro |
 | `hydro-bridge/fetch_results.py`, `hoj-bridge/fetch_results.py`, `oj-bridge/fetch_results.py` | Fetch contest results and results per test |
 | `hoj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_hoj.py` | Manage HOJ. All except `list_languages.py` and `manage_hoj.py` take `--gid` for a [team](publishing.md#publish-to-a-team) |
-| `syncoj-bridge/publish_problem.py` | Publish to a SyncOJ session |
+| `syncoj-bridge/publish_problem.py` | Publish to an AlgoGauge session |
 | `oj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py` | Manage DOMjudge, QDUOJ, and UOJ |
 
 For options and examples, see the [generator notes](../../skills/algohone/generator/README.md),
 [Hydro integration](../../skills/algohone/hydro-bridge/README.md), [HOJ integration](../../skills/algohone/hoj-bridge/README.md),
-[SyncOJ integration](../../skills/algohone/syncoj-bridge/README.md), and
+[AlgoGauge integration](../../skills/algohone/syncoj-bridge/README.md), and
 [DOMjudge, QDUOJ, and UOJ integration](../../skills/algohone/oj-bridge/README.md) (all in Chinese).
