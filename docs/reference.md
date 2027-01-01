@@ -72,7 +72,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 
 | 工具 | 作用 |
 |---|---|
-| `algohone_status` | 根目录、版本、题目与进度、比赛计划、OJ 档案 |
+| `algohone_status` | 根目录、版本、题目与进度、比赛计划、OJ 连接 |
 | `algohone_check` | 检查题目是否完整，题面、配置与数据是否一致，检查结果是否过期，题库中有没有英文名相同的题目 |
 | `algohone_judge` | 本地逐点评测，会编译并运行指定源码 |
 | `algohone_verify` | 一键验题：运行标程、暴力解法与全部错误解法，核对预期结果与得分，为得分过高的错误解法寻找反例 |
@@ -121,7 +121,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 
 | 位置 | 内容 |
 |---|---|
-| `~/.algohone/oj.json` | OJ 连接档案，只记录凭据名 |
+| `~/.algohone/oj.json` | OJ 连接，只记录凭据名 |
 | `~/.algohone/contests.json` | 比赛计划 |
 | `~/.algohone/analysis/` | 各比赛计划最近一次赛后分析的结果，不含选手信息 |
 | `~/.algohone/scores/` | 0.7.0 与 0.8.0 的多场分析保存的成绩与用户名对照表，含有姓名。当前版本不读取，也不会删除，不需要时可以自己删除 |
@@ -140,7 +140,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/kb/`、`reference/` | 自定义知识库与参考题 |
 | `~/.algohone/app/` | 用户级接入使用的程序副本，更新时整体替换 |
 
-`AHO_HOME` 会改变连接档案、比赛计划、模板与程序副本的位置。
+`AHO_HOME` 会改变连接、比赛计划、模板与程序副本的位置。
 
 ## 脚本
 

@@ -20,7 +20,7 @@ flowchart LR
   scripts --> oj[(Hydro / HOJ / SyncOJ / DOMjudge / QDUOJ / UOJ)]
 ```
 
-- `WorkbenchService` 负责扫描题目、限制路径、保存比赛计划与 OJ 档案，并以固定参数调用 Python 脚本。
+- `WorkbenchService` 负责扫描题目、限制路径、保存比赛计划与 OJ 连接，并以固定参数调用 Python 脚本。
 - 出题、打包、评测与发布的逻辑都在 Python 脚本中。面板与 MCP 不重复实现，结果与手工运行一致。
 - `generator/native_core.cpp` 只负责启动程序、限制时间与内存、比较大输出，由 `runner.py` 编译和调用。判定规则留在 Python 中，
   没有内核时用 `run_limited.py` 完成同样的工作；改动其中一个时，另一个也要改，由 `tools/test_oj_packages.py` 核对两者一致。
