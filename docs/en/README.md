@@ -1,4 +1,6 @@
-<p align="center"><img src="../images/icon.svg" width="72" alt="AlgoHone icon"></p>
+<div align="center">
+
+<img src="../images/icon.svg" width="72" alt="AlgoHone icon">
 
 # AlgoHone
 
@@ -11,6 +13,8 @@
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
 [简体中文](../../README.md) | **English**
+
+</div>
 
 AlgoHone (算砚) is a workbench for competitive programming problem setters. It helps you and an AI agent
 take a problem all the way from choosing a topic to publishing it on a judge.

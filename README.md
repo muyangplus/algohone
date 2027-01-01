@@ -1,4 +1,6 @@
-<p align="center"><img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标"></p>
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标">
 
 # 算砚 AlgoHone
 
@@ -13,6 +15,8 @@
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
 **简体中文** | [English](docs/en/README.md)
+
+</div>
 
 算砚 AlgoHone，算法竞赛出题工作台：帮助你和 AI agent 一起完成从选知识点到发布题目的整个出题流程。
 
