@@ -17,6 +17,9 @@ import { WorkbenchService } from './api/service.js'
 
 const PANEL_SCRIPT = fileURLToPath(new URL('./panel.js', import.meta.url))
 
+/** 项目图标，与 `docs/images/icon.svg` 相同；内嵌在页面里，不必多发一次请求。 */
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#2563eb"/><path d="M52 31V43Q52 52 43 52H21Q12 52 12 43V30H19L28 38L45 15" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="45" cy="15" r="7" fill="#fbbf24"/></svg>'
+
 /** `embed` 是校验过的来源，页面据此收发消息；空串表示没有允许嵌入。 */
 const pageOf = (embed: string): string => `<!doctype html>
 <html lang="zh-CN">
@@ -24,7 +27,7 @@ const pageOf = (embed: string): string => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>算砚 AlgoHone</title>
-<link rel="icon" href="data:,">${embed === '' ? '' : `\n<meta name="aho-embed" content="${embed}">`}
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(ICON)}">${embed === '' ? '' : `\n<meta name="aho-embed" content="${embed}">`}
 </head>
 <body><div id="root"></div><script src="/panel.js"></script></body>
 </html>
