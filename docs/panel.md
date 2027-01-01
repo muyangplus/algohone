@@ -19,6 +19,13 @@
 
 ## 标签页
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/overview-dark.png">
+  <img src="images/overview-light.png" alt="总览页，列出进度、接下来要做的事、比赛与 OJ 连接">
+</picture>
+
+「总览」标签页（0.10.1）。
+
 | 标签页 | 用途 |
 |---|---|
 | 总览 | 查看整体进度、接下来要处理的题目，以及比赛、OJ 连接与 agent 环境的状态 |
@@ -55,11 +62,11 @@
 题目列表的每一行显示英文名、中文题名、难度与知识点。中文题名取自 `spec.json` 的 `title`。放不下的知识点写成 `+2` 这样的数量，鼠标停在上面可以看到名称。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/beta-problems-dark.png">
-  <img src="images/beta-problems-light.png" alt="题目列表与题目文件，每一行有题名、难度、知识点和进度">
+  <source media="(prefers-color-scheme: dark)" srcset="images/problems-dark.png">
+  <img src="images/problems-light.png" alt="题目列表与题目文件，每一行有题名、难度、知识点和进度">
 </picture>
 
-题目列表与题目详情（0.8.0）。
+题目列表与题目详情（0.10.1）。
 
 - 搜索框下方可以只看制作中、待发布或已发布的题目。
 - 搜索框可以输入英文名、中文题名、知识点、别名、大类或难度等级，多个词用空格分开，要全部符合。
@@ -73,11 +80,11 @@
 在「题目」页点击「新建题目」，填写后点击表单中的「新建题目」。这一步不使用 AI。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/beta-new-problem-dark.png">
-  <img src="images/beta-new-problem-light.png" alt="新建题目的表单">
+  <source media="(prefers-color-scheme: dark)" srcset="images/new-problem-dark.png">
+  <img src="images/new-problem-light.png" alt="新建题目的表单">
 </picture>
 
-新建题目（0.8.0）。
+新建题目（0.10.1）。
 
 - 目录相对工作台根目录，最后一段是英文名，例如 `graph/last-metro`。前面的目录不存在时会自动建立，最多四层；已有的目录不会被覆盖。
   填写时会提示重名：同一个目录不能使用，与其他目录中的题目同名时仍可新建，但两道题不能放进同一场比赛。
@@ -172,6 +179,13 @@
 
 勾选「题目」列表中题名前的方框，底部会出现操作条。按住 Shift 点击可以连续选择，「全选」只选中当前筛选出的题目。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/batch-dark.png">
+  <img src="images/batch-light.png" alt="题目列表中选了 3 道题，底部是操作条">
+</picture>
+
+选中题目后的批量操作条（0.10.1）。
+
 | 操作 | 说明 |
 |---|---|
 | 检查 | 校验数据、验题、对拍与检查题目，可以只选其中几项，与命令行的[批量检查](checking.md#批量检查)相同 |
@@ -182,7 +196,7 @@
 | 更多 | 保存版本，重造数据，设置批量操作的显示位置 |
 
 - 在「更多」中可以把批量操作改为显示在右侧。两种显示方式的功能相同，面板会记住你的选择。
-- 批量检查与重造数据默认占满全部核心。想边检查边用电脑时，在「最多同时处理」中选小一些的数，验题总是逐题进行，不受影响。
+- 批量检查与重造数据默认占满全部核心。想边检查边用电脑时，在「最多同时处理」中选小一些的数，验题总是逐题进行，这个数只限制暴力解法[同时运行的测试点](checking.md#同时运行的测试点)。
 - 批量任务在后台逐题进行，同一时间只有一个。可以切换到其他页面，也可以随时停止，已经做完的结果会保留。
 - 一道题失败后继续做下一道，结束后先列出没有通过的题目与原因。发布连续失败三道时会自动停下。
 - 重造数据会改写 `data/`，更新会覆盖线上题目，都会先列出题目名单，确认后才执行。不提供批量删除题目。
@@ -266,7 +280,7 @@
   <img src="images/publish-preview-light.png" alt="题目的发布页，可以预演、确认发布或导出题目包">
 </picture>
 
-题目的发布页（0.7.0），OJ 连接为示例。
+题目的发布页（0.10.1），OJ 连接为示例。
 
 Hydro 的非默认域写在地址里，例如 `https://hydro.example.com/d/<域>`。
 

@@ -1,4 +1,6 @@
-<p align="center"><img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标"></p>
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标">
 
 # 算砚 AlgoHone
 
@@ -13,6 +15,8 @@
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
 **简体中文** | [English](docs/en/README.md)
+
+</div>
 
 算砚 AlgoHone，算法竞赛出题工作台：帮助你和 AI agent 一起完成从选知识点到发布题目的整个出题流程。
 
@@ -33,7 +37,7 @@
   <img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/verify-counterexample-light.png" alt="一键验题的结果：一份错误解法得了满分，并列出找到的反例">
 </picture>
 
-一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.7.0，图中是示例题。
+一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.10.1，图中是示例题。
 
 ## 快速开始
 

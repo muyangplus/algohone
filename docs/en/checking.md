@@ -128,7 +128,7 @@ python <skill-dir>/generator/verify_solutions.py apple
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying in the panel (0.7.0): a wrong solution got full marks, and a counterexample was found.
+Verifying in the panel (0.10.1): a wrong solution got full marks, and a counterexample was found.
 
 Solutions are found by file name. For the languages you can use, see [Solution languages](#solution-languages):
 
@@ -184,6 +184,11 @@ This requires a small-data generator, `generator/gen_small.py`. A solution that 
 Once a wrong solution has exceeded the time limit and the remaining tests cannot make its score too high, the remaining tests are skipped and the score is shown as "不超过 N 分" (at most N points).
 A test that times out is [stopped](#how-timeouts-are-decided) at 1.2 times the limit, without measuring its actual time.
 To run everything and measure actual times, pass `--full` to `verify_solutions.py`. You then also get a reminder if a wrong solution is less than 30% over that limit.
+
+### Tests run at the same time
+
+Tests normally run one by one, so that times are reliable. For a brute-force solution that may time out and has no expected score, the tests after the first timeout run at the same time, with the same conclusion.
+At most 8 run at once, and one core is left for other programs. The model solution and wrong solutions, Java and Kotlin solutions, interactive problems, runs on Windows, and runs with `--full` still go one by one.
 
 ### Retesting after a timeout
 
@@ -342,7 +347,7 @@ python <skill-dir>/generator/batch_check.py  # without the algohone command
 | `--root <library>` | Where to look for duplicate names and save the summary |
 | `--json <file>` | Write the full results to a file |
 
-- **Timing**: solutions are always verified one problem at a time with nothing else running, so times are as reliable as when verifying a single problem. `--jobs` does not speed up verification.
+- **Timing**: solutions are always verified one problem at a time with nothing else running, so times are as reliable as when verifying a single problem. `--jobs` only limits how many [tests run at the same time](#tests-run-at-the-same-time).
 - **Retests**: tests left over because [the computer was busy](#when-the-computer-is-busy) are retested once after all problems are verified. If it is still busy, run the same command again when it is idle, and only these tests run.
 - **Interrupt and resume**: press Ctrl+C to interrupt, then run the same command again. Problems that passed and have not changed reuse their results, and those that failed run again.
   If you change a few problems and run it later, only those run again. After updating the tool, everything runs again.

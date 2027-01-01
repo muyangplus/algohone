@@ -19,6 +19,13 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
 
 ## Tabs
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/overview-dark.png">
+  <img src="../images/overview-light.png" alt="Overview with progress, next steps, contests, and judge connections">
+</picture>
+
+The Overview tab (总览, 0.10.1).
+
 | Tab | Purpose |
 |---|---|
 | Overview (总览) | Overall progress, problems that need attention, and the status of contests, judge connections, and agent environments |
@@ -55,11 +62,11 @@ If you already have problems, contests, or judge connections, the guide does not
 Each row of the problem list shows the English name, Chinese title, difficulty, and topics of a problem. The title comes from `title` in `spec.json`. Topics that do not fit are shown as a number such as `+2`. Hover over it to see their names.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/beta-problems-dark.png">
-  <img src="../images/beta-problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/problems-dark.png">
+  <img src="../images/problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
 </picture>
 
-Problem list and details (0.8.0).
+Problem list and details (0.10.1).
 
 - Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
@@ -73,11 +80,11 @@ Problem list and details (0.8.0).
 In the Problems (题目) tab, click New problem (新建题目), fill in the form, and click New problem (新建题目) in the form. This step does not use AI.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/beta-new-problem-dark.png">
-  <img src="../images/beta-new-problem-light.png" alt="Form for creating a problem">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/new-problem-dark.png">
+  <img src="../images/new-problem-light.png" alt="Form for creating a problem">
 </picture>
 
-Creating a problem (0.8.0).
+Creating a problem (0.10.1).
 
 - The directory is relative to the workspace root and ends with the English name, for example `graph/last-metro`. Missing parent directories are created, up to four levels. An existing directory is never overwritten.
   The form warns about repeated names as you type. The same directory cannot be used. A name that a problem in another directory already has is allowed, but the two problems cannot be in the same contest.
@@ -172,6 +179,13 @@ The buttons next to the title are always available: [check the problem](checking
 
 Tick the boxes in front of the titles in the Problems (题目) list, and a bar with operations appears at the bottom. Hold Shift and click to select a range. Select all (全选) only selects the problems that match the current filter.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/batch-dark.png">
+  <img src="../images/batch-light.png" alt="Three problems selected in the list, with the batch bar at the bottom">
+</picture>
+
+The batch bar after selecting problems (0.10.1).
+
 | Operation | Description |
 |---|---|
 | Check (检查) | Validate data, verify solutions, stress test, and check problems. You can choose only some of these. It is the same as [batch checking](checking.md#batch-checking) on the command line |
@@ -182,7 +196,7 @@ Tick the boxes in front of the titles in the Problems (题目) list, and a bar w
 | More (更多) | Save versions, regenerate data, and choose where batch operations are shown |
 
 - Under More (更多) you can show batch operations on the right instead. Both layouts offer the same operations, and the panel remembers your choice.
-- Batch checking and regenerating data use all processor cores by default. To keep using the computer meanwhile, choose a smaller number in 「最多同时处理」 (problems at once). Solutions are always verified one problem at a time, so that is not affected.
+- Batch checking and regenerating data use all processor cores by default. To keep using the computer meanwhile, choose a smaller number in 「最多同时处理」 (problems at once). Solutions are always verified one problem at a time, and the number only limits the [tests of a brute-force solution that run at the same time](checking.md#tests-run-at-the-same-time).
 - A batch runs in the background, one problem after another, and only one batch runs at a time. You can switch to other tabs or stop it at any time. Finished results are kept.
 - When a problem fails, the batch goes on with the next one, and at the end the failed problems are listed first with the reasons. Publishing stops after three failures in a row.
 - Regenerating data rewrites `data/`, and updating overwrites online problems. Both list the problems first and only run after you confirm. Problems cannot be deleted in batches.
@@ -266,7 +280,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
   <img src="../images/publish-preview-light.png" alt="Publish step of a problem, with a dry run, publishing, and package export">
 </picture>
 
-Publishing a problem (0.7.0) with an example connection.
+Publishing a problem (0.10.1) with an example connection.
 
 Write a Hydro domain other than the default in the address, for example `https://hydro.example.com/d/<domain>`.
 

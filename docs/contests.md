@@ -16,7 +16,7 @@
   <img src="images/contest-pick-light.png" alt="按题数、难度与知识点选题，下方是选中的题目">
 </picture>
 
-按条件选题（0.7.0）。
+按条件选题（0.10.1）。
 
 - 难度与知识点取自 `spec.json` 的 `difficulty` 与 `tags`。难度也可以选择等级，知识点可以输入名称、别名或大类搜索，见[知识点与难度](presets.md#知识点与难度)。
 - 一组中写了多个知识点时，满足一个即可。

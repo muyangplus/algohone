@@ -59,7 +59,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import benchmark
 from check_state import (FOLDER, JUDGE_KEYS, KINDS, changed_files, check_states, input_names, load_record, match_files,
@@ -479,6 +479,14 @@ def retest(runner, problems, jobs, results):
             break
 
 
+def finished(futures):
+    """逐个给出做完的任务。信号可能恰好在开始等待时到达，要等到这次等待结束才会处理，所以每次只等一小会儿。"""
+    waiting = set(futures)
+    while waiting:
+        done, waiting = wait(waiting, timeout=0.2, return_when=FIRST_COMPLETED)
+        yield from done
+
+
 def run_step(runner, step, problems, jobs, results):
     """对全部题目做一步。"""
     label, total = STEPS[step][0], len(problems)
@@ -505,7 +513,7 @@ def run_step(runner, step, problems, jobs, results):
         try:
             for pdir in problems:
                 futures[pool.submit(one, pdir)] = runner.name(pdir)
-            for index, future in enumerate(as_completed(futures), 1):
+            for index, future in enumerate(finished(futures), 1):
                 result, name = future.result(), futures[future]
                 if result is None:
                     print("[%s %d/%d] %s  以前没有做过，跳过" % (label, index, total, name), flush=True)
@@ -521,7 +529,8 @@ def run_step(runner, step, problems, jobs, results):
                 if result["status"] in (FAIL, ERROR, PENDING):
                     print("    %s" % result["message"], flush=True)
             if step == "verify":
-                pool.submit(retest, runner, problems, jobs, results).result()
+                for future in finished([pool.submit(retest, runner, problems, jobs, results)]):
+                    future.result()
         except BaseException:
             runner.stop()
             pool.shutdown(cancel_futures=True)
@@ -591,7 +600,7 @@ def main():
 
     def interrupt(*_):
         for number in signals:      # 只中断一次，之后要停止子进程并给出汇总
-            signal.signal(number, signal.SIG_IGN)
+            signal.signal(number, lambda *_: None)      # 不用 SIG_IGN：正在启动的子进程会继承它，停不下来
         raise KeyboardInterrupt
 
     for number in signals:
@@ -607,6 +616,8 @@ def main():
                 run_step(runner, step, problems, args.jobs, results)
         except (KeyboardInterrupt, Interrupted):
             interrupted = True
+            for number in signals:      # 子进程都已结束，可以忽略了；退出时 Python 会撤掉自己的处理函数
+                signal.signal(number, signal.SIG_IGN)
 
     lines, message = summarize(args.steps, names, results, {runner.name(pdir): older_problems(pdir, args.steps) for pdir in problems})
     if "verify" in args.steps:

@@ -1,4 +1,6 @@
-<p align="center"><img src="../images/icon.svg" width="72" alt="AlgoHone icon"></p>
+<div align="center">
+
+<img src="../images/icon.svg" width="72" alt="AlgoHone icon">
 
 # AlgoHone
 
@@ -11,6 +13,8 @@
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
 [简体中文](../../README.md) | **English**
+
+</div>
 
 AlgoHone (算砚) is a workbench for competitive programming problem setters. It helps you and an AI agent
 take a problem all the way from choosing a topic to publishing it on a judge.
@@ -35,7 +39,7 @@ You can also use the management panel or the command-line scripts without an age
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.7.0 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.10.1 with an example problem.
 
 ## Quick start
 

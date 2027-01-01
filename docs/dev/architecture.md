@@ -69,7 +69,7 @@ flowchart LR
 | `src/opencode/` | OpenCode 终端界面的面板插件，通过 `algohone` 命令取得数据，不引用其他模块 |
 | `skills/algohone/` | 技能、规范、模板、知识库与 Python 脚本 |
 | `scripts/` | 构建、验收与发布脚本 |
-| `tools/` | 代码质量检查与打包测试 |
+| `tools/` | 代码质量检查、打包测试、发布与截图脚本 |
 | `.claude-plugin/`、`gemini-extension.json` | Claude Code 与 Gemini CLI 的清单 |
 | `cordis.patch.yml` | DeepSeek Harness 的插件注册 |
 

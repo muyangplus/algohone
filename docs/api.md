@@ -227,6 +227,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | `changes`、`warnings` | 更新会改动的地方与提醒，只在预演中出现 |
 | `status` | 执行的结果：`ok`、`failed`、`same` 不需要发布、`not-run` 没有执行。只在执行后出现 |
 
+- 在这里发布过、后来在 OJ 上删除的题目，预演中为 `create`，确认后用原来的编号重新新建，UOJ 会重新分配编号。
 - 新建的题目对选手隐藏。算衡除外，它的可见性由场次决定。
 - 有一道题为 `blocked` 时，整个请求都不能执行。请先处理，或去掉这道题。
 - 更新时保留线上多出的测试数据。从来没有在这里发布过、但编号在 OJ 上已经存在的题目不会被覆盖，请先在面板中核对。
@@ -239,7 +240,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | 请求 | 作用 |
 |---|---|
 | `connection`、`contest` | 连接与比赛计划的 id，必填 |
-| `start` | 开始时间，例如 `2026-03-01T08:30`，必填。时区见[创建比赛](contests.md#创建比赛) |
+| `start` | 开始时间，例如 `2026-03-01T08:30`，必填。日期与时间之间必须是 `T`，不存在的日期会被拒绝。时区见[创建比赛](contests.md#创建比赛) |
 | `hours` | 时长，单位为小时，可以是小数，必填 |
 | `rule` | 赛制，取 `connections` 列出的值，必填 |
 | `place` | HOJ 的团队或 Hydro 的域 |
@@ -298,10 +299,10 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | 接口 | 请求 | 作用 | 权限 |
 |---|---|---|---|
 | `check` | `dir` | 检查题目是否齐全 | `run_checks` |
-| `judge` | `dir`、`source?`、`timeLimitMs?` | 本地评测，默认评测标程 | `run_checks` |
+| `judge` | `dir`、`source?`、`timeLimitMs?` | 本地评测，默认评测标程。有令牌时，`source` 只能是工作台根目录中的文件 | `run_checks` |
 | `verify` | `dir` | 验题 | `run_checks` |
 | `validate` | `dir` | 用校验程序检查全部输入 | `run_checks` |
-| `stress` | `dir`、`source?`、`rounds?` | 对拍 | `run_checks` |
+| `stress` | `dir`、`source?`、`rounds?` | 对拍，`source` 的限制与 `judge` 相同 | `run_checks` |
 | `batch-check` | `dirs`、`steps`、`rerun?` | 批量检查。`steps` 可以写 `data`、`validate`、`verify`、`stress`、`check` | `run_checks`，含 `data` 时会覆盖已有数据，还要 `edit_problems` 并且要确认 |
 | `speed-check` | | 测量这台电脑的速度 | `run_checks` |
 | `build` | `dir`、`target` | 打包，`target` 与 `algohone build` 的 `--target` 相同 | `build` |

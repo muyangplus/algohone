@@ -241,6 +241,8 @@ After changing the statement, settings, or data, you can update the original pro
 3. Click Compare online problem (核对线上题目). The workbench fetches the online content and lists the differences without changing anything online;
 4. Review the differences and click Confirm update (确认更新). The problem is compared once more afterwards.
 
+When you publish in bulk, a problem that was published before and later deleted on the judge is treated as new. It uses its previous ID and is hidden from contestants.
+
 You can also run a script. The scripts have the same name for every judge, and the ID option is `--pid` for Hydro and `--problem-id` for the others.
 The scripts for DOMjudge, QDUOJ, and UOJ are in `oj-bridge/` and also need `--oj`:
 
