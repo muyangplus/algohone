@@ -59,8 +59,9 @@ function classify(path: string, solutions: ReadonlyMap<string, boolean>): Pick<P
  * 列出题目目录中的文件，已按显示顺序排好。符号链接不列出，它可能指向题目之外。
  * @param dir - 题目目录的绝对路径。
  * @param spec - `spec.json` 的内容，用来辨认错误解法；读不出时为 undefined。
+ * @param limit - 最多列出多少个文件；`Infinity` 时也不限制目录的层数。
  */
-export async function listProblemFiles(dir: string, spec: unknown): Promise<{ readonly files: readonly ProblemFile[]; readonly more: boolean }> {
+export async function listProblemFiles(dir: string, spec: unknown, limit = MAX_FILES): Promise<{ readonly files: readonly ProblemFile[]; readonly more: boolean }> {
   const declared = (spec as { readonly solutions?: unknown } | null | undefined)?.solutions
   const solutions = new Map<string, boolean>()
   for (const entry of Array.isArray(declared) ? declared : []) {
@@ -74,10 +75,10 @@ export async function listProblemFiles(dir: string, spec: unknown): Promise<{ re
       if (entry.name.startsWith('.') || SKIPPED.has(entry.name)) continue
       const path = folder === '' ? entry.name : `${folder}/${entry.name}`
       if (entry.isDirectory()) {
-        if (depth < MAX_DEPTH) await walk(path, depth + 1)
+        if (depth < MAX_DEPTH || limit === Infinity) await walk(path, depth + 1)
         else more = true
       } else if (entry.isFile()) {
-        if (files.length === MAX_FILES) {
+        if (files.length >= limit) {
           more = true
           return
         }
