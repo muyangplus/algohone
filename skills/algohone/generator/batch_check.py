@@ -17,7 +17,7 @@ batch_check.py —— 批量检查：对整个题库依次做校验、验题、�
     check     检查题目（check_problem.py），含英文名重名
 
 并行与计时:
-    --jobs 是最多同时处理的题数，缺省为 algohone config batch-jobs 或面板中设置的数，没有设置时为核数。题数不足时，剩余的份额分给每道题内部使用。
+    --jobs 是最多同时处理的题数，默认为 algohone config batch-jobs 或面板中设置的数，没有设置时为核数。题数不足时，剩余的份额分给每道题内部使用。
     验题要测用时，因此总是逐题进行，期间不做别的事，结果与单独验题一样可靠；--jobs 只限制它同时编译几份程序。
     对拍的 --seconds 按单独对拍时占满全部核心计算，每题分到的核心少时会相应延长。
 
@@ -38,7 +38,7 @@ batch_check.py —— 批量检查：对整个题库依次做校验、验题、�
 结果:
     <题库>/.aho/batch.md               最近一次的汇总表
     <题目>/.aho/batch-<步骤>.log        这一步的完整输出
-    没有通过、得分过高的错解与各项提醒列在汇总表下面。
+    没有通过、得分过高的错误解法与各项提醒列在汇总表下面。
     缺少校验程序、生成器、暴力解法等而没有做的，记为“缺少”，不算失败，但会在汇总中列出。
     题型不支持的步骤（例如交互题的对拍）记为“不适用”，不影响这道题算作“全部通过”。
     这次没有做的步骤，以前的结果没有通过或已过期时，这道题不算“全部通过”，单独列出，不影响退出码。
@@ -499,9 +499,11 @@ def run_step(runner, step, problems, jobs, results):
                 waiting[0] -= 1
 
     print("\n== %s：%d 题%s ==" % (label, total, "，逐题进行" if step == "verify" else "，最多同时 %d 题" % workers), flush=True)
+    futures = {}
     with ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(one, pdir): runner.name(pdir) for pdir in problems}
         try:
+            for pdir in problems:
+                futures[pool.submit(one, pdir)] = runner.name(pdir)
             for index, future in enumerate(as_completed(futures), 1):
                 result, name = future.result(), futures[future]
                 if result is None:
@@ -521,6 +523,11 @@ def run_step(runner, step, problems, jobs, results):
                 pool.submit(retest, runner, problems, jobs, results).result()
         except BaseException:
             runner.stop()
+            pool.shutdown(cancel_futures=True)
+            # 有的题已经做完并保存，只是还没有轮到上面登记。不补上的话，汇总会漏掉它们。
+            for future, name in futures.items():
+                if not future.cancelled() and future.exception() is None and future.result() is not None:
+                    results.setdefault((name, step), future.result())
             raise
     print("%s用时 %s" % (label, duration(time.monotonic() - began)), flush=True)
 
@@ -538,18 +545,18 @@ def default_jobs():
 
 def parse_args():
     parser = argparse.ArgumentParser(description="批量检查整个题库，可以中断后继续，最后给出汇总表")
-    parser.add_argument("paths", nargs="*", metavar="目录", help="题库目录或题目目录，缺省为 AHO_ROOT 或当前目录")
+    parser.add_argument("paths", nargs="*", metavar="目录", help="题库目录或题目目录，默认为 AHO_ROOT 或当前目录")
     parser.add_argument("--steps", default=DEFAULT_STEPS, metavar="步骤",
-                        help="要做的步骤，用逗号分隔，可选 %s，缺省 %s。data 会改写 data/" % ("、".join(STEPS), DEFAULT_STEPS))
-    parser.add_argument("--jobs", type=int, default=default_jobs(), metavar="N", help="最多同时处理几题，缺省为设置的并行数，没有设置时为核数；验题总是逐题进行")
+                        help="要做的步骤，用逗号分隔，可选 %s，默认 %s。data 会改写 data/" % ("、".join(STEPS), DEFAULT_STEPS))
+    parser.add_argument("--jobs", type=int, default=default_jobs(), metavar="N", help="最多同时处理几题，默认为设置的并行数，没有设置时为核数；验题总是逐题进行")
     again = parser.add_mutually_exclusive_group()
     again.add_argument("--rerun", action="store_true", help="全部重做，不沿用以前的结果")
     again.add_argument("--failed", action="store_true", help="只重跑上次没有通过或待复测的题目，其余沿用上次结果")
     parser.add_argument("--full", action="store_true", help="验题时，得分已有定论也运行剩下的测试点")
     parser.add_argument("--on-timeout", choices=(*benchmark.ON_TIMEOUT, "default"), metavar="方式",
                         help="验题时，对上次有测试点意外超时的解法选择 wide（放宽后重测）、accept（接受超时）、strict 或 default（按偏好设置）")
-    parser.add_argument("--rounds", type=int, default=10000, help="每题对拍的轮数，缺省 10000")
-    parser.add_argument("--seconds", type=float, default=120, help="每题对拍最长多少秒，按占满全部核心计算，缺省 120")
+    parser.add_argument("--rounds", type=int, default=10000, help="每题对拍的轮数，默认 10000")
+    parser.add_argument("--seconds", type=float, default=120, help="每题对拍最长多少秒，按占满全部核心计算，默认 120")
     parser.add_argument("--root", metavar="题库目录", help="在这个目录中查找重名的题目，并保存汇总表")
     parser.add_argument("--json", metavar="文件", help="把完整结果写入 JSON 文件")
     parser.add_argument("--events", action="store_true", help="每题每步开始与结束时各输出一行 [event] 加 JSON，供其他程序显示进度")

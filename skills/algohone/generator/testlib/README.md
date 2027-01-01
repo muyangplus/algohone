@@ -14,7 +14,7 @@
   `-I <本目录>`，因此 `#include "testlib.h"` 可直接编译。
 - 若需升级 testlib，请从上游替换 `testlib.h`，并同步更新 `LICENSE` 与版本说明；
   **不得移除文件头版权声明**。
-- 远程 OJ（Hydro/HOJ）通常自带 testlib，无需随题包上传本文件。
+- 远程 OJ（Hydro/HOJ）通常自带 testlib，无需随题目包上传本文件。
 
 ## 注意
 

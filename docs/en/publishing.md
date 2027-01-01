@@ -9,6 +9,7 @@ In the commands, `apple` is a problem directory. For `<skill-dir>`, see [Where t
 |---|---|---|
 | Hydro | Supported | Panel or script |
 | HOJ | Supported | Panel or script |
+| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
 | SyncOJ | Supported, native format | Panel or script, or import manually in the SyncOJ admin site |
 | DOMjudge, QDUOJ, UOJ Community Edition | Supported, with differences | Panel or script, or import manually on the judge's website |
 | HUSTOJ, Luogu, DMOJ | Supported, with differences | Import manually on the judge's website |
@@ -21,6 +22,7 @@ see the [comparison table in the generator notes](../../skills/algohone/generato
 | Judge | Where it was verified |
 |---|---|
 | Hydro 5.1.5 and 4.19.1, HOJ | Publishing, comparing, updating, and creating contests on locally hosted instances, not on production sites |
+| HOJ teams | Publishing, comparing, updating, and creating contests in a team on a locally hosted instance (April 2024 version). No submissions were judged |
 | SyncOJ | Packages on a 0.6.0 test instance |
 | DOMjudge 9.0.3, QDUOJ, UOJ Community Edition | Publishing, comparing, updating, and creating contests on locally hosted instances. QDUOJ and UOJ were images from 2021 and 2019. Not verified on production sites |
 | DMOJ judge 4.1.0 | Packages judged on a locally hosted instance |
@@ -76,7 +78,7 @@ Local judging uses [`timeFactors` and `compile.cpp`](spec.md#limits-and-io) in `
 | HUSTOJ, DOMjudge | Decided by the server settings | Decided by the server settings |
 | QDUOJ, Luogu, UOJ, DMOJ | Decided by the judge | Chosen by the judge or the contestant |
 
-By default, HOJ only allows the language named `C++`, which is C++14 without optimization. If you need `-O2`, write `["C++ With O2"]` in `languages`.
+By default, HOJ only allows the language named `C++`, which is C++14 without optimization. If you need `-O2`, write `["C++ With O2"]` in `languages`, or set a [language mapping](panel.md#language-mapping) for the connection in the panel.
 
 When exporting to LemonLime, the compiler configuration is chosen from `compile.cpp`, for example "C++20 O2". LemonLime must have a configuration with the same name in its compiler settings.
 
@@ -113,6 +115,48 @@ python <skill-dir>/hoj-bridge/publish_problem.py --problem-dir apple \
 - By default the script uses the admin import API, which requires root.
 - Without root, add `--direct`, which requires problem administrator or administrator permission. `--hidden` only works this way. The panel uses this method.
 - If you already have a token from the website, set `HOJ_TOKEN`. You then need no account or password.
+
+### Publish to a team
+
+Problems in a team (团队) are visible only to its members, which suits a class or a school team. The account only needs to be a team administrator, without access to the admin site.
+
+In the panel, click Load teams (读取团队) and choose the team under Place in (放在). You can also use a script. The team ID is the number after `/group/` in the team's address:
+
+```bash
+# List the teams you can manage
+python <skill-dir>/hoj-bridge/publish_problem.py --list-teams \
+    --base https://hoj.example.com --user <account>
+
+# Publish to a team. Do a dry run first, then remove --dry-run
+python <skill-dir>/hoj-bridge/publish_problem.py --problem-dir apple --direct --gid 1000 \
+    --base https://hoj.example.com --user <account> --dry-run
+```
+
+- HOJ puts the team's short name in front of the ID. With the short name `CLASS1`, `T1` appears as `CLASS1T1` on the website. You can use either form when you compare, update, or create a contest later.
+- If you tick the option to hide the problem, ordinary team members cannot see it either.
+- The same problem can be published both to the whole site and to a team. The workbench records them separately.
+- Updating a team problem created by someone else requires the team's owner or an HOJ administrator.
+- For team contests, see [Contests](contests.md#hoj-team-contests).
+
+### Publish to a Hydro domain
+
+Each Hydro domain (域) has its own problems, contests, and members. A class or school team usually has one domain. A connection uses the domain in its address, or `system` when the address names none.
+
+To publish to another domain, click Load domains (读取域) in the panel and choose it under Place in (放在). The list holds only the domains that the account has joined and may create problems in. In scripts, use `--domain`. The domain ID is the part after `/d/` in the address:
+
+```bash
+# List the other domains you can create problems in
+python <skill-dir>/hydro-bridge/publish_problem.py --list-domains \
+    --base https://hydro.example.com --user <account>
+
+# Publish to the domain class1. Do a dry run first, then remove --dry-run
+python <skill-dir>/hydro-bridge/publish_problem.py --problem-dir apple --domain class1 \
+    --base https://hydro.example.com --user <account> --dry-run
+```
+
+- The permissions of the domain decide who can see the problem. You can still tick the option to hide it.
+- The same problem can be published to several domains. The workbench records them separately and numbers them separately.
+- When you create a contest, problems are looked up only in the chosen domain.
 
 ## Publish to SyncOJ
 
@@ -173,7 +217,7 @@ python <skill-dir>/oj-bridge/publish_problem.py --oj domjudge \
 - You can also use the cookie from a browser login, in the variable `DOMJUDGE_COOKIE`, `QDUOJ_COOKIE`, or `UOJ_COOKIE`. You then need no `--user`.
 - QDUOJ does not support problems with a checker or subtasks, or interactive problems, and packaging them fails with an error. DOMjudge has no partial scores.
 - For support of scores, formulas, and attachments, see the [generator notes](../../skills/algohone/generator/README.md#其他-ojbuild_oj_packagepy) (Chinese).
-- Reading results from these judges is not supported. Export them on the judge's website.
+- After a contest, the results can be read directly, see [Post-contest analysis](contests.md#post-contest-analysis).
 - For version differences and what to do after a failure, see the [integration notes](../../skills/algohone/oj-bridge/README.md) (Chinese).
 
 ## Check after publishing
@@ -193,8 +237,9 @@ The automatic comparison does not replace checking by hand. On the judge's websi
 After changing the statement, settings, or data, you can update the original problem directly on any judge except SyncOJ. In the panel, under Publish to OJ (发布到 OJ):
 
 1. Problems published from here use the ID they were given. For others, enter the problem ID, or leave it empty to use `pid` from `spec.json`. UOJ always needs an ID;
-2. Click Compare online problem (核对线上题目). The workbench fetches the online content and lists the differences without changing anything online;
-3. Review the differences and click Confirm update (确认更新). The problem is compared once more afterwards.
+2. For a problem in an HOJ team or another Hydro domain, choose it under Place in (放在) first, or use `--gid` or `--domain` in the script;
+3. Click Compare online problem (核对线上题目). The workbench fetches the online content and lists the differences without changing anything online;
+4. Review the differences and click Confirm update (确认更新). The problem is compared once more afterwards.
 
 You can also run a script. The scripts have the same name for every judge, and the ID option is `--pid` for Hydro and `--problem-id` for the others.
 The scripts for DOMjudge, QDUOJ, and UOJ are in `oj-bridge/` and also need `--oj`:

@@ -52,12 +52,19 @@
 
 ## 用词
 
-面向使用者的文档统一使用[术语表](../glossary.md)中的名称。下表是容易混用的词：
+使用说明、面板、命令行与脚本的输出统一使用[术语表](../glossary.md)中的名称。下表是容易混用的词，其中多数由 `ci_quality.py` 检查，范围包括文档、面板源码与脚本：
 
 | 使用 | 不使用 |
 |---|---|
-| 错误解法 | 错解、错误程序。提示词与程序输出中可以用「错解」 |
-| 暴力解法 | 暴力程序、朴素解 |
+| 错误解法 | 错解、错误程序。给 agent 看的出题规范中可以用「错解」 |
+| 暴力解法 | 暴力、暴力程序、朴素解 |
+| 校验程序 | 校验器 |
+| interactor | 交互器、交互程序 |
+| 测试点 | 数据点、测试用例 |
+| 目录 | 文件夹 |
+| 点击 | 点选、单击 |
+| 连接测试 | 测试连接 |
+| agent、技能 | Agent、skill |
 | 题目包 | 题包 |
 | 默认 | 缺省 |
 | 账号、登录 | 帐号、登陆 |
@@ -91,7 +98,7 @@
 | 命令、选项、环境变量、MCP 工具、脚本 | `docs/reference.md` |
 | `spec.json` 的字段 | `docs/spec.md`、`skills/algohone/templates/problem.yaml` |
 | 检查、验题与数据工具 | `docs/checking.md`、`skills/algohone/generator/README.md` |
-| 组卷、整场构建、赛后分析与多场分析 | `docs/contests.md` |
+| 组卷、整场构建与赛后分析 | `docs/contests.md` |
 | 模板预设与知识点 | `docs/presets.md` |
 | 新的名称 | `docs/glossary.md` |
 | 安装方式、支持的 agent | `README.md`、`docs/installation.md` |

@@ -18,10 +18,14 @@ import mimetypes
 import os
 import re
 import shutil
+import sys
 import tempfile
 import uuid
 from http.client import HTTPException
 from urllib import error, parse, request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
+from net_route import failure  # noqa: E402
 
 DEFAULT_UA = "algohone-hydro-bridge/1.0"
 
@@ -34,11 +38,15 @@ class HydroError(RuntimeError):
         self.status = status
 
 
+def locate(base_url, domain=None):
+    """返回 (站点地址, 域)。地址可以直接写到域：https://hydro.example.com/d/<域>；另外指定的域优先。"""
+    base, address_domain = re.fullmatch(r"(.*?)(?:/d/([^/]+))?", base_url.rstrip("/")).groups()
+    return base, domain or address_domain or "system"
+
+
 class HydroClient:
-    def __init__(self, base_url, username=None, password=None, cookie=None, domain="system", timeout=60):
-        # 地址可以直接写到域：https://hydro.example.com/d/<domain>
-        self.base, address_domain = re.fullmatch(r"(.*?)(?:/d/([^/]+))?", base_url.rstrip("/")).groups()
-        self.domain = address_domain or domain
+    def __init__(self, base_url, username=None, password=None, cookie=None, domain=None, timeout=60):
+        self.base, self.domain = locate(base_url, domain)
         self.timeout = timeout
         self.session = {}
         if cookie:
@@ -86,11 +94,11 @@ class HydroClient:
                     pass
             raise HydroError(f"{path}: HTTP {e.code} {body[:300]}", e.code) from e
         except error.URLError as e:
-            raise HydroError(f"{path}: 网络错误 {e.reason}") from e
+            raise HydroError(f"{path}: 网络错误 {failure(e, url)}") from e
         except (HTTPException, OSError) as e:
             # 请求已经发出，只是没有收到完整的回应
             hint = "。请求可能已经生效，重试前请先到 Hydro 核对" if method != "GET" and path != "login" else ""
-            raise HydroError(f"{path}: 连接中断或等待超时（{e}）{hint}") from e
+            raise HydroError(f"{path}: 连接中断或等待超时（{failure(e, url)}）{hint}") from e
 
     def _json(self, method, path, data=None, headers=None):
         status, text, hdrs = self._request(method, path, data, headers)
@@ -148,13 +156,36 @@ class HydroClient:
         return self
 
     def check_access(self, page="problem/import/hydro"):
-        """确认会话有效且有权打开该页面（缺省为题目导入页），否则抛出 HydroError。"""
-        res = self._json("GET", page)
+        """确认会话有效且有权打开该页面（默认为题目导入页），否则抛出 HydroError。"""
+        try:
+            res = self._json("GET", page)
+        except HydroError as e:
+            action = {"problem/import/hydro": "创建题目", "contest/create": "创建比赛"}.get(page)
+            # 访问太频繁时 Hydro 同样返回 403，只有写明缺少权限的才换成说明
+            if e.status == 403 and action and re.search(r"permission|privilege", str(e), re.I):
+                raise HydroError(f"当前账号在域 {self.domain} 中没有{action}的权限，请联系域管理员，或换一个域", 403) from e
+            raise
         redirect = str(res.get("url", ""))
         if "/login" in redirect:
             raise HydroError("未登录，或 Cookie 已失效")
         if redirect:
             raise HydroError(f"当前账号不是域 {self.domain} 的成员")
+
+    def list_domains(self):
+        """返回当前账号加入、并且可以在其中创建题目的域 [{id, name}]。"""
+        rows = []
+        for ddoc in self._json("GET", "home/domain").get("ddocs") or []:
+            domain = ddoc["_id"]
+            try:
+                refused = self._json("GET", f"d/{domain}/problem/import/hydro").get("url")
+            except HydroError as e:
+                if e.status != 403:
+                    raise
+                refused = True
+            if refused:
+                continue
+            rows.append({"id": domain, "name": ddoc.get("name") or domain})
+        return rows
 
     # ---------- 题目 ----------
 
@@ -185,6 +216,29 @@ class HydroClient:
                 return None
             raise
         return page if page.get("pdoc") else None
+
+    def list_languages(self):
+        """返回 [{id, name, command}]，来自评测机状态页，不含隐藏的语言。"""
+        found = self._json("GET", "status").get("languages")
+        if not isinstance(found, dict):
+            raise HydroError("没有取得语言列表，请确认账号可以查看评测机状态页")
+        rows = [(re.fullmatch(r"(.*)\(([^()]+)\)", shown, re.S), command) for shown, command in found.items()]
+        rows = [{"id": match[2], "name": match[1], "command": str(command or "")} for match, command in rows if match]
+        # 有 cc.cc14 这样的子项时，cc 只是分类，提交时不能选
+        parents = {row["id"].split(".")[0] for row in rows if "." in row["id"]}
+        return [row for row in rows if row["id"] not in parents]
+
+    def list_pids(self):
+        """返回域内题目的自定义编号，没有自定义编号的题目不在其中。"""
+        pids, page = [], 1
+        while True:
+            res = self._json("GET", f"p?page={page}")
+            if "pdocs" not in res:
+                raise HydroError("没有取得题目列表，请确认账号可以查看题库")
+            pids += [pdoc["pid"] for pdoc in res["pdocs"] if pdoc.get("pid")]
+            if not res["pdocs"] or page >= int(res.get("ppcount") or 0):
+                return pids
+            page += 1
 
     def resolve_doc_ids(self, pids):
         """把题目编号换成创建比赛要用的数字 docId；有题目不存在时抛出 HydroError。"""
@@ -299,10 +353,10 @@ class HydroClient:
     # ---------- 比赛 ----------
 
     def create_contest(self, title, begin_at_date, begin_at_time, duration_hours, content="",
-                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None):
-        """创建比赛。rule: oi|acm|ioi|strictioi|homework|ledo。
+                       rule="oi", pids=None, rated=False, auto_hide=False, langs=None, lock_minutes=None, assign=None):
+        """创建比赛。assign: 只对这些用户组开放，默认对域内所有人开放。rule: oi|acm|ioi|strictioi|homework|ledo。
         pids: 题目 docId 列表（如 [1000, 1001]），编号要先用 resolve_doc_ids 换算。
-        content 不能为空，缺省用标题。
+        content 不能为空，默认用标题。
         字段见 ContestEditHandler.postUpdate（operation=update）。"""
         data = {
             "operation": "update",
@@ -318,6 +372,8 @@ class HydroClient:
         }
         if langs:
             data["langs"] = ",".join(langs)
+        if assign:
+            data["assign"] = ",".join(assign)
         if lock_minutes:
             data["lock"] = str(lock_minutes)
         res = self._json("POST", "contest/create", data)

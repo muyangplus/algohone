@@ -120,53 +120,6 @@ function writeJson(path: string, value: unknown): void {
   write(path, `${JSON.stringify(value, null, 2)}\n`)
 }
 
-/** The first edit of a `spec.json` that gives the wanted document, or the document formatted anew. */
-function editSpec(next: JsonRecord, edits: Iterable<string>): string {
-  for (const edited of edits) {
-    // A nested field of the same name or a bracket inside a text would give another document.
-    try {
-      if (JSON.stringify(JSON.parse(edited.replace(/^\uFEFF/, ''))) === JSON.stringify(next)) return edited
-    } catch { /* not this one */ }
-  }
-  return `${JSON.stringify(next, null, 2)}\n`
-}
-
-/** Every text in which one match of `pattern` has its first group replaced. */
-function* replaceGroup(text: string, pattern: RegExp, value: string): Generator<string> {
-  for (const match of text.matchAll(pattern)) {
-    const at = match.index + match[0].length - match[1]!.length
-    yield text.slice(0, at) + value + text.slice(at + match[1]!.length)
-  }
-}
-
-/** Replace the tags in the text of a `spec.json`, leaving the rest as the user formatted it. */
-export function replaceTags(text: string, tags: readonly string[]): string {
-  const spec = JSON.parse(text.replace(/^\uFEFF/, '')) as JsonRecord
-  return editSpec({ ...spec, tags }, replaceGroup(text, /"tags"\s*:\s*(\[[^\]]*\])/g, `[${tags.map((tag) => JSON.stringify(tag)).join(', ')}]`))
-}
-
-/** Replace the difficulty in the text of a `spec.json`, leaving the rest as the user formatted it. */
-export function replaceDifficulty(text: string, difficulty: number): string {
-  const spec = JSON.parse(text.replace(/^\uFEFF/, '')) as JsonRecord
-  return editSpec({ ...spec, difficulty }, spec.difficulty === undefined
-    ? [text.replace(/\s*\}\s*$/, (end) => `,${/\n[ \t]+(?=")/.exec(text)?.[0] ?? ' '}"difficulty": ${difficulty}${end}`)]
-    : replaceGroup(text, /"difficulty"\s*:\s*("[^"]*"|[^\s,}]+)/g, String(difficulty)))
-}
-
-/** Choose what the statement shows in the text of a `spec.json`; fields that are not given here are kept. */
-export function replaceStatement(text: string, hide: readonly string[], misleading: boolean): string {
-  const spec = JSON.parse(text.replace(/^\uFEFF/, '')) as JsonRecord
-  const { statement: before, ...rest } = spec
-  const { hide: _, misleading: __, ...kept } = isRecord(before) ? before : {}
-  const statement = { ...(hide.length === 0 ? {} : { hide }), ...(misleading ? { misleading } : {}), ...kept }
-  if (Object.keys(statement).length === 0) return before === undefined ? text : editSpec(rest, [text.replace(/,\s*"statement"\s*:\s*\{[^{}]*\}/, '')])
-  const inline = (entry: unknown): string => (Array.isArray(entry) ? `[${entry.map((item) => JSON.stringify(item)).join(', ')}]` : JSON.stringify(entry))
-  const value = `{ ${Object.entries(statement).map(([key, entry]) => `${JSON.stringify(key)}: ${inline(entry)}`).join(', ')} }`
-  if (before !== undefined) return editSpec({ ...spec, statement }, replaceGroup(text, /"statement"\s*:\s*(\{[^{}]*\})/g, value))
-  const indent = /\n[ \t]+(?=")/.exec(text)?.[0] ?? ' '
-  return editSpec({ ...spec, statement }, [text.replace(/\s*\}\s*$/, (end) => `,${indent}"statement": ${value}${end}`)])
-}
-
 function requireName(value: unknown, label: string): string {
   const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
   if (name === '' || name.length > MAX_NAME) throw new PresetError(`${label}应为 1–${MAX_NAME} 个字`)

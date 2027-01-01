@@ -12,12 +12,15 @@ import zipfile
 from datetime import timezone
 from html.parser import HTMLParser
 
-from oj_session import EXPIRED, OjError, Session
+from oj_session import COMPILE_FAILED, EXPIRED, Board, OjError, Session, contest_number
 from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
 import markdown_html
+import oj_languages
 
 PAGE = 100
 ENDED = "-1"
+# 提交记录的状态：通过、编译失败，以及等待、评测中与系统错误
+ACCEPTED, COMPILE_ERROR, UNJUDGED = 0, -2, {5, 6, 7}
 BLOCKS = {"p", "ul", "ol", "table", "pre", "blockquote", "div", "h1", "h2", "h3", "h4", "h5", "h6"}
 PARTS = (("题目描述", "description"), ("输入格式", "input_description"), ("输出格式", "output_description"), ("提示", "hint"))
 # 更新已有题目时保持不变的设置
@@ -57,6 +60,9 @@ class Qduoj:
     LABEL = "QDUOJ"
     ASSIGNS_ID = False
     CONTEST_TEXT = True
+    LIMITS_LANGUAGES = True
+    # 新题目允许提交的语言，None 表示全部
+    allowed = None
 
     def __init__(self, base, user, password, cookie=""):
         self.http = Session(self.LABEL, base)
@@ -116,6 +122,10 @@ class Qduoj:
     def find(self, pid):
         """按编号查找不属于比赛的题目，没有时返回 None。"""
         return next((row for row in self._pages("/admin/problem", {"keyword": pid}) if row.get("_id") == pid), None)
+
+    def ids(self):
+        """不属于比赛的题目的编号。"""
+        return [row["_id"] for row in self._pages("/admin/problem", {})]
 
     def _require(self, pid):
         row = self.find(pid)
@@ -198,10 +208,22 @@ class Qduoj:
             "spj": False, "spj_language": None, "spj_code": None, "spj_compile_ok": False,
         }
 
+    def languages(self):
+        """返回 [{id, name, command}]。QDUOJ 用名称区分语言，说明里是编译器版本。"""
+        rows = (self.call("GET", "/languages") or {}).get("languages") or []
+        return [{"id": row["name"], "name": row["name"],
+                 "command": ((row.get("config") or {}).get("compile") or {}).get("compile_command") or ""} for row in rows]
+
+    def limit_languages(self, allowed):
+        gone = oj_languages.missing(allowed, self.languages())
+        if gone:
+            raise OjError("QDUOJ 上没有这些语言，没有发布: %s。请重新读取语言列表，修改映射" % "、".join(gone))
+        self.allowed = allowed
+
     def create(self, problem, files, content, pid, hidden):
         if self.find(pid):
             raise OjError("编号 %s 已存在，没有发布。请换一个编号，或核对线上题目后更新" % pid)
-        languages = [entry["name"] for entry in (self.call("GET", "/languages") or {}).get("languages") or []]
+        languages = self.allowed or [entry["id"] for entry in self.languages()]
         payload = {
             **self._payload(problem, files, pid), "languages": languages, "template": {}, "difficulty": "Mid",
             "io_mode": {"io_mode": "Standard IO", "input": "input.txt", "output": "output.txt"},
@@ -267,3 +289,48 @@ class Qduoj:
         if added != {label: row["title"] for label, row in zip(plan.labels, found)}:
             raise OjError("比赛已创建（id=%s），但题目与预期不一致，请到网页核对: %s" % (cid, url))
         return cid, url, []
+
+    # ---------- 成绩 ----------
+
+    def board(self, text, with_cases):
+        cid = contest_number(text)
+        contest = self.call("GET", "/admin/contest", query={"id": cid})
+        if not contest["visible"]:
+            raise OjError("这场比赛是隐藏的，QDUOJ 不提供它的榜单。请先在后台打开可见")
+        listed = sorted((row for row in self._pages("/admin/contest/problem", {"contest_id": cid}) if row["visible"]), key=lambda row: row["_id"])
+        if not listed:
+            raise OjError("这场比赛没有题目，或账号没有权限查看")
+        acm = contest["rule_type"] == "ACM"
+        sent = {}       # {(选手, 题号): [提交, ...]}，从新到旧
+        for record in self._pages("/contest_submissions", {"contest_id": cid}):
+            sent.setdefault((record["user_id"], record["problem"]), []).append(record)
+
+        rows = []
+        for ranked in self._pages("/contest_rank", {"contest_id": cid, "force_refresh": 1}):
+            user = ranked["user"]
+            row = {"scores": [], "judged": []}
+            for problem in listed:
+                shown = ranked["submission_info"].get(str(problem["id"]))
+                records = sent.get((user["id"], problem["_id"]), [])
+                done = [record for record in records if record["result"] not in UNJUDGED]
+                if shown is None:
+                    score, used = ("unknown" if records else None), None
+                elif acm:
+                    score = 100 if shown["is_ac"] else 0
+                    # 通过之后的提交不影响成绩
+                    used = next((record for record in reversed(done) if record["result"] == ACCEPTED), None) if score else next(iter(done), None)
+                else:
+                    score, used = shown, next((record for record in done if (record["statistic_info"] or {}).get("score") == shown), None)
+                row["scores"].append(score)
+                row["judged"].append(used)
+            rows.append(row)
+
+        def cases(record):
+            if record["result"] == COMPILE_ERROR:
+                return COMPILE_FAILED
+            data = (self.call("GET", "/submission", query={"id": record["id"]}).get("info") or {}).get("data")
+            return {(0, int(case["test_case"])): int(case["result"] == ACCEPTED) for case in data} if isinstance(data, list) else None
+
+        names = [{(0, number): case["input_name"].rsplit(".", 1)[0] for number, case in enumerate(problem["test_case_score"], 1)} for problem in listed]
+        problems = [{"label": problem["_id"], "title": problem["title"], "full": 100 if acm else problem["total_score"]} for problem in listed]
+        return Board(contest["title"], contest["start_time"], problems, rows, cases, names)

@@ -1,18 +1,16 @@
 /**
- * 赛后分析测试：真实运行分析与读取脚本，对端是按 Hydro、HOJ 源码行为编写的模拟服务。
+ * 赛后分析测试：真实运行分析与读取脚本，对端是模拟服务，按各 OJ 的源码或真实实例的返回编写。
  *
  * 用法：node --test scripts/test_analysis.mjs（先执行 npm run build:all）
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { levelRows, pickGroupFor, studentRows, topicRows } from '../lib/api/multi.js'
-import { parseCsv } from '../lib/api/scores.js'
 import { ProcessCredentials } from '../lib/api/credentials.js'
 import { WorkbenchService } from '../lib/api/service.js'
 
@@ -57,6 +55,10 @@ async function serve(t, handler) {
         res.writeHead(status, { 'content-type': 'application/json', ...headers })
         res.end(JSON.stringify(value))
       }
+      reply.html = (text, status = 200) => {
+        res.writeHead(status, { 'content-type': 'text/html' })
+        res.end(text)
+      }
       handler(req, reply, Buffer.concat(chunks).toString())
     })
   })
@@ -93,8 +95,13 @@ test('成绩表：平均分、分布、缺席与逐点结果', async (t) => {
   assert.deepEqual([failed.ok, failed.message], [false, '第 2 行 T1 的内容「abc」不是得分'])
   const job = await service.analysis('spring')
   assert.deepEqual([job.status, job.last.report.contestants], ['failed', 3])
+  // 0.7.0 与 0.8.0 的多场分析保存的成绩留给用户处理
+  const old = join(home, 'data/scores/contest-spring.json')
+  mkdirSync(join(home, 'data/scores'), { recursive: true })
+  writeFileSync(old, '{}')
   await service.act({ kind: 'contest-delete', id: 'spring' })
   assert.equal(existsSync(join(home, 'data/analysis', saved)), false)
+  assert.ok(existsSync(old), '删除比赛计划不动以前保存的成绩')
 })
 
 test('成绩表：各 OJ 导出的格式与无法使用的内容', async (t) => {
@@ -217,13 +224,12 @@ test('Hydro：读取计入成绩的提交与逐点结果', async (t) => {
   assert.deepEqual(fig.groups.map(({ passed, ran }) => [passed, ran]), [[1, 2], [0, 2]])
   assert.equal(throttled, 2)
   assert.ok(!oj.requests.some((url) => url.includes('late')))
-  assert.deepEqual((await service.scores()).contests, [], '没有要求时不保存每个人的成绩')
-  await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: TID, keep: {} })
-  const { contests: [kept], people } = await service.scores()
-  assert.deepEqual([kept.source, kept.date, people.map(({ name }) => name)], ['oj', '2026-03-01', ['alice', 'bob']])
-  assert.deepEqual(kept.rows.map(({ rates }) => rates), [[1, 0.4], [0, 0]])
   const wrong = await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: '春季赛' })
   assert.match(wrong.message, /24 位的比赛 id/)
+  // 只写 id 时到连接的域中查找，其他域的比赛查不到
+  const elsewhere = await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: 'f'.repeat(24) })
+  assert.match(elsewhere.message, /域 system 中没有这场比赛。比赛在其他域时，请填写完整的比赛网址/)
+  assert.doesNotMatch(elsewhere.message, /HTTP 404/)
 })
 
 test('HOJ：按计分规则选出提交，题目关闭逐点结果时只用得分', async (t) => {
@@ -275,113 +281,140 @@ test('HOJ：按计分规则选出提交，题目关闭逐点结果时只用得�
   assert.deepEqual(fig.cases, [])
   assert.match(warnings.join(), /B 关闭了/)
   assert.ok(!oj.requests.some((url) => /submitId=(?:7|9|6)$/.test(url)), '只读取计入成绩的提交')
-  await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: '1001', keep: {} })
-  const book = await service.scores()
-  assert.equal(book.contests[0].date, '2026-03-01')
-  assert.deepEqual(book.contests[0].rows.map(({ person, rates }) => [book.people.find(({ id }) => id === person).name, rates]),
-    [['name-u3', [0.3, 0]], ['name-u1', [0.6, 1]], ['name-u2', [0, 0]]])
   await service.act({ kind: 'oj-save', profile: { id: 'sync', kind: 'syncoj', name: 's', base: oj.base, user: '', credentialEnv: 'SYNCOJ_TOKEN' } })
   await assert.rejects(service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'sync', contest: '1' }), /导出 CSV/)
 })
 
-/** 四场比赛，每场两题：dp 每场都考，另一题是贪心。成绩来自两个 OJ 连接。 */
-async function season(t) {
-  const { home, service, table } = await workbench(t)
-  const save = (id, difficulty, tags) => {
-    mkdirSync(join(home, 'ws', id), { recursive: true })
-    writeFileSync(join(home, 'ws', id, 'spec.json'), JSON.stringify({ title: id, difficulty, tags, cases: [] }))
+test('DOMjudge：按网址或标识找到比赛，通过算满分，遇错停止的测试点算没有运行', async (t) => {
+  const { service, connect, report } = await workbench(t)
+  const judgement = (id, type, valid = true) => ({ id: `j${id}`, submission_id: String(id), judgement_type_id: type, valid })
+  const sent = (id, team, problem) => ({ id: String(id), team_id: team, problem_id: problem })
+  const cell = (label, id, judged, solved, pending = 0) => ({ label, problem_id: id, num_judged: judged, num_pending: pending, solved })
+  const run = (id, ...types) => types.map((type, index) => ({ judgement_id: `j${id}`, ordinal: index + 1, judgement_type_id: type }))
+  const answers = {
+    user: { username: 'root', roles: ['admin'] },
+    contests: [{ cid: 3, id: 'spring', shortname: 's', name: '春季赛', start_time: '2026-03-01T12:00:00+08:00' }],
+    users: [{ username: 'alice', team_id: 't1' }, { username: 'bob', team_id: 't2' }, { username: 'bob2', team_id: 't2' }, { username: 'root', team_id: null }],
+    'contests/spring/problems': [{ id: 'pear', label: 'A', name: '摘梨', test_data_count: 3 }, { id: 'fig', label: 'B', name: '无花果', test_data_count: 3 }],
+    'contests/spring/teams': [{ id: 't1', name: '一队' }, { id: 't2', name: '二队' }, { id: 't3', name: '三队' }],
+    'contests/spring/scoreboard': { rows: [
+      { team_id: 't1', problems: [cell('A', 'pear', 2, true), cell('B', 'fig', 1, false)] },
+      { team_id: 't2', problems: [cell('A', 'pear', 1, false), cell('B', 'fig', 0, false)] },
+      { team_id: 't3', problems: [cell('A', 'pear', 1, false, 1), cell('B', 'fig', 0, false)] },
+    ] },
+    'contests/spring/submissions': [sent(1, 't1', 'pear'), sent(2, 't1', 'pear'), sent(3, 't1', 'fig'), sent(4, 't2', 'pear'), sent(5, 't2', 'fig'), sent(6, 't3', 'pear'), sent(7, 't1', 'pear')],
+    // 5 是编译失败，榜单不计次数；6 还没有评测完；7 是通过之后的提交
+    'contests/spring/judgements': [judgement(1, 'WA'), judgement(2, 'AC'), judgement(3, 'TLE'), judgement(4, 'WA'), judgement(5, 'CE'), judgement(6, null), judgement(7, 'WA')],
+    'contests/spring/runs': [...run(1, 'WA'), ...run(2, 'AC', 'AC', 'AC'), ...run(3, 'AC', 'TLE'), ...run(4, 'AC', 'WA'), ...run(7, 'WA')],
   }
-  for (const id of ['a', 'b']) {
-    await service.act({ kind: 'oj-save', profile: { id, kind: 'hydro', name: `站点 ${id}`, base: 'http://127.0.0.1:1', user: 'root', credentialEnv: 'HYDRO_PASSWORD' } })
+  const oj = await serve(t, (req, reply) => {
+    if (req.headers.authorization !== `Basic ${Buffer.from(`root:${SECRET}`).toString('base64')}`) return reply({ code: 401, message: '' }, 401)
+    const url = new URL(req.url, 'http://x')
+    if (url.pathname === '/api/v4/contests' && url.searchParams.get('onlyActive') !== 'false') return reply([])
+    const answer = answers[url.pathname.replace('/api/v4/', '')]
+    return answer === undefined ? reply({ code: 404, message: 'No route' }, 404) : reply(answer)
+  })
+  await connect('domjudge', oj.base)
+  const analyze = (contest) => service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest })
+  for (const contest of [`${oj.base}/jury/contests/3`, `${oj.base}/public?cid=spring`, 's']) {
+    const result = await analyze(contest)
+    assert.equal(result.ok, true, `${contest} ${result.message}\n${result.command?.stderr}`)
   }
-  const add = async (index, source, rows, account) => {
-    save(`dp${index}`, 4 + index, ['背包 DP'])
-    save(`easy${index}`, 2, ['贪心', '排序'])
-    await service.act({ kind: 'contest-save', contest: { id: `c${index}`, title: `第 ${index} 场`, problems: [`dp${index}`, `easy${index}`], time: `2026 年 ${index} 月 5 日 13:00` } })
-    // 列的次序与计划相反，按名称对应
-    const text = [`用户名,姓名,easy${index},dp${index}`, ...rows].join('\n')
-    return service.act({ kind: 'contest-analyze', id: `c${index}`, table: { name: 'x.csv', data: Buffer.from(text).toString('base64') }, keep: { source, ...(account ? { account } : {}) } })
-  }
-  return { home, service, table, add }
-}
-
-test('多场分析：对照表、统计与组卷条件', async (t) => {
-  const { home, service, add } = await season(t)
-  for (const [index, source, rows] of [
-    [1, 'a', ['amy,,100,20', 'bo,,80,40', 'cy,,,']], [2, 'a', ['amy,,100,20', 'bo,,80,40']],
-    [3, 'b', ['Amy,,100,60', 'bob,,60,20']], [4, 'b', ['Amy,,90,60', 'bob,,,20']],
-  ]) {
-    const result = await add(index, source, rows)
-    assert.equal(result.ok, true, `${result.message}\n${result.command?.stderr}`)
-    assert.doesNotMatch(JSON.stringify([result.message, result.command]), /amy|bob/i, '运行日志不含用户名')
-    assert.ok(result.state.scored.includes(`c${index}`))
-  }
-  let book = await service.scores()
-  assert.deepEqual(book.contests.map(({ id, date, rows }) => [id, date, rows.length]), [['c1', '2026-01-05', 2], ['c2', '2026-02-05', 2], ['c3', '2026-03-05', 2], ['c4', '2026-04-05', 2]])
-  assert.deepEqual(book.contests[0].rows.map(({ rates }) => rates), [[0.2, 1], [0.4, 0.8]])
-
-  // 不同 OJ 上用户名相同只提示，不自动合并
-  assert.equal(book.people.length, 4)
-  const id = (name) => book.people.find((person) => person.name === name).id
-  assert.deepEqual(book.suggestions.map(({ ids, reason }) => [new Set(ids), reason]), [[new Set([id('amy'), id('Amy')]), '用户名相同']])
-  const change = async (action) => { ({ scores: book } = await service.act(action)) }
-  await change({ kind: 'people-distinct', ids: book.suggestions[0].ids })
-  assert.deepEqual(book.suggestions, [])
-  await change({ kind: 'people-merge', ids: [id('amy'), id('Amy')] })
-  await assert.rejects(service.act({ kind: 'people-merge', ids: [id('amy'), id('bo')] }), /同时参加了「第 1 场」/)
-  await change({ kind: 'people-rename', id: id('bo'), name: '小波' })
-  await change({ kind: 'people-merge', ids: [id('bob'), id('小波')] })
-  assert.deepEqual(book.people.map(({ name, accounts }) => [name, accounts.length]).sort(), [['amy', 2], ['小波', 2]])
-
-  const [dp, greedy, sort] = topicRows(book, book.contests)
-  assert.deepEqual([dp.name, dp.problems, Math.round(dp.total.rate * 1000), dp.total.difficulty, dp.topics.map(({ name }) => name)], ['动态规划', 4, 350, [5, 8], ['背包 DP']])
-  assert.deepEqual([greedy.name, sort.name, greedy.total.rate], ['基础算法', '排序', sort.total.rate], '一道题的每个知识点都计入')
-  assert.deepEqual(pickGroupFor(dp), { count: 2, min: 4, max: 8, tags: ['背包 DP'] })
-  // 全体平均每场为 30、30、40、40：amy 从低 10 分到高 20 分
-  assert.deepEqual(studentRows(book, book.contests, '动态规划').map(({ person, change: moved }) => [person.name, moved]), [['小波', -30], ['amy', 30]])
-  assert.deepEqual(studentRows(book, book.contests.slice(0, 3), '动态规划').map(({ change: moved }) => moved), [null, null])
-  assert.deepEqual(levelRows(book, book.contests).map(({ name, problems }) => [name, problems]), [['入门级', 5], ['提高级', 3]])
-  assert.equal(topicRows(book, book.contests, id('amy')).find(({ name }) => name === '动态规划').total.rate, 0.4)
-  // 没有提交的题算 0 分
-  assert.equal(book.contests[3].rows[1].rates[1], 0)
-
-  // 只有当前用户能读，不会被 git 提交
-  const folder = join(home, 'data/scores')
-  assert.equal(readFileSync(join(folder, '.gitignore'), 'utf8'), '*\n')
-  if (process.platform !== 'win32') for (const name of readdirSync(folder)) if (name.endsWith('.json')) assert.equal(statSync(join(folder, name)).mode & 0o777, 0o600, name)
-  assert.ok(!readdirSync(tmpdir()).some((name) => /^aho-analysis-.*(?:scores|report)/.test(name)))
-  assert.doesNotMatch(readdirSync(join(home, 'data/analysis')).map((name) => readFileSync(join(home, 'data/analysis', name), 'utf8')).join(), /amy|bob/i)
-
-  await change({ kind: 'scores-date', id: 'c1', date: '2026-12-31' })
-  assert.equal(book.contests.at(-1).id, 'c1')
-  await assert.rejects(service.act({ kind: 'scores-date', id: 'c1', date: '2026-02-31' }), /日期应写成/)
-  // 删除比赛计划时一并删除成绩；全部删除后不留对照表
-  await service.act({ kind: 'contest-delete', id: 'c1' })
-  assert.equal((await service.scores()).contests.length, 3)
-  await change({ kind: 'people-split', id: id('amy') })
-  assert.equal(book.people.length, 3)
-  await change({ kind: 'scores-delete' })
-  assert.deepEqual([book.contests, book.people, existsSync(folder)], [[], [], false])
+  const { contestants, warnings, problems: [pear, fig] } = await report()
+  assert.deepEqual([contestants, pear.mean, pear.submitted, fig.mean, fig.submitted], [3, 50, 3, 0, 2])
+  assert.deepEqual(pear.cases.map(({ name, passed, ran }) => [name, passed, ran]), [['1', 2, 2], ['2', 1, 2], ['10', 1, 1]])
+  assert.deepEqual(fig.cases.map(({ passed, ran }) => [passed, ran]), [[1, 3], [0, 3], [0, 2]], '编译失败与没有提交的每个点都算没有通过')
+  assert.match(warnings.join(), /A 有 1 人没有成绩/)
+  const missing = await analyze('nope')
+  assert.equal(missing.ok, false)
+  assert.match(missing.message, /DOMjudge 上没有这场比赛: nope/)
 })
 
-test('多场分析：导入对照表与无法保存的成绩', async (t) => {
-  const { service, add } = await season(t)
-  await add(1, 'a', ['u1,张三,1,1', 'u2,李四,2,2'])
-  await add(2, 'b', ['v1,张三,1,1', 'v2,,2,2'])
-  let { suggestions } = await service.scores()
-  assert.deepEqual(suggestions.map(({ reason }) => reason), ['姓名相同'])
-  const load = async (text) => (await service.act({ kind: 'people-import', text })).scores
-  const book = await load('\ufeff姓名,站点 a,b\r\n"甲, ""一""",u1,\tv2\r\n乙,,v1|v9\r\n')
-  assert.deepEqual(book.people.map(({ name, accounts }) => [name, accounts.map(({ account }) => account)]).sort(), [['乙', ['v1', 'v9']], ['李四', ['u2']], ['甲, "一"', ['u1', 'v2']]].sort())
-  // 再次导入以新的为准
-  assert.deepEqual((await load('姓名,a\n丙,u1')).people.find(({ name }) => name === '丙').accounts, [{ source: 'a', account: 'u1' }])
-  for (const [text, message] of [['姓名,a', /没有内容/], ['名,a\nx,y', /缺少「姓名」/], ['姓名,c\nx,y', /不是已有的 OJ 连接/], ['姓名,a\nx,u1\ny,u1', /第 3 行的用户名与前面重复/],
-    ['姓名,a\nx,u1|u2', /同时参加了/], ['姓名,a\n"x,u1', /引号/], ['姓名,a\nx,', /第 2 行缺少用户名/]]) await assert.rejects(load(text), message, text)
-  assert.deepEqual(parseCsv('a,\n\n"b\nc",d'), [['a', ''], ['b\nc', 'd']])
+test('QDUOJ：读取计入成绩的提交，隐藏的比赛给出原因', async (t) => {
+  const { service, connect, report } = await workbench(t)
+  const state = { rule: 'OI', visible: true }
+  const record = (id, user, problem, result, score) => ({ id, user_id: user, username: `u${user}`, problem, result, statistic_info: score === undefined ? {} : { score } })
+  const points = (...results) => ({ err: null, data: results.map((result, index) => ({ test_case: String(index + 1), result })) })
+  const sent = [record('h', 3, 'B', 6), record('g', 2, 'B', -2, 0), record('f', 2, 'A', 8, 30), record('e', 2, 'A', 0, 100), record('d', 1, 'B', 0, 100), record('c', 1, 'A', 8, 60),
+    // 凑满一页，确认会继续翻页
+    ...Array.from({ length: 100 }, (_, index) => record(`x${index}`, 9, 'A', 0, 100)), record('a', 3, 'A', -1, 0)]
+  const info = { a: points(-1, -1, -1), c: points(0, 0, 1), d: points(0, 0, 0), e: points(0, 0, 0), f: points(0, 1, 1) }
+  const rows = {
+    OI: [[1, { 11: 60, 12: 100 }], [2, { 11: 30, 12: 0 }], [3, { 11: 0 }]],
+    ACM: [[1, { 11: { is_ac: false }, 12: { is_ac: true } }], [2, { 11: { is_ac: true }, 12: { is_ac: false } }], [3, { 11: { is_ac: false } }]],
+  }
+  const oj = await serve(t, (req, reply, body) => {
+    const url = new URL(req.url, 'http://x')
+    const good = (data, headers = {}) => reply({ error: null, data }, 200, headers)
+    const signedIn = (req.headers.cookie ?? '').includes('sessionid=s1')
+    const paged = (list) => good({ total: list.length, results: list.slice(Number(url.searchParams.get('offset')), Number(url.searchParams.get('offset')) + Number(url.searchParams.get('limit'))) })
+    if (url.pathname === '/api/profile') return good(signedIn ? { user: { username: 'root', admin_type: 'Admin', problem_permission: 'Own' } } : null, { 'set-cookie': 'csrftoken=c1; Path=/' })
+    if (url.pathname === '/api/login') return JSON.parse(body).password === SECRET ? good('Succeeded', { 'set-cookie': 'sessionid=s1; Path=/' }) : reply({ error: 'error', data: 'Invalid username or password' })
+    if (!signedIn) return reply({ error: 'permission-denied', data: 'Please login first' })
+    if (url.pathname === '/api/admin/contest') return good({ id: 5, title: '春季赛', rule_type: state.rule, visible: state.visible, start_time: '2026-03-01T04:00:00Z' })
+    const problem = (id, label, title, visible, ...names) => ({ id, _id: label, title, visible, total_score: 100, test_case_score: names.map((name) => ({ input_name: `${name}.in`, output_name: `${name}.out`, score: 1 })) })
+    // 后台按创建时间倒序
+    if (url.pathname === '/api/admin/contest/problem') return paged([problem(13, 'C', '隐藏题', false, '1'), problem(12, 'B', '无花果', true, 'a1', 'a2', 'b1'), problem(11, 'A', '摘梨', true, '1', '2', '10')])
+    if (url.pathname === '/api/contest_submissions') return paged(sent)
+    if (url.pathname === '/api/contest_rank') {
+      assert.equal(url.searchParams.get('force_refresh'), '1')
+      return paged(rows[state.rule].map(([id, submissionInfo]) => ({ user: { id, username: `u${id}`, real_name: null }, submission_info: submissionInfo })))
+    }
+    if (url.pathname === '/api/submission') return good({ info: info[url.searchParams.get('id')] })
+    return reply({}, 404)
+  })
+  await connect('qduoj', oj.base)
+  const analyze = () => service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: `${oj.base}/contest/5/rank` })
+  const result = await analyze()
+  assert.equal(result.ok, true, `${result.message}\n${result.command?.stderr}`)
+  const oi = await report()
+  assert.deepEqual(oi.problems.map(({ mean, submitted }) => [mean, submitted]), [[30, 3], [50, 3]])
+  assert.deepEqual(oi.problems[0].cases.map(({ name, passed, ran }) => [name, passed, ran]), [['1', 2, 3], ['2', 1, 3], ['10', 0, 3]])
+  assert.deepEqual(oi.problems[1].groups.map(({ passed, ran }) => [passed, ran]), [[1, 2], [1, 2]])
+  assert.match(oi.warnings.join(), /B 有 1 人没有成绩/)
+  assert.ok(!oj.requests.some((url) => /submission\?id=(?:e|g|h)$/.test(url)), '只读取计入成绩的提交')
 
-  assert.match((await add(3, 'a', ['u1,,1,1', 'u1,,2,2'])).message, /用户名相同/)
-  assert.match((await add(3, 'a', [',,1,1'])).message, /没有用户名/)
-  assert.match((await add(3, 'a', ['u1,,1,1'], '座位')).message, /没有「座位」这一列/)
-  assert.equal((await add(3, 'a', ['u1,张三,1,1', 'u1,李四,2,2'], '姓名')).ok, true)
-  assert.ok((await service.scores()).people.some(({ accounts }) => accounts.some(({ account }) => account === '李四')))
+  state.rule = 'ACM'
+  assert.equal((await analyze()).ok, true)
+  assert.deepEqual((await report()).problems.map(({ mean }) => mean), [33.33, 50])
+  assert.ok(oj.requests.some((url) => url.endsWith('submission?id=e')), '通过的那次计入成绩')
+  state.visible = false
+  assert.match((await analyze()).message, /这场比赛是隐藏的/)
+})
+
+test('UOJ：从排行榜与提交页读取，公布成绩之前不读取', async (t) => {
+  const { service, connect, report } = await workbench(t)
+  const state = { side: '<button type="submit" name="submit-publish_result">' }
+  const point = (number, info) => `<div class="card mb-3"><div class="card-header"><div class="row"><div class="col-sm-2"><h4 class="card-title">Test #${number}: </h4></div><div class="col-sm-2">score: 1</div><div class="col-sm-2">${info}</div><div class="col-sm-3">time: 3ms</div><div class="col-sm-3">memory: 3228kb</div></div></div><div class="card-body"><h4>output:</h4><pre>\nAccepted\n</pre></div></div>\n`
+  const subtask = (number, ...points) => `<div class="card mb-3"><div class="card-header"><div class="row"><div class="col-sm-2"><h3 class="card-title">Subtask #${number}: </h3></div><div class="col-sm-2">score: 40</div><div class="col-sm-2">Accepted</div></div></div><div class="card-body">${points.join('')}</div></div>`
+  const pages = {
+    '/problems': '<input type="hidden" name="_token" value="tok1" /><button name="submit-new_problem">',
+    '/contest/2': '<h1>春季 &amp; 赛</h1><td><a href="/contest/2/problem/7">摘梨</a></td><td><a href="/contest/2/problem/9">无花果</a></td>',
+    '/contest/2/manage': '<input type="text" class="form-control" name="start_time" id="input-start_time" value="2026-03-01 12:00:00" />',
+    '/submission/31': point(1, 'Accepted') + point(2, 'Accepted') + point(3, 'Accepted'),
+    '/submission/32': point(1, 'Accepted') + point(2, 'Wrong Answer') + point(3, 'Acceptable Answer'),
+    '/submission/33': subtask(1, point(1, 'Accepted'), point(2, 'Accepted')) + subtask(2, point(3, 'Time Limit Exceeded')),
+    '/submission/34': subtask(1, point(1, 'Wrong Answer')) + subtask(2, point(3, 'Accepted')),
+  }
+  const oj = await serve(t, (req, reply, body) => {
+    const page = (html, status = 200) => reply.html(html, status)
+    if (req.url === '/login' && req.method === 'GET') return page('<script>$.post("/login", { _token : "tok1", password : md5(x, "salt1") })</script>')
+    if (req.url === '/login') return page(new URLSearchParams(body).get('_token') === 'tok1' ? 'ok' : 'expired')
+    // 两个人的题号都从 0 连续时是数组，否则是对象
+    if (req.url === '/contest/2/standings') return page(`<h1>春季 &amp; 赛</h1><script>\nstandings_version=2;\ncontest_id=2;\nstandings=[[140,2,["alice",1500],1],[60,1,["bob",1500],2],[0,0,["carol",1500],3]];\nscore={"alice":[[100,1,31],[40,1,33]],"bob":{"1":[60,1,34]},"carol":[[0,0,32]]};\nproblems=[7,9];\n$(document).ready(showStandings());\n</script>${state.side}`)
+    return req.url in pages ? page(pages[req.url]) : page('404', 404)
+  })
+  await connect('uoj', oj.base)
+  const analyze = () => service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: `${oj.base}/contest/2` })
+  const result = await analyze()
+  assert.equal(result.ok, true, `${result.message}\n${result.command?.stderr}`)
+  const { title, problems: [pear, fig] } = await report()
+  assert.deepEqual([title, pear.title, pear.mean, pear.submitted, fig.mean, fig.submitted], ['春季 & 赛', '摘梨', 33.33, 2, 33.33, 2])
+  assert.deepEqual(pear.cases.map(({ passed, ran }) => [passed, ran]), [[2, 3], [1, 3], [1, 3]])
+  assert.deepEqual(fig.groups.map(({ passed }) => passed), [1, 1])
+  assert.deepEqual(fig.cases.map(({ passed, ran }) => [passed, ran]), [[1, 3], [1, 2], [1, 3]], '子任务中没有出现的点算没有运行')
+  for (const side of ['<div class="card-body text-center countdown" data-rest="89"></div>', '<button type="submit" name="submit-start_test">']) {
+    state.side = side
+    assert.match((await analyze()).message, /还没有公布成绩/)
+  }
 })

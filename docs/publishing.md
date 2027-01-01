@@ -21,6 +21,8 @@
 | OJ | 在哪里验证过 |
 |---|---|
 | Hydro 5.1.5、4.19.1 与 HOJ | 发布、核对、更新与创建比赛，在本地搭建的实例上验证，没有在正式站点上验收 |
+| HOJ 的团队 | 在团队内发布、核对、更新与创建比赛，在本地搭建的实例（2024 年 4 月版）上验证，没有提交代码评测 |
+| Hydro 的域 | 用只在一个域中有建题权限的账号发布、核对、更新与创建比赛，在本地搭建的 5.1.5 上验证 |
 | SyncOJ | 题目包在 0.6.0 的测试实例上验收 |
 | DOMjudge 9.0.3、QDUOJ、UOJ 社区版 | 发布、核对、更新与创建比赛，在本地搭建的实例上验证。QDUOJ 与 UOJ 分别是 2021 年与 2019 年的镜像，没有在正式站点上验收 |
 | DMOJ 评测机 4.1.0 | 题目包在本地搭建的实例上评测 |
@@ -76,7 +78,7 @@ python <技能目录>/generator/build_oj_package.py apple pear plum --target syn
 | HUSTOJ、DOMjudge | 由服务器的设置决定 | 由服务器的设置决定 |
 | QDUOJ、洛谷、UOJ、DMOJ | 由 OJ 决定 | 由 OJ 或选手选择 |
 
-HOJ 默认只允许名为 `C++` 的语言，它是不开优化的 C++14。需要 `-O2` 时，在 `languages` 中写 `["C++ With O2"]`。
+HOJ 默认只允许名为 `C++` 的语言，它是不开优化的 C++14。需要 `-O2` 时，在 `languages` 中写 `["C++ With O2"]`，或在面板中给连接设置[语言映射](panel.md#语言映射)。
 
 导出到 LemonLime 时按 `compile.cpp` 选择编译配置，例如「C++20 O2」。LemonLime 的编译器设置中要有同名的配置。
 
@@ -113,6 +115,48 @@ python <技能目录>/hoj-bridge/publish_problem.py --problem-dir apple \
 - 脚本默认使用后台导入接口，需要 root 权限。
 - 没有 root 权限时加 `--direct`，需要题目管理员或管理员权限。`--hidden` 只在这种方式下有效。面板使用的就是这种方式。
 - 已有网页 Token 时，设置 `HOJ_TOKEN` 即可，不需要账号与密码。
+
+### 发布到团队
+
+团队中的题目只有团队成员能看到，适合班级或校队使用。账号只要是团队管理员，不需要后台权限。
+
+在面板中点击「读取团队」，再从「放在」中选择团队。也可以用脚本，团队 ID 是团队网址 `/group/` 后面的数字：
+
+```bash
+# 列出可以管理的团队
+python <技能目录>/hoj-bridge/publish_problem.py --list-teams \
+    --base https://hoj.example.com --user 账号
+
+# 发布到团队，先预演，确认后去掉 --dry-run
+python <技能目录>/hoj-bridge/publish_problem.py --problem-dir apple --direct --gid 1000 \
+    --base https://hoj.example.com --user 账号 --dry-run
+```
+
+- HOJ 会在编号前面加上团队简称。简称是 `CLASS1` 时，`T1` 在网页上显示为 `CLASS1T1`。之后核对、更新与创建比赛时，两种写法都可以。
+- 勾选「对选手隐藏」后，团队的普通成员也看不到题目。
+- 同一道题可以同时发布在全站与团队中，工作台分别记录。
+- 更新团队中别人创建的题目，需要团队的创建者或 HOJ 管理员来操作。
+- 创建团队比赛见[整场比赛](contests.md#hoj-的团队比赛)。
+
+### 发布到 Hydro 的域
+
+Hydro 的每个域有自己的题库、比赛与成员，通常一个班级或校队用一个域。连接默认使用网址中写明的域，没有写时是 `system`。
+
+要发布到其他域，在面板中点击「读取域」，再从「放在」中选择。列表只包含当前账号已经加入、并且有权创建题目的域。脚本用 `--domain`，域 ID 是网址 `/d/` 后面的部分：
+
+```bash
+# 列出可以建题的其他域
+python <技能目录>/hydro-bridge/publish_problem.py --list-domains \
+    --base https://hydro.example.com --user 账号
+
+# 发布到域 class1，先预演，确认后去掉 --dry-run
+python <技能目录>/hydro-bridge/publish_problem.py --problem-dir apple --domain class1 \
+    --base https://hydro.example.com --user 账号 --dry-run
+```
+
+- 谁能看到题目由这个域的权限设置决定，发布时仍可勾选「对选手隐藏」。
+- 同一道题可以同时发布在几个域中，工作台分别记录，也分别编排编号。
+- 创建比赛时，题目只从所选的域中查找。
 
 ## 发布到 SyncOJ
 
@@ -173,7 +217,7 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 - 也可以用网页登录后的 Cookie，变量名为 `DOMJUDGE_COOKIE`、`QDUOJ_COOKIE` 或 `UOJ_COOKIE`，这时不需要 `--user`。
 - QDUOJ 不支持带 checker、捆绑计分的题目与交互题，打包时会报错。DOMjudge 没有部分分。
 - 分值、公式与附件的支持范围见[生成器说明](../skills/algohone/generator/README.md#其他-ojbuild_oj_packagepy)。
-- 不支持读取这些 OJ 的成绩，请在 OJ 网页上导出。
+- 比赛结束后可以直接读取成绩，见[赛后分析](contests.md#赛后分析)。
 - 各 OJ 的版本差异与失败时的处理见[对接说明](../skills/algohone/oj-bridge/README.md)。
 
 ## 发布后核对
@@ -184,7 +228,7 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 自动核对不能代替人工检查，请在 OJ 网页上确认：
 
 - 题面、公式与样例显示正常；
-- checker 与交互程序能够编译；
+- checker 与 interactor 能够编译；
 - 题目的可见性符合预期；
 - 用标程提交一次，能得到满分。
 
@@ -193,8 +237,9 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 修改题面、设置或数据之后，可以直接更新 OJ 上的原题，SyncOJ 除外。在面板的「发布到 OJ」中：
 
 1. 从这里发布过的题目会使用当时的编号。其他题目填写编号，留空时使用 `spec.json` 的 `pid`，UOJ 必须填写；
-2. 点击「核对线上题目」，工作台取回线上内容并列出与本地的差异，这一步不改动线上；
-3. 看过差异后点击「确认更新」。更新结束后会再核对一次。
+2. HOJ 的团队题目与 Hydro 其他域中的题目，先在「放在」中选择，脚本分别用 `--gid` 与 `--domain`；
+3. 点击「核对线上题目」，工作台取回线上内容并列出与本地的差异，这一步不改动线上；
+4. 看过差异后点击「确认更新」。更新结束后会再核对一次。
 
 也可以运行脚本。各 OJ 的脚本同名，编号参数在 Hydro 是 `--pid`，在其他 OJ 是 `--problem-id`；
 DOMjudge、QDUOJ 与 UOJ 的脚本在 `oj-bridge/`，还要写明 `--oj`：

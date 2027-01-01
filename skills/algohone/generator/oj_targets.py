@@ -412,7 +412,7 @@ def syncoj_testdata(p):
 
 
 def syncoj_flags(spec):
-    """SyncOJ 的编译参数；没有写 compile.cpp 时返回 None，由 SyncOJ 使用自己的默认参数，与缺省选项相同。"""
+    """SyncOJ 的编译参数；没有写 compile.cpp 时返回 None，由 SyncOJ 使用自己的默认参数，与默认选项相同。"""
     given = (spec.get("compile") or {}).get("cpp")
     if not given:
         return None
@@ -626,7 +626,7 @@ def build_uoj(p):
         p.notes.append("UOJ 的数据包只收 C++ 标程，包里不含 %s 标程" % languages.language_of(p.std).name)
     if "." in seconds:
         p.notes.append("时限是小数秒，旧版 UOJ 只支持整数秒")
-    p.notes.append("UOJ 的数据包不含题面，请把 problem.md 粘贴到题目编辑页；没有数据校验器 val.cpp 时请关闭 Hack")
+    p.notes.append("UOJ 的数据包不含题面，请把 problem.md 粘贴到题目编辑页；没有校验程序 val.cpp 时请关闭 Hack")
     return files
 
 

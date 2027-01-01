@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-verify_solutions.py —— 一键验题：运行标程、暴力与全部错解，核对每份解法的预期结果。
+verify_solutions.py —— 一键验题：运行标程、暴力解法与全部错误解法，核对每份解法的预期结果。
 
 用法:
     python generator/verify_solutions.py <题目目录> [--json <文件>]
@@ -12,7 +12,7 @@ verify_solutions.py —— 一键验题：运行标程、暴力与全部错解�
     2. 与预期结果对照。解法怎么查找、预期怎么写，见 solutions.py；
     3. 检查标程最慢的测试点是否不超过时限的三分之一，设置了标准环境时按换算后的用时，见 benchmark.py。
        每份解法按它的语言放宽时限，见 spec_support.resolve_time_factors；
-    4. 单独列出得分过高的错解，并自动拿它与标程对拍，反例存入 stress/。各类错解最多得多少分见 solutions.py；
+    4. 单独列出得分过高的错误解法，并自动拿它与标程对拍，反例存入 stress/。各类错误解法最多得多少分见 solutions.py；
     5. 交互题：试一次选手程序立即退出，interactor 应正常判错；
     6. 填写了 answer 时核对答案上界，见 answer_bound.py。
 
@@ -23,21 +23,21 @@ verify_solutions.py —— 一键验题：运行标程、暴力与全部错解�
 用时超过时限就算超时，到时限的 1.2 倍还没有跑完就强制结束，倍数可以修改；设置了标准环境时用换算后的用时，见 benchmark.py。
 在时限与 1.2 倍之间跑完的测试点，如果通过与否会决定这份解法是否符合预期，就自动重测，最多 10 次，
 有一次没有超过时限就算通过，并提醒时限偏紧；有一个每次都超时，其他的不再重测。被强制结束的不重测。
-预期会答错的错解已经答错，这些测试点无论答对还是答错都符合预期时，也不重测。
+预期会答错的错误解法已经答错，这些测试点无论答对还是答错都符合预期时，也不重测。
 预期就会超时的解法不重测，不会因为碰巧压线通过而误判。
 仍待复测的测试点等机器空闲后再说，不在这时重测。开关与次数见 local_judge.retest_rule。
 
 不该超时的解法超时后怎么办，可以在偏好设置中选，也可以用 --on-timeout 为一份解法选，之后验题沿用：
-    strict   按平常的时限判断，超时就不符合预期，缺省
-    wide     放宽时限（缺省为 3 倍），按真实的对错判断；题目没有改动时只重跑超时的测试点
-    accept   错解与暴力超时只提醒，不算不符合预期；标程不能选
+    strict   按平常的时限判断，超时就不符合预期，默认
+    wide     放宽时限（默认为 3 倍），按真实的对错判断；题目没有改动时只重跑超时的测试点
+    accept   错误解法与暴力解法超时只提醒，不算不符合预期；标程不能选
     default  清除为这份解法做的选择，按偏好设置
-预期会答错的错解已经在其他测试点上答错，并且把超时的测试点都按答对计算，得分仍符合预期得分与上限时，超时只提醒，不用选择。
+预期会答错的错误解法已经在其他测试点上答错，并且把超时的测试点都按答对计算，得分仍符合预期得分与上限时，超时只提醒，不用选择。
 只写方式、不写源码时，用于上次验题中有测试点意外超时的全部解法。选择保存在 .aho/timeouts.json，只对这台电脑有效。
 
 为了节省时间：
-    错解出现超时，并且剩下的测试点无论结果如何都不会让它得分过高时，不再运行剩下的，得分显示为“不超过 N 分”；
-加 --full 时全部运行，超时后多等一会儿，测出实际用时，并提醒哪些错解只比时限慢一点。
+    错误解法出现超时，并且剩下的测试点不论结果怎样都不会让它得分过高时，不再运行剩下的，得分显示为“不超过 N 分”；
+加 --full 时全部运行，超时后多等一会儿，测出实际用时，并提醒哪些错误解法只比时限慢一点。
 
 全部符合预期时退出码为 0，有不符合的为 1，没有不符合、但还有待复测的为 3。[warn] 是需要留意的地方，不影响退出码。
 --json 把完整结果写入文件，管理面板用它显示表格。
@@ -173,7 +173,7 @@ class Verification:
         return ends
 
     def harmless(self, verdicts):
-        """预期会答错的错解超时了，但已经答错，超时的与没有运行的测试点都按答对计算时也符合预期，因此超时只提醒。"""
+        """预期会答错的错误解法超时了，但已经答错，超时的与没有运行的测试点都按答对计算时也符合预期，因此超时只提醒。"""
         solution = self.solution
         if solution.role != "wrong" or "TLE" in solution.expect or "WA" not in solution.expect:
             return False
@@ -202,7 +202,7 @@ class Verification:
         return not self.solution.problems(set(verdicts.values()), score, self.harmless(verdicts))
 
     def decided(self, pending):
-        """剩下的测试点与 pending 中的无论结果如何，这份错解都符合预期。"""
+        """剩下的测试点与 pending 中的不论结果怎样，这份错误解法都符合预期。"""
         (worst, _), (best, score) = self.bounds(pending)
         limit = self.solution.limit
         return not worst and not best and (limit is None or score <= limit)
@@ -212,7 +212,7 @@ class Verification:
         (worst, low), (best, high) = self.bounds(pending)
         limit = self.solution.limit
         sure = [text for item, text in worst.items() if item in best]
-        # 错解是否得分过高也要有定论，没有标注类别时只影响提醒。
+        # 错误解法是否得分过高也要有定论，没有标注类别时只影响提醒。
         report["settled"] = bool(sure) or not (worst or best or (limit is not None and low <= limit < high))
         report["problems"], report["score"], report["scoreMax"] = sure, low, high
         report["skipped"] = [name for name in self.names if name not in report["cases"]]
@@ -224,7 +224,7 @@ class Verification:
         solution, machine = self.solution, self.evaluator
         names = self.todo()
         relax = self.relax([before])
-        # 一定允许超时、也没有写预期得分的暴力，超过多少都不影响结论。
+        # 一定允许超时、也没有写预期得分的暴力解法，超过多少都不影响结论。
         any_time = solution.role == "brute" and solution.kind is None and solution.score is None and "TLE" in solution.expect
         wait = stop_at(self.full)
         if not self.full and not any_time and before and busy_reason([before]):
@@ -280,7 +280,7 @@ class Verification:
     def improvable(self, late):
         """这些超时的测试点重测后，是否可能减少不符合预期的地方。"""
         if "TLE" not in self.solution.expect and self.mode != "accept":
-            return True         # 本来就不该超时，重测后可能是任何结果，例如错解应有的答错
+            return True         # 本来就不该超时，重测后可能是任何结果，例如错误解法应有的答错
         (now, _), (then, _) = self.bounds(late)
         return bool(set(now) - set(then)) and set(then) <= set(now)
 
@@ -331,7 +331,7 @@ class Verification:
             warnings.append("得分 %d，超过 %d。请在 spec.json 的 solutions 中用 kind 写明错在哪里：只错一处少见的细节写 detail，其余都应补数据卡掉" % (
                 report["score"], UNLABELED_LIMIT))
         if solution.role == "brute" and solution.kind is None and report["score"] == 100:
-            warnings.append("暴力得了满分，没有和正解拉开差距，建议扩大数据范围或收紧时限")
+            warnings.append("暴力解法得了满分，没有和正解拉开差距，建议扩大数据范围或收紧时限")
         late = [case for case in cases.values() if case["verdict"] == "TLE"]
         report["timeouts"] = [name for name in self.names if name in cases and cases[name]["verdict"] == "TLE"
                               and name not in report["pending"] and "TLE" not in solution.expect]
@@ -339,7 +339,7 @@ class Verification:
         harmless = self.mode != "accept" and self.harmless(self.known())
         if harmless:
             spared, most = [name for name in report["timeouts"] if cases[name].get("spared")], self.best_score(self.known())
-            warnings.append("%d 个测试点超时，不影响结论：%s。这份错解已经答错，它们都按答对计算，得分也符合要求。%s%s如果在 OJ 上也超时，请检查是否意外死循环" % (
+            warnings.append("%d 个测试点超时，不影响结论：%s。这份错误解法已经答错，它们都按答对计算，得分也符合要求。%s%s如果在 OJ 上也超时，请检查是否意外死循环" % (
                 len(report["timeouts"]), case_list(report["timeouts"]),
                 "其中略超时限的没有重测：%s。" % case_list(spared) if spared else "",
                 "它们现在按 0 分计，实际得分可能更高，最多 %d 分。" % most if most > report["score"] else ""))
@@ -466,7 +466,7 @@ def choose(pdir, solutions, wanted):
 
 
 def find_overscored(pdir, spec, solutions, reports, args, known):
-    """得分过高的错解，思路或细节有错的逐份与标程对拍。known 是上次的结论，这次没有重新评测的解法沿用。"""
+    """得分过高的错误解法，思路或细节有错的逐份与标程对拍。known 是上次的结论，这次没有重新评测的解法沿用。"""
     found, std = [], reports[0]
     for solution, report in zip(solutions, reports):
         if solution.limit is None or report["score"] is None or report["score"] <= solution.limit:
@@ -503,16 +503,16 @@ def print_overscored(entries):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="一键验题：运行标程、暴力与全部错解，核对预期结果")
+    ap = argparse.ArgumentParser(description="一键验题：运行标程、暴力解法与全部错误解法，核对预期结果")
     ap.add_argument("problem_dir")
     ap.add_argument("--json", metavar="文件", help="把完整结果写入 JSON 文件")
     ap.add_argument("--rerun", action="store_true", help="全部重做，不沿用上次机器正忙时留下的结果")
     ap.add_argument("--full", action="store_true", help="得分已有定论时也运行剩下的测试点，并测出超时的实际用时")
     ap.add_argument("--on-timeout", action="append", default=[], metavar="[源码=]方式",
                     help="不该超时的解法超时后怎么办：strict、wide、accept 或 default，可以写多次；不写源码时用于上次有测试点意外超时的全部解法")
-    ap.add_argument("--no-stress", action="store_true", help="错解得分过高时不自动对拍")
-    ap.add_argument("--stress-seconds", type=float, default=20, help="每份得分过高的错解最多对拍多少秒，缺省 20")
-    ap.add_argument("--jobs", type=int, help="编译与对拍的线程数，缺省按核心数；评测总是逐份进行")
+    ap.add_argument("--no-stress", action="store_true", help="错误解法得分过高时不自动对拍")
+    ap.add_argument("--stress-seconds", type=float, default=20, help="每份得分过高的错误解法最多对拍多少秒，默认 20")
+    ap.add_argument("--jobs", type=int, help="编译与对拍的线程数，默认按核心数；评测总是逐份进行")
     args = ap.parse_args()
     if args.stress_seconds <= 0 or (args.jobs is not None and args.jobs < 1):
         ap.error("--stress-seconds 与 --jobs 必须大于 0")

@@ -16,11 +16,15 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
-import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ScoreBook, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
+import { API_PREFIX, type ActionOutcome, type AnalysisJob, type BatchJob, type ApiEnvelope, type GitDiff, type GitState, type GitVersion, type InboxState, type PanelUpdate, type PresetDetail, type ProblemFiles, ProblemFileText, ProblemStatement, type PublishJob, type RenderedMarkdown, type SavedCheck, type VerifyJob, type WorkbenchAction, type WorkbenchState } from './contract.js'
 import { BadRequestError, type WorkbenchService } from './service.js'
+import { renderTemplate } from './statement.js'
 
 /** Largest accepted `/action` request body, in bytes. */
 const ACTION_BODY_LIMIT = 4 * 1024 * 1024
+
+/** Largest accepted `/preview` request body, in bytes. */
+const PREVIEW_BODY_LIMIT = 1024 * 1024
 
 /** Largest accepted problem package, in bytes. */
 const PACKAGE_LIMIT = 1024 * 1024 * 1024
@@ -35,6 +39,7 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   build: true,
   judge: true,
   verify: true,
+  'code-theme': true,
   'retest-save': true,
   'judging-save': true,
   'speed-check': true,
@@ -53,6 +58,7 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'batch-contest-build': true,
   'batch-stop': true,
   'batch-view': true,
+  'knowledge-view': true,
   'batch-jobs': true,
   'problems-edit': true,
   'blind-export': true,
@@ -67,6 +73,7 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'preset-save': true,
   'topic-save': true,
   'topic-merge': true,
+  'tag-settle': true,
   'topics-include': true,
   'topic-delete': true,
   'topic-group-save': true,
@@ -77,13 +84,18 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'oj-delete': true,
   'oj-set-active': true,
   'oj-test': true,
+  'oj-exposed-clear': true,
+  'oj-languages': true,
+  'oj-languages-save': true,
   'oj-login': true,
   'oj-sign-in': true,
   'oj-credential-set': true,
   'oj-credential-clear': true,
   publish: true,
+  'oj-next-ids': true,
   'oj-compare': true,
   'oj-update': true,
+  'oj-teams': true,
   'syncoj-contests': true,
   'syncoj-publish': true,
   'contest-save': true,
@@ -93,24 +105,26 @@ const ACTION_KINDS: Readonly<Record<Exclude<WorkbenchAction['kind'], 'import'>, 
   'contest-solutions': true,
   'contest-publish': true,
   'contest-analyze': true,
-  'scores-delete': true,
-  'scores-date': true,
-  'people-rename': true,
-  'people-merge': true,
-  'people-distinct': true,
-  'people-split': true,
-  'people-import': true,
   'env-install': true,
   'env-uninstall': true,
   'git-init': true,
   'git-save': true,
   'git-restore': true,
   'git-push': true,
+  'git-remote': true,
+  'git-move': true,
+  'git-copy': true,
+  'git-relocate': true,
   'inbox-send': true,
   'inbox-remove': true,
   'inbox-confirm': true,
+  'proposal-apply': true,
+  'proposal-edit': true,
+  'proposal-dismiss': true,
   'update-check': true,
   'update-install': true,
+  'update-restart': true,
+  'update-later': true,
   'update-settings': true,
 }
 
@@ -233,6 +247,8 @@ export function createRoutes(service: WorkbenchService): WebRoute[] {
         return
       }
       try {
+        // In DeepSeek Harness the panel counts as open once a page was shown.
+        service.openPanel()
         const value: WorkbenchState = await service.state()
         writeJson(res, 200, { ok: true, value } satisfies ApiEnvelope<WorkbenchState>)
       } catch (error) {
@@ -343,12 +359,47 @@ export function createRoutes(service: WorkbenchService): WebRoute[] {
     readRoute<BatchJob | null>('batch', '读取批量操作的进度失败', async () => service.batch.job),
     readRoute<ProblemFiles>('files', '读取题目文件失败', (query) => service.files(query.get('dir'))),
     readRoute<ProblemFileText>('file', '读取文件失败', (query) => service.fileText(query.get('dir'), query.get('path'))),
-    readRoute<ScoreBook>('scores', '读取成绩失败', () => service.scores()),
+    readRoute<string>('program', '读取程序失败', (query) => service.program(query.get('name'))),
+    readRoute<PanelUpdate>('update', '读取更新状态失败', async () => service.updateState()),
     readRoute<InboxState>('inbox', '读取指令失败', async () => service.inbox.state()),
     readRoute<GitState>('git', '读取 git 仓库失败', () => service.git()),
     readRoute<readonly GitVersion[]>('git-versions', '读取 git 仓库失败', (query) => service.gitVersions(query.get('dir'))),
     readRoute<GitDiff>('git-diff', '读取 git 仓库失败', (query) => service.gitDiff(query.get('dir'), query.get('version') ?? undefined)),
   ]
+
+  /** Renders the text in the request, which may be an unsaved draft. */
+  const preview: WebRoute = {
+    kind: 'exact',
+    path: `${API_PREFIX}/preview`,
+    handler: async (req, res): Promise<void> => {
+      if (req.method !== 'POST') {
+        writeError(res, 405, 'method-not-allowed')
+        return
+      }
+      if (!/^application\/json\s*(?:;|$)/i.test(req.headers['content-type'] ?? '')) {
+        writeError(res, 415, '请求体必须是 application/json')
+        return
+      }
+      let text: unknown
+      try {
+        text = (JSON.parse(await readBody(req, PREVIEW_BODY_LIMIT)) as { readonly text?: unknown } | null)?.text
+      } catch (error) {
+        if (error instanceof BodyTooLargeError) writeError(res, 413, '内容过长，无法预览')
+        else writeError(res, 400, '无法读取请求体')
+        return
+      }
+      if (typeof text !== 'string') {
+        writeError(res, 400, '请求体缺少 text')
+        return
+      }
+      try {
+        writeJson(res, 200, { ok: true, value: await renderTemplate(text) } satisfies ApiEnvelope<RenderedMarkdown>)
+      } catch (error) {
+        console.error('[algohone] preview failed', error)
+        writeError(res, 500, '渲染预览失败')
+      }
+    },
+  }
 
   const katex = readdirSync(KATEX_DIR).map((name): WebRoute => ({
     kind: 'exact',
@@ -476,5 +527,5 @@ export function createRoutes(service: WorkbenchService): WebRoute[] {
     },
   }
 
-  return [state, problems, statement, checks, publish, verify, analysis, action, importPackage, ...readRoutes, ...katex]
+  return [state, problems, statement, preview, checks, publish, verify, analysis, action, importPackage, ...readRoutes, ...katex]
 }

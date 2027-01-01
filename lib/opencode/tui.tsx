@@ -91,7 +91,7 @@ class Workbench {
     return this.status()?.problems ?? []
   }
 
-  /** 操作的对象：用户选中的题目，缺省为第一道没有完成的题。 */
+  /** 操作的对象：用户选中的题目，默认为第一道没有完成的题。 */
   current(): Problem | undefined {
     const problems = this.problems()
     return problems.find((problem) => problem.dir === this.chosen()) ?? problems.find((problem) => problem.next !== null) ?? problems[0]

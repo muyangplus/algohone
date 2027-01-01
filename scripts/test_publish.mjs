@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { execFile, spawnSync } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { ProcessCredentials } from '../lib/api/credentials.js'
 import { readLogin } from '../lib/api/login-text.js'
+import { suggestLanguages } from '../lib/api/languages.js'
+import { assignIds, detectRule } from '../lib/api/numbering.js'
 import { verifiedState } from '../lib/api/flow.js'
 import { WorkbenchService } from '../lib/api/service.js'
 
@@ -98,32 +100,36 @@ function multipart(req, body) {
 const listed = (files) => Object.entries(files).map(([name, content]) => ({ name, size: content.length }))
 
 function hydro(t, home, { importFails = false } = {}) {
-  const state = { problems: new Map(), importFails, contests: [] }
+  const state = { problems: new Map(), importFails, contests: [], domains: {}, languages: { 'C(c)': 'gcc foo.c', 'C++(cc)': 'g++', 'C++14(cc.cc14)': 'g++ -std=c++14', 'C++14(O2)(cc.cc14o2)': 'g++ -std=c++14 -O2', 'C++17(O2)(cc.cc17o2)': 'g++ -std=c++17 -O2', 'Python 2(py.py2)': 'python', 'PyPy 3.10(py.pypy310)': 'pypy3' } }
   const cookie = 'sid=abc; sid.sig=def'
   return serve(t, (req, res, body) => {
     const json = (req.headers.accept ?? '').includes('application/json')
-    const path = req.url.replace('/d/system', '')
+    const [, domain = 'system', path] = /^(?:\/d\/(\w+))?(.*)$/.exec(req.url)
+    // 每个域有自己的题目与比赛。
+    const site = domain === 'system' ? state : state.domains[domain]
     if (path === '/login') {
       const form = new URLSearchParams(body.toString())
       if (form.get('password') !== SECRET) return reply(res, 403, { error: { message: 'Invalid password for user {0}.', name: 'LoginError', params: [form.get('uname')] } })
       // 与 Hydro 一致：不声明 JSON 时以 302 跳转，登录 Cookie 只出现在这一个响应里。
       return reply(res, json ? 200 : 302, { url: '/' }, { 'set-cookie': ['sid=abc; path=/; httponly', 'sid.sig=def; path=/'], ...(json ? {} : { location: '/' }) })
     }
-    const link = /^\/link\/(\w+)\/(\w+)\/(.+)$/.exec(req.url)
+    const link = /^\/link\/(\w+)\/(\w+)\/(.+)$/.exec(path)
     if (link !== null) {
       assert.equal(req.headers.cookie, undefined, '下载地址自带签名，不应发送 Cookie')
-      const problem = state.problems.get(link[1])
+      const problem = site.problems.get(link[1])
       res.writeHead(200)
       return res.end((link[2] === 'testdata' ? problem.data : problem.extra)[decodeURIComponent(link[3])])
     }
     if (req.headers.cookie !== cookie) return reply(res, 200, { url: '/login?redirect=x' })
+    if (path === '/home/domain') return reply(res, 200, { ddocs: [{ _id: 'system', name: 'Hydro' }, ...Object.entries(state.domains).map(([_id, { name }]) => ({ _id, name }))] })
+    if (site.readOnly && /create|import/.test(path)) return reply(res, 403, { error: { message: "You don't have the required permission ({0}) in this domain.", params: ['Create problems'], name: 'PermissionError' } })
     if (path === '/problem/import/hydro') {
       if (req.method === 'POST' && !state.importFails) {
         // 与 Hydro 4 一致：只导入放在一层目录中的题目，不理会表单里的 hidden。
         const pack = Object.fromEntries(Object.entries(unzip(multipart(req, body).file.content)).filter(([name]) => name.includes('/')).map(([name, content]) => [name.slice(name.indexOf('/') + 1), content]))
         const yaml = pack['problem.yaml'].toString()
         const inside = (...folders) => Object.fromEntries(folders.flatMap((folder) => Object.entries(pack).filter(([name]) => name.startsWith(folder)).map(([name, content]) => [name.slice(folder.length), content])))
-        state.problems.set(/^pid: "?(\w+)/m.exec(yaml)[1], {
+        site.problems.set(/^pid: "?(\w+)/m.exec(yaml)[1], {
           docId: 7, title: /^title: "?(.+?)"?$/m.exec(yaml)[1], hidden: /^hidden: true$/m.test(yaml), difficulty: Number(/^difficulty: (\d+)/m.exec(yaml)?.[1]) || undefined, tag: [...yaml.matchAll(/^\s*- "?(.+?)"?$/gm)].map((match) => match[1]),
           statements: [{ name: 'problem_zh.md', lang: 'zh', content: pack['problem.md'].toString() }],
           // data/sample 也写进测试数据，会覆盖同名的测试点。
@@ -132,19 +138,27 @@ function hydro(t, home, { importFails = false } = {}) {
       }
       return reply(res, 200, req.method === 'POST' ? { url: '/p' } : {})
     }
+    if (path === '/status') return reply(res, 200, { stats: [], languages: state.languages })
+    if (path === '/domain/group') return site.groups === undefined ? reply(res, 403, { error: { message: 'PermissionError' } }) : reply(res, 200, { groups: site.groups.map((name) => ({ name, uids: [] })) })
     if (path === '/contest/create') {
       if (req.method === 'GET') return reply(res, 200, {})
       const form = Object.fromEntries(new URLSearchParams(body.toString()))
       if (!form.content) return reply(res, 400, { error: { message: 'ValidationError', params: ['content'] } })
       // 与 Hydro 一致：pids 只认数字 docId，其余静默丢弃。
-      state.contests.push({ ...form, pids: form.pids.split(',').map(Number).filter(Boolean) })
-      return reply(res, 200, { tid: `c${state.contests.length}` })
+      site.contests.push({ ...form, ...(state.oldContests ? { assign: [] } : { assign: form.assign?.split(',') ?? [] }), pids: form.pids.split(',').map(Number).filter(Boolean) })
+      return reply(res, 200, { tid: `c${site.contests.length}` })
     }
     const tid = /^\/contest\/c(\d+)$/.exec(path)?.[1]
-    if (tid !== undefined) return reply(res, 200, { tdoc: state.contests[tid - 1] })
+    if (tid !== undefined) return reply(res, 200, { tdoc: site.contests[tid - 1] })
+    const listPage = /^\/p\?page=(\d+)$/.exec(path)?.[1]
+    if (listPage !== undefined) {
+      // 每页两道，没有自定义编号的题目不带 pid。
+      const rows = [...site.problems].map(([pid, { docId, title }]) => ({ docId, title, ...(/^\d/.test(pid) ? {} : { pid }) }))
+      return reply(res, 200, { page: Number(listPage), ppcount: Math.ceil(rows.length / 2), pcount: rows.length, pdocs: rows.slice(listPage * 2 - 2, listPage * 2) })
+    }
     const [, id, page] = /^\/p\/(\w+)(?:\/(\w+))?/.exec(path) ?? []
-    const pid = state.problems.has(id) ? id : [...state.problems.keys()].find((key) => String(state.problems.get(key).docId) === id)
-    const problem = state.problems.get(pid)
+    const pid = site.problems.has(id) ? id : [...site.problems.keys()].find((key) => String(site.problems.get(key).docId) === id)
+    const problem = site.problems.get(pid)
     if (problem !== undefined && page === undefined) {
       const { docId, title, hidden, tag, difficulty, statements, data = {}, extra = {} } = problem
       return reply(res, 200, { pdoc: { docId, pid, title, hidden, tag, difficulty, content: '', data: listed(data), additional_file: listed(extra) }, statements: statements ?? [], ctdocs: problem.ctdocs ?? [] })
@@ -152,7 +166,7 @@ function hydro(t, home, { importFails = false } = {}) {
     if (problem !== undefined && page === 'files') {
       const input = req.headers['content-type'].includes('json') ? JSON.parse(body) : multipart(req, body)
       const files = input.type === 'testdata' ? problem.data : problem.extra
-      if (input.operation === 'get_links') return reply(res, 200, { links: Object.fromEntries(input.files.map((name) => [name, `/link/${pid}/${input.type}/${encodeURIComponent(name)}`])) })
+      if (input.operation === 'get_links') return reply(res, 200, { links: Object.fromEntries(input.files.map((name) => [name, `${domain === 'system' ? '' : `/d/${domain}`}/link/${pid}/${input.type}/${encodeURIComponent(name)}`])) })
       if (state.refuseWrites) return reply(res, 403, { error: { message: 'PermissionError' } })
       if (input.operation === 'delete_files') for (const name of input.files) delete files[name]
       else if (input.type === 'testdata' && input.file.filename.endsWith('.zip')) Object.assign(files, unzip(input.file.content))
@@ -162,8 +176,8 @@ function hydro(t, home, { importFails = false } = {}) {
     if (problem !== undefined && page === 'edit') {
       // 与 Hydro 一致：没有提交的字段会被清空。
       const form = Object.fromEntries(new URLSearchParams(body.toString()))
-      state.problems.delete(pid)
-      state.problems.set(form.pid ?? String(problem.docId), { ...problem, title: form.title, hidden: form.hidden === '1', tag: form.tag ? form.tag.split(',') : [], difficulty: form.difficulty, statements: JSON.parse(form.content) })
+      site.problems.delete(pid)
+      site.problems.set(form.pid ?? String(problem.docId), { ...problem, title: form.title, hidden: form.hidden === '1', tag: form.tag ? form.tag.split(',') : [], difficulty: form.difficulty, statements: JSON.parse(form.content) })
       return reply(res, 200, { url: `/p/${pid}` })
     }
     return reply(res, 404, { error: { message: 'ProblemNotFoundError' } })
@@ -171,7 +185,8 @@ function hydro(t, home, { importFails = false } = {}) {
 }
 
 async function hoj(t) {
-  const state = { problems: [], listed: [], contests: [], entries: [], refuse: new Set() }
+  const state = { problems: [], listed: [], contests: [], entries: [], refuse: new Set(), languages: [], account: { siteAdmin: true, auth: 5 } }
+  const TEAM = { id: 7, name: '高一信息班', shortName: 'CLASS1', memberCount: 30 }
   let uploaded = {}
   /** 保存题目。带数据目录时整套替换测试数据，只留下测试点用到的文件。 */
   const save = (entry, input) => {
@@ -185,19 +200,20 @@ async function hoj(t) {
   const ok = (res, data, headers) => reply(res, 200, { status: 200, msg: 'success', data }, headers)
   const server = await serve(t, (req, res, body) => {
     const path = req.url.split('?')[0]
-    if (path === '/api/admin/login') {
+    if (path === '/api/admin/login' || path === '/api/login') {
+      if (path === '/api/admin/login' && !state.account.siteAdmin) return reply(res, 200, { status: 401, msg: '该账号并非管理员账号，无权登录！', data: null })
       if (JSON.parse(body).password !== SECRET) return reply(res, 200, { status: 400, msg: '用户名或密码错误', data: null })
       return ok(res, { uid: 'u1', username: 'root' }, { Authorization: HOJ_TOKEN })
     }
     if (req.headers.authorization !== HOJ_TOKEN) return reply(res, 401, { status: 401, msg: '请您先登录！' })
-    if (path === '/api/get-user-auth-info') return ok(res, { roles: ['root'], permissions: null })
+    if (path === '/api/get-user-auth-info') return ok(res, { roles: [state.account.siteAdmin ? 'root' : 'default_user'], permissions: null })
     if (path === '/api/get-user-home-info') return ok(res, { uid: 'u1', username: 'root' })
     if (path === '/api/file/upload-testcase-zip') {
       uploaded = unzip(multipart(req, body).file.content)
       return ok(res, { fileList: Object.keys(uploaded).filter((name) => name.endsWith('.in')).map((name) => ({ input: name, output: name.replace('.in', '.out') })), fileListDir: '/tmp/x' })
     }
     // 总表里有其他 OJ 的同名语言。
-    if (path === '/api/languages') return ok(res, [{ id: 59, name: 'C++', oj: 'POJ' }, { id: 1, name: 'C++', oj: 'ME' }])
+    if (path === '/api/languages') return ok(res, [{ id: 59, name: 'C++', oj: 'POJ' }, { id: 1, name: 'C++', oj: 'ME' }, ...state.languages])
     if (path === '/api/get-all-problem-tags') return ok(res, [])
     if (path === '/api/admin/problem' && req.method === 'POST') {
       const input = JSON.parse(body)
@@ -224,9 +240,43 @@ async function hoj(t) {
       return res.end(zip({ ...entry.files, info: JSON.stringify({ version: entry.problem.caseVersion }) }))
     }
     if (path === '/api/admin/problem/get-problem-list') {
-      const found = [...state.listed, ...state.problems.map((candidate) => candidate.problem)].filter((entry) => entry.problemId.includes(query.get('keyword')))
+      const found = [...state.listed, ...state.problems.map((candidate) => candidate.problem)].filter((entry) => entry.problemId.includes(query.get('keyword') ?? ''))
       const from = (query.get('currentPage') - 1) * query.get('limit')
       return ok(res, { records: found.slice(from, from + Number(query.get('limit'))), total: found.length })
+    }
+    // 团队：新建与更新都会在编号前加简称，权限按团队判断，与网站的管理员无关。
+    if (path === '/api/get-group-list') return ok(res, { records: [TEAM, { ...TEAM, id: 8, name: '只是成员' }] })
+    if (path === '/api/get-group-auth') return ok(res, query.get('gid') === '7' ? state.account.auth : 3)
+    if (path === '/api/get-group-detail') return ok(res, TEAM)
+    if (path.startsWith('/api/group/') && state.account.auth < 4) return reply(res, 200, { status: 403, msg: '对不起，您无权限操作！', data: null })
+    if (path === '/api/group/get-admin-problem-list') return ok(res, { records: state.problems.map((candidate) => candidate.problem).filter((problem) => problem.gid === 7) })
+    if (path === '/api/group/get-all-problem-tags') return ok(res, [])
+    if (path === '/api/group/problem' && req.method !== 'GET') {
+      const input = JSON.parse(body)
+      input.problem.problemId = `${TEAM.shortName}${input.problem.problemId}`.toUpperCase()
+      if (req.method === 'PUT') save(state.problems.find((candidate) => candidate.id === input.problem.id), input)
+      else {
+        const created = { id: 1000 + state.problems.length }
+        save(created, input)
+        state.problems.push(created)
+      }
+      return ok(res, null)
+    }
+    if (entry !== undefined && path === '/api/group/problem') return ok(res, entry.problem)
+    if (entry !== undefined && path === '/api/group/get-problem-cases') return ok(res, entry.cases)
+    if (path === '/api/get-problem-list') return ok(res, { records: state.listed.filter(({ problemId }) => problemId.includes(query.get('keyword'))).map(({ id, problemId }) => ({ pid: id, problemId })) })
+    if (path === '/api/group/get-admin-contest-list') return ok(res, { records: state.contests.filter((contest) => contest.gid === 7) })
+    if (path === '/api/group/contest') {
+      state.contests.push({ ...JSON.parse(body), id: 100 + state.contests.length })
+      return ok(res, null)
+    }
+    if (path === '/api/group/add-contest-problem-from-group') {
+      state.entries.push({ from: 'team', ...Object.fromEntries(query) })
+      return ok(res, null)
+    }
+    if (path === '/api/group/add-contest-problem-from-public') {
+      state.entries.push({ from: 'public', ...JSON.parse(body) })
+      return ok(res, null)
     }
     if (path === '/api/admin/contest/get-contest-list') return ok(res, { records: state.contests.filter((entry) => entry.title.includes(query.get('keyword'))) })
     if (path === '/api/admin/contest' && req.method === 'POST') {
@@ -359,7 +409,7 @@ function domjudge(t) {
 
 /** QDUOJ：失败时也返回 200，写操作需要 CSRF 令牌。 */
 function qduoj(t) {
-  const state = { problems: [], contests: [], cases: new Map(), admin: 'Super Admin', tfa: false }
+  const state = { problems: [], contests: [], languages: [], cases: new Map(), admin: 'Super Admin', tfa: false }
   return serve(t, (req, res, body) => {
     const good = (data) => reply(res, 200, { error: null, data })
     const bad = (data, error = 'error') => reply(res, 200, { error, data })
@@ -375,10 +425,10 @@ function qduoj(t) {
       if (state.tfa) return bad('tfa_required')
       return reply(res, 200, { error: null, data: 'Succeeded' }, { 'set-cookie': 'sessionid=s1; Path=/; HttpOnly' })
     }
-    if (path === 'GET /api/languages') return good({ languages: [{ name: 'C' }, { name: 'C++' }] })
+    if (path === 'GET /api/languages') return good({ languages: ['C', 'C++', ...state.languages].map((name) => ({ name })) })
     if (!signedIn) return bad('Please login first', 'permission-denied')
     if (path === 'GET /api/admin/problem') {
-      const found = state.problems.filter((entry) => entry._id.includes(url.searchParams.get('keyword')))
+      const found = state.problems.filter((entry) => entry._id.includes(url.searchParams.get('keyword') ?? ''))
       return good({ results: found, total: found.length })
     }
     if (path === 'POST /api/admin/test_case') {
@@ -498,6 +548,11 @@ function workbench(t) {
   }
 }
 
+/** 数据目录中全部文件的内容，含子目录。 */
+function savedTexts(home) {
+  return readdirSync(join(home, 'data'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+}
+
 test('Hydro：登录、预演、发布与重复编号', async (t) => {
   const { home, service, connect, publish } = workbench(t)
   const oj = await hydro(t, home)
@@ -537,7 +592,7 @@ test('Hydro：登录、预演、发布与重复编号', async (t) => {
   assert.match(again.job.message, /编号 T1 已存在/)
   assert.equal(oj.requests.filter((line) => line.startsWith('POST') && line.includes('import')).length, 1)
 
-  for (const name of readdirSync(join(home, 'data'))) assert.ok(!readFileSync(join(home, 'data', name), 'utf8').includes(SECRET))
+  for (const text of savedTexts(home)) assert.ok(!text.includes(SECRET))
   await service.act({ kind: 'oj-credential-clear', id: 'oj' })
   await assert.rejects(login, /还没有登录/)
 })
@@ -602,7 +657,7 @@ for (const [kind, open, token] of [
     assert.match(expired.message, /失效|过期|无效/)
     await act({ kind: 'oj-credential-clear' })
     assert.deepEqual(await kept(), { configured: false })
-    for (const name of readdirSync(join(home, 'data'))) assert.ok(![SECRET, token].some((text) => readFileSync(join(home, 'data', name), 'utf8').includes(text)))
+    for (const text of savedTexts(home)) assert.ok(![SECRET, token].some((secret) => text.includes(secret)))
   })
 }
 
@@ -778,6 +833,217 @@ test('批量发布：先核对，只新建与覆盖确认过的，编号重复�
   assert.equal((await batch({ kind: 'batch-publish', items: [{ dir: 'apple', pid, expect: again.expect }] })).items[0].status, 'ok')
   assert.equal(oj.problems.get('P1001').title, '果园分装')
   assert.ok(!JSON.stringify(service.batch.job).includes(SECRET))
+})
+
+test('编号规则中的变量', () => {
+  const ids = (kind, rule, problems, used = []) => assignIds(kind, rule, problems, used).items
+  const [apple, metro, chinese] = [{ path: 'w1/apple', difficulty: 2 }, { path: 'w1/last-metro' }, { path: '练习/2048', difficulty: 3 }]
+  assert.deepEqual(ids('qduoj', '{{ 英文名 }}', [apple, metro]).map(({ id }) => id), ['apple', 'last-metro'])
+  // Hydro 不接受连字符与下划线，HOJ 保存为大写。
+  assert.equal(ids('hydro', '{{英文名}}', [metro])[0].id, 'lastmetro')
+  assert.equal(ids('hoj', '{{目录}}_{{英文名}}', [apple])[0].id, 'W1_APPLE')
+  // 编号按各题填好变量后的样子分别计数。
+  assert.deepEqual(ids('hoj', 'D{{难度}}X{{编号:01}}', [apple, chinese, apple], ['d2x01']).map(({ id }) => id), ['D2X02', 'D3X01', 'D2X03'])
+  assert.equal(ids('hoj', 'X{{编号}}', [apple])[0].id, 'X1001')
+  // 没有编号变量时不自动改名：线上已有的可能就是这道题。
+  assert.deepEqual(assignIds('qduoj', '{{英文名}}', [apple], ['Apple', 'apple2']), { items: [{ id: 'apple', exists: true }], next: 'apple3' })
+  assert.match(ids('qduoj', '{{英文名}}', [apple, { path: 'w2/apple' }])[1].problem, /与前面的题目相同/)
+  assert.match(ids('hoj', '{{难度}}{{编号}}', [metro])[0].problem, /难度不能用在编号中/)
+  assert.match(ids('hoj', '{{目录}}{{编号}}', [chinese])[0].problem, /目录不能用在编号中/)
+  assert.match(ids('hydro', '{{英文名}}', [chinese])[0].problem, /不符合 Hydro 的要求/)
+  assert.match(ids('hoj', '{{英文名}}', [{ path: 'a'.repeat(33) }])[0].problem, /超过 32 个字符/)
+  assert.equal(detectRule(['T1', 'T2', 'P1003', 'P1002', 'P20001']), 'P1002')
+})
+
+test('编排题目编号：默认接着 OJ 上的编号，填了规则时按规则', async (t) => {
+  const { home, service, connect } = workbench(t)
+  const oj = await hydro(t, home)
+  const profile = { kind: 'hydro', base: oj.base }
+  await connect(profile)
+  const spec = join(home, 'ws', 'apple', 'spec.json')
+  const own = JSON.parse(readFileSync(spec, 'utf8'))
+  for (const name of ['pear', 'plum']) {
+    cpSync(DEMO, join(home, 'ws', name), { recursive: true })
+    writeFileSync(join(home, 'ws', name, 'spec.json'), JSON.stringify({ ...own, pid: undefined }))
+  }
+  const plan = async () => (await service.act({ kind: 'oj-next-ids', profileId: 'oj', dirs: ['apple', 'pear', 'plum'] })).nextIds
+  const ids = ({ items }) => items.map((item) => item.id)
+  // 没有登录：不联系 OJ，避开其他题目写明的编号。
+  const offline = await plan()
+  assert.deepEqual([ids(offline), offline.next, offline.source, offline.checked], [['P1001', 'P1002', 'P1003'], 'P1004', 'default', false])
+  assert.equal(oj.requests.length, 0)
+
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  for (const [index, pid] of ['T1', 'P1001', 'P1003', 'P1002', '42'].entries()) oj.problems.set(pid, { docId: 38 + index, title: pid })
+  const found = await plan()
+  assert.deepEqual([ids(found), found.from, found.source, found.checked], [['P1001', 'P1004', 'P1005'], 'P1001', 'detected', true])
+  assert.deepEqual(found.items.map((item) => item.exists), [true, false, false])
+
+  await connect({ ...profile, idRule: 'x0998' })
+  const ruled = await plan()
+  assert.deepEqual([ids(ruled), ruled.next, ruled.source], [['x0998', 'x0999', 'x1000'], 'x1001', 'rule'])
+  await service.act({ kind: 'batch-publish-plan', profileId: 'oj', dirs: ['apple', 'pear'] })
+  while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+  await service.act({ kind: 'batch-publish', profileId: 'oj', items: service.batch.job.items.map(({ name, plan: { pid } }) => ({ dir: name, pid })) })
+  while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+  assert.deepEqual([...oj.problems.keys()].slice(-2), ['x0998', 'x0999'], JSON.stringify(service.batch.job))
+  assert.equal(ids(await plan())[0], 'x1000')
+
+  await connect({ ...profile, idRule: '{{英文名}}' })
+  oj.problems.set('pear', { docId: 60, title: 'pear' })
+  // 刚读取过的编号会再用一分钟，重新保存连接时读取新的。
+  assert.deepEqual((await plan()).items.map(({ id, exists }) => [id, exists]), [['apple', false], ['pear', true], ['plum', false]])
+  for (const [idRule, reason] of [['1001', /以字母开头/], ['abc', /以数字结尾/], ['{{题名}}', /不能使用 \{\{题名\}\}/], ['P{{编号}}{{编号}}', /只能使用一次/], ['题{{编号}}', /只能用字母/], ['P{{编号:a}}', /冒号后面/]]) {
+    await assert.rejects(connect({ ...profile, idRule }), reason)
+  }
+})
+
+for (const [kind, start] of [['hoj', hoj], ['domjudge', domjudge], ['qduoj', qduoj]]) {
+  test(`编排题目编号：读取 ${kind} 上已有的编号`, async (t) => {
+    const { home, service, connect, publish } = workbench(t)
+    const oj = await start(t, home)
+    await connect({ kind, base: oj.base, idRule: 'P1001' })
+    await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+    for (const pid of ['P1001', 'P1002', 'P1004']) await publish({ pid })
+    // 只看线上的，不靠本机的发布记录。
+    rmSync(join(home, 'ws', 'apple', '.aho'), { recursive: true })
+    const { nextIds } = await service.act({ kind: 'oj-next-ids', profileId: 'oj', dirs: ['apple'] })
+    assert.deepEqual([nextIds.items[0].id, nextIds.next, nextIds.checked], ['P1003', 'P1005', true], JSON.stringify(nextIds))
+  })
+}
+
+test('编排题目编号：HOJ 的团队只看团队中的编号，不含团队简称', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  const team = { id: 7, name: '高一信息班' }
+  await connect({ kind: 'hoj', base: oj.base, idRule: 'X1001' })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  cpSync(DEMO, join(home, 'ws', 'pear'), { recursive: true })
+  const next = async (at) => (await service.act({ kind: 'oj-next-ids', profileId: 'oj', dirs: ['apple'], ...at })).nextIds.items[0].id
+  await publish({ pid: 'X1001', team })
+  assert.deepEqual([await next({ team }), await next({})], ['X1002', 'X1001'])
+  await service.act({ kind: 'batch-publish-plan', profileId: 'oj', team, dirs: ['pear'] })
+  while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+  const [{ plan }] = service.batch.job.items
+  assert.equal(plan?.pid, 'X1002', JSON.stringify(service.batch.job))
+  await service.act({ kind: 'batch-publish', profileId: 'oj', team, items: [{ dir: 'pear', pid: plan.pid }] })
+  while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+  assert.deepEqual(oj.problems.map((entry) => entry.problem.problemId), ['CLASS1X1001', 'CLASS1X1002'])
+  assert.deepEqual([await next({ team }), await next({})], ['X1003', 'X1001'])
+})
+
+test('语言映射：按名称与编译命令给出初始对应', () => {
+  const list = (...rows) => rows.map(([name, command = '']) => ({ id: name, name, command }))
+  const hojLanguages = list(['C', 'gcc -std=c11'], ['C With O2', 'gcc -O2 -std=c11'], ['C++', 'g++ -std=c++14'], ['C++ With O2', 'g++ -O2 -std=c++14'], ['C++ 17 With O2', 'g++ -O2 -std=c++17'], ['Java'], ['Python3'], ['Python2'], ['Golang'], ['C#'], ['PyPy2'], ['PyPy3'], ['JavaScript Node'])
+  const found = suggestLanguages('hoj', hojLanguages)
+  assert.deepEqual(found, { submit: ['cpp'], ids: { cpp: ['C++ With O2'], c: ['C With O2'], java: ['Java'], kotlin: [], python: ['Python3', 'PyPy3'] } })
+  // 其他 OJ 原来允许全部语言；没有编译命令时按名称对应。
+  assert.deepEqual(suggestLanguages('qduoj', list(['C'], ['C++'], ['Golang'])), { submit: ['cpp', 'c'], ids: { cpp: ['C++'], c: ['C'], java: [], kotlin: [], python: [] } })
+})
+
+/** 连接、登录并读取语言，返回改映射与查看它的办法。 */
+async function mapped({ service, connect }, kind, oj) {
+  const profile = { kind, base: oj.base }
+  await connect(profile)
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  const read = () => service.act({ kind: 'oj-languages', id: 'oj' })
+  const first = await read()
+  assert.equal(first.ok, true, first.message)
+  const save = (choice) => service.act({ kind: 'oj-languages-save', id: 'oj', choice })
+  const languages = async () => (await service.state()).oj.profiles[0].languages
+  return { profile, read, save, languages }
+}
+
+test('语言映射：HOJ 按映射写入允许的语言，题目自己写明的优先', async (t) => {
+  const bench = workbench(t)
+  const { home, service, connect, publish } = bench
+  const oj = await hoj(t)
+  oj.languages.push({ id: 2, name: 'C++ With O2', oj: 'ME', compileCommand: 'g++ -O2 -std=c++14' }, { id: 3, name: 'PyPy3', oj: 'ME' })
+  const { profile, read, save, languages } = await mapped(bench, 'hoj', oj)
+  const { online, ids, submit } = await languages()
+  assert.deepEqual([online.map(({ id }) => id), ids.cpp, submit], [['C++', 'C++ With O2', 'PyPy3'], ['C++ With O2'], ['cpp']])
+
+  const spec = join(home, 'ws/apple/spec.json')
+  const write = (named) => writeFileSync(spec, JSON.stringify({ ...JSON.parse(readFileSync(spec, 'utf8')), languages: named }))
+  const publishedWith = async (pid) => {
+    const { job } = await publish({ pid })
+    assert.equal(job.status, 'ok', JSON.stringify(job))
+    return oj.problems.at(-1).languages.map((entry) => entry.id)
+  }
+  await save({ submit: ['cpp', 'python'], ids: { cpp: ['C++ With O2'], python: ['PyPy3'] } })
+  write(undefined)
+  assert.deepEqual(await publishedWith('X1'), [2, 3])
+  write(['C++'])
+  assert.deepEqual(await publishedWith('X2'), [2], '与本地语言同名时换成映射中的语言')
+  write(['PyPy3'])
+  assert.deepEqual(await publishedWith('X3'), [3])
+  write(undefined)
+
+  // 编辑连接时保留映射，换成另一台服务器后不再使用。
+  await connect({ ...profile, name: '新名称' })
+  assert.deepEqual((await languages()).submit, ['cpp', 'python'])
+  await connect({ ...profile, base: 'https://hoj.example.com' })
+  assert.equal(await languages(), undefined)
+  await connect(profile)
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  await read()
+  await save({ submit: ['cpp'], ids: { cpp: ['C++ With O2'] } })
+
+  // OJ 上去掉这种语言后，发布前停止；重新读取时从映射中去掉。
+  oj.languages.length = 0
+  const { job } = await publish({ pid: 'X4' })
+  assert.match(job.message, /没有这些语言，未创建题目: C\+\+ With O2/)
+  assert.match((await read()).message, /没有原来选择的 C\+\+ With O2/)
+  assert.deepEqual((await languages()).ids.cpp, [])
+  assert.match((await publish({ pid: 'X4' })).job.message, /没有允许提交的语言/)
+
+  await assert.rejects(save({ submit: ['cpp'], ids: { cpp: [] } }), /至少要允许/)
+  await assert.rejects(save({ submit: ['go'], ids: {} }), /没有这种本地语言/)
+  await assert.rejects(save({ submit: ['cpp'], ids: { cpp: ['Rust'] } }), /OJ 上没有这种语言：Rust/)
+  await save(null)
+  assert.equal(await languages(), undefined)
+  assert.deepEqual(await publishedWith('X4'), [1])
+})
+
+test('语言映射：Hydro 写入 langs 与时限倍数，核对时没有差异', async (t) => {
+  const bench = workbench(t)
+  const { home, service, publish } = bench
+  const oj = await hydro(t, home)
+  const { save, languages } = await mapped(bench, 'hydro', oj)
+  const { online, ids } = await languages()
+  assert.ok(!online.some(({ id }) => id === 'cc'), '分类不能提交')
+  assert.deepEqual([ids.cpp, ids.python], [['cc.cc14o2'], ['py.pypy310']])
+  const preview = await service.act({ kind: 'publish', dir: 'apple', profileId: 'oj' })
+  assert.match(preview.command.stdout, /允许提交: cc\.cc14o2、c、py\.pypy310/)
+  await save({ submit: ['cpp'], ids: { cpp: ['cc.cc14o2', 'cc.cc17o2'], python: ['py.pypy310'] } })
+  const { job } = await publish({})
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.match(job.message, /核对通过/)
+  const config = oj.problems.get('P1001').data['config.yaml'].toString()
+  assert.match(config, /^langs:\n  - cc\.cc14o2\n  - cc\.cc17o2\nscore/m)
+  assert.match(config, /^  py\.pypy310: 2$/m)
+  const { comparison } = await comparer(service, publish).compare({ pid: 'P1001' })
+  assert.equal(comparison.same, true, JSON.stringify(comparison.changes))
+
+  oj.languages = { 'C(c)': 'gcc foo.c' }
+  assert.match((await publish({ pid: 'P7' })).job.message, /没有这些语言，未发布: cc\.cc14o2、cc\.cc17o2/)
+  assert.equal(oj.problems.has('P7'), false)
+})
+
+test('语言映射：QDUOJ 只写入选中的语言，DOMjudge 不需要映射', async (t) => {
+  const bench = workbench(t)
+  const { service, connect, publish } = bench
+  const oj = await qduoj(t)
+  oj.languages = ['Python3', 'Golang']
+  const { save, languages } = await mapped(bench, 'qduoj', oj)
+  assert.deepEqual((await languages()).submit, ['cpp', 'c', 'python'])
+  await save({ submit: ['python'], ids: { cpp: ['C++'], python: ['Python3'] } })
+  const { job } = await publish({})
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.deepEqual(oj.problems[0].languages, ['C++', 'Python3'], '标程的语言总是允许')
+  await connect({ kind: 'domjudge', base: oj.base })
+  assert.equal(await languages(), undefined)
+  await assert.rejects(service.act({ kind: 'oj-languages', id: 'oj' }), /不需要映射/)
 })
 
 test('批量发布：连续三道失败后不再继续', async (t) => {
@@ -1119,7 +1385,7 @@ test('记住验题与发布的结果，之后有改动时提示重做，核对�
   const compare = () => service.act({ kind: 'oj-compare', dir: 'apple', profileId: 'oj', pid: 'T1' })
   assert.deepEqual(await now(), ['none'])
 
-  // 只留标程，免得等暴力与错解逐点超时。
+  // 只留标程，免得等暴力解法与错误解法逐点超时。
   for (const name of readdirSync(dir)) if (/^(?:brute|wrong)/.test(name)) rmSync(join(dir, name))
   const spec = join(dir, 'spec.json')
   const { solutions, ...config } = JSON.parse(readFileSync(spec, 'utf8'))
@@ -1166,7 +1432,7 @@ test('记住验题与发布的结果，之后有改动时提示重做，核对�
   assert.equal((await now())[0], 'stale')
   writeFileSync(std, source)
   writeFileSync(join(dir, 'wrong_new.cpp'), 'int main() {}\n')
-  assert.equal((await now())[0], 'stale', '新增的错解还没有运行过')
+  assert.equal((await now())[0], 'stale', '新增的错误解法还没有运行过')
   rmSync(join(dir, 'wrong_new.cpp'))
 
   // 面板与脚本对同一份记录得出相同的结论。
@@ -1308,6 +1574,162 @@ test('HOJ：创建隐藏的比赛并加题，中途失败时给出比赛 id', as
   await assert.rejects(service.act({ ...plan, profileId: 'oj', rule: 'ioi' }), /不支持这种赛制/)
 })
 
+test('HOJ：团队管理员在团队内建题、更新与建比赛', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  // 团队管理员不是网站的管理员，后台不让登录。
+  Object.assign(oj.account, { siteAdmin: false, auth: 4 })
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  const listed = await service.act({ kind: 'oj-teams', id: 'oj' })
+  assert.deepEqual(listed.teams, [{ id: 7, name: '高一信息班', short: 'CLASS1', members: 30 }], listed.message)
+  const team = { id: 7, name: '高一信息班' }
+  const plan = await contestPlan(home, service)
+
+  assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team })).command.stdout, /团队 7/)
+  assert.equal(oj.problems.length, 0)
+  const { job } = await publish({ kind: 'publish', dir: 'pear', team })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.equal(job.target, '测试站「高一信息班」')
+  assert.match(job.message, /\/group\/7\/problem\/CLASS1T2。核对通过/)
+  const [{ problem }] = oj.problems
+  assert.deepEqual([problem.problemId, problem.gid, problem.auth, problem.author], ['CLASS1T2', 7, 2, 'root'])
+  const places = async () => (await service.state()).problems.find((entry) => entry.name === 'pear').publications.map(({ profileId, team: at, pid, stale }) => [profileId, at?.id, pid, stale])
+  assert.deepEqual(await places(), [['oj', 7, 'CLASS1T2', false]])
+  assert.match((await publish({ kind: 'publish', dir: 'pear', team })).job.message, /已有题目 CLASS1T2/)
+
+  // 更新时不会重复加上简称；不写简称也能找到，确认码相同。
+  const file = join(home, 'ws/pear/spec.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), time: '3000ms' }))
+  const compare = { kind: 'oj-compare', dir: 'pear', profileId: 'oj', team }
+  const { comparison } = await service.act({ ...compare, pid: 'CLASS1T2' })
+  assert.equal(comparison.same, false)
+  assert.equal((await service.act(compare)).comparison.fingerprint, comparison.fingerprint)
+  const updated = await publish({ kind: 'oj-update', dir: 'pear', team, expect: comparison.fingerprint })
+  assert.equal(updated.job.status, 'ok', JSON.stringify(updated.job))
+  assert.deepEqual([oj.problems[0].problem.problemId, oj.problems[0].problem.timeLimit], ['CLASS1T2', 3000])
+  assert.deepEqual(await places(), [['oj', 7, 'CLASS1T2', false]])
+
+  // 比赛的题目来自团队与公开题库。
+  assert.match((await publish({ ...plan, team })).job.message, /团队「高一信息班」与公开题库中没有这些题目，未创建比赛: T1/)
+  oj.listed.push({ id: 501, problemId: 'T1' })
+  const created = await publish({ ...plan, team })
+  assert.equal(created.job.status, 'ok', JSON.stringify(created.job))
+  assert.deepEqual([oj.contests[0].gid, oj.contests[0].visible, oj.contests[0].uid], [7, false, 'u1'])
+  assert.deepEqual(oj.entries, [{ from: 'team', problemId: 'CLASS1T2', cid: '100', displayId: 'A' }, { from: 'public', pid: 501, cid: 100, displayId: 'B' }])
+
+  // 批量发布到团队：已在团队中的核对，其余新建。
+  const batch = async (action) => {
+    await service.act({ profileId: 'oj', team, ...action })
+    while (service.batch.running) await new Promise((done) => setTimeout(done, 20))
+    return service.batch.job
+  }
+  const checked = await batch({ kind: 'batch-publish-plan', dirs: ['pear', 'fig'] })
+  assert.deepEqual([checked.team, ...checked.items.map((item) => item.plan?.change)], [team, 'same', 'create'], JSON.stringify(checked))
+  assert.equal((await batch({ kind: 'batch-publish', items: [{ dir: 'fig' }] })).items[0].status, 'ok')
+  assert.deepEqual(oj.problems.map((entry) => entry.problem.problemId), ['CLASS1T2', 'CLASS1T1'])
+
+  oj.account.auth = 3
+  assert.match((await publish({ kind: 'publish', dir: 'apple', team })).job.message, /需要是团队「高一信息班」的管理员/)
+  await assert.rejects(service.act({ kind: 'publish', dir: 'apple', profileId: 'oj', team: { id: '7' } }), /请选择团队/)
+  await connect({ kind: 'domjudge', base: oj.base })
+  await assert.rejects(service.act({ kind: 'publish', dir: 'apple', profileId: 'oj', team }), /不支持团队/)
+})
+
+test('Hydro：在选定的域中发布、更新与建比赛', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hydro(t, home)
+  const site = (name, more = {}) => ({ name, problems: new Map(), contests: [], ...more })
+  oj.domains = { class1: site('高一信息班'), class2: site('只能做题的域', { readOnly: true }) }
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+
+  // 只列出能建题的域，不含连接本来就指向的域。
+  const listed = await service.act({ kind: 'oj-teams', id: 'oj' })
+  assert.deepEqual(listed.teams, [{ id: 'class1', name: '高一信息班' }], listed.message)
+  const [team] = listed.teams
+  const plan = await contestPlan(home, service)
+
+  assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team })).command.stdout, /域 class1/)
+  const { job } = await publish({ kind: 'publish', dir: 'pear', team })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.equal(job.target, '测试站「高一信息班」')
+  assert.match(job.message, /\/d\/class1\/p\/T2/)
+  assert.deepEqual([[...oj.domains.class1.problems.keys()], oj.problems.size], [['T2'], 0])
+
+  // 读取列表之后权限被收回。
+  const denied = (await publish({ kind: 'publish', dir: 'pear', team: { id: 'class2', name: '' } })).job
+  assert.equal(denied.status, 'failed')
+  assert.match(denied.message, /在域 class2 中没有创建题目的权限/)
+  assert.doesNotMatch(denied.message, /HTTP 403/)
+  assert.match((await publish({ ...plan, team: { id: 'class2', name: '' } })).job.message, /在域 class2 中没有创建比赛的权限/)
+
+  // 默认域与这个域分开记录。
+  assert.equal((await publish({ kind: 'publish', dir: 'pear' })).job.status, 'ok')
+  const places = (await service.state()).problems.find((entry) => entry.name === 'pear').publications.map(({ team: at, pid }) => [at?.id, pid])
+  assert.deepEqual(places, [['class1', 'T2'], [undefined, 'T2']])
+
+  const file = join(home, 'ws/pear/problem.md')
+  writeFileSync(file, `${readFileSync(file, 'utf8')}\n补充说明\n`)
+  const { comparison } = await service.act({ kind: 'oj-compare', dir: 'pear', profileId: 'oj', team })
+  assert.equal(comparison.same, false)
+  assert.equal((await publish({ kind: 'oj-update', dir: 'pear', team, expect: comparison.fingerprint })).job.status, 'ok')
+  const text = (at) => at.problems.get('T2').statements[0].content
+  assert.deepEqual([text(oj.domains.class1), text(oj)].map((content) => content.includes('补充说明')), [true, false])
+
+  // 题目只在这个域中查找。
+  oj.problems.set('T1', { docId: 9, title: 'T1' })
+  assert.match((await publish({ ...plan, team })).job.message, /没有找到这些题目，未创建比赛: T1/)
+  oj.domains.class1.problems.set('T1', { docId: 8, title: 'T1' })
+  assert.equal((await publish({ ...plan, team })).job.status, 'ok')
+  assert.deepEqual([oj.domains.class1.contests[0].pids, oj.contests.length], [[7, 8], 0])
+
+  await assert.rejects(service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: 7 } }), /请选择域/)
+  await assert.rejects(service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: '../x' } }), /请选择域/)
+  // 选定的域优先于网址中的域。
+  await connect({ kind: 'hydro', base: `${oj.base}/d/class1` })
+  assert.match((await service.act({ kind: 'publish', dir: 'pear', profileId: 'oj', team: { id: 'class2', name: '' } })).command.stdout, /域 class2/)
+})
+
+test('Hydro：比赛只对指定的用户组开放', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  for (const [at, pid] of ['T1', 'T2'].entries()) oj.problems.set(pid, { docId: at + 1, title: pid })
+  const plan = await contestPlan(home, service)
+  oj.groups = ['甲班', '乙班']
+
+  assert.match((await service.act({ ...plan, profileId: 'oj', groups: ['甲班'], dryRun: true })).command.stdout, /开放给: 用户组 甲班/)
+  assert.match((await publish({ ...plan, groups: ['甲班', '丙班'] })).job.message, /没有这些用户组，未创建比赛: 丙班。已有的用户组: 甲班、乙班/)
+  assert.equal(oj.contests.length, 0)
+  assert.equal((await publish({ ...plan, groups: ['甲班', '乙班'] })).job.status, 'ok')
+  assert.equal((await publish(plan)).job.status, 'ok')
+  assert.deepEqual(oj.contests.map((contest) => contest.assign), [['甲班', '乙班'], []])
+
+  // 不能查看用户组时仍可创建，只提醒没有核对；OJ 没有限定成功时报错。
+  oj.groups = undefined
+  const { job } = await publish({ ...plan, groups: ['甲班'] })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  oj.oldContests = true
+  assert.match((await publish({ ...plan, groups: ['甲班'] })).job.message, /没有限定用户组，域内所有人都能看到/)
+
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲,乙'] }), /用户组名称无效/)
+  await connect({ kind: 'hoj', base: oj.base })
+  await assert.rejects(service.act({ ...plan, profileId: 'oj', groups: ['甲班'] }), /不支持限定用户组/)
+})
+
+test('HOJ：同一道题在全站与团队中分开记录', async (t) => {
+  const { service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  await publish({})
+  await publish({ team: { id: 7, name: '高一信息班' } })
+  const [problem] = (await service.state()).problems
+  assert.deepEqual(problem.publications.map(({ profileId, team, pid }) => [profileId, team?.name, pid]), [['oj', undefined, 'P1001'], ['oj', '高一信息班', 'CLASS1P1001']])
+})
+
 test('创建比赛前核对填写的内容', async (t) => {
   const { home, service, connect } = workbench(t)
   await connect({ kind: 'hydro', base: 'http://127.0.0.1:1' })
@@ -1359,6 +1781,215 @@ except ${error} as e:
   })
 }
 
+test('连接测试与登录走同一条线路，失败时说明是代理还是直连', async (t) => {
+  const { service, connect } = workbench(t)
+  const before = Object.fromEntries(['http_proxy', 'HTTP_PROXY', 'no_proxy', 'NO_PROXY'].map((name) => [name, process.env[name]]))
+  t.after(() => { for (const [name, value] of Object.entries(before)) value === undefined ? delete process.env[name] : process.env[name] = value })
+  const through = (proxy) => { for (const name of Object.keys(before)) delete process.env[name]; if (proxy) process.env.http_proxy = proxy }
+  const proxy = await serve(t, (req, res) => reply(res, 404, {}))
+  const { host } = new URL(proxy.base)
+  const run = (kind) => service.act({ kind, id: 'oj' })
+  await connect({ kind: 'hoj', base: 'http://oj.invalid' })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+
+  through(proxy.base.replace('//', '//me:hidden@'))
+  const tested = await run('oj-test')
+  assert.equal(tested.ok, true, tested.message)
+  assert.match(tested.message, new RegExp(`可达：HTTP 404，用时 \\d+ ms，经过代理 ${host}$`))
+  assert.deepEqual(proxy.requests, ['GET http://oj.invalid/'])
+  through('http://127.0.0.1:1')
+  for (const kind of ['oj-test', 'oj-login']) {
+    const { ok, message } = await run(kind)
+    assert.equal(ok, false)
+    assert.match(message, /本次经过代理 127\.0\.0\.1:1/, kind)
+  }
+  through('')
+  for (const kind of ['oj-test', 'oj-login']) assert.match((await run(kind)).message, /本次直连，没有使用代理/, kind)
+  assert.match((await run('oj-test')).message, /网络线路改为走代理/)
+})
+
+/** 用文件代替 GNOME 钥匙串与 secret-tool。`mode` 可以是 encrypted、plain 或 locked。 */
+function keyring(t, home) {
+  const [bin, store, data, path, dataHome] = [join(home, 'bin'), join(home, 'keyring'), join(home, 'xdg'), process.env.PATH, process.env.XDG_DATA_HOME]
+  for (const dir of [bin, store, join(data, 'keyrings')]) mkdirSync(dir, { recursive: true })
+  const setMode = (mode) => writeFileSync(join(home, 'mode'), mode)
+  setMode('encrypted')
+  writeFileSync(join(bin, 'secret-tool'), `#!/bin/sh
+for last; do :; done
+mode=$(cat "${home}/mode")
+sync() {
+  { if [ $mode = plain ]; then echo '[keyring]'; for f in "${store}"/*; do [ -f "$f" ] && printf 'secret=%s\nvalue=%s\n' "$(cat "$f")" "$(basename "$f")"; done
+    else printf 'GnomeKeyring\n\r\\000\n'; head -c 16 /dev/urandom; fi; true; } > "${data}/keyrings/test.keyring"
+}
+case $1 in
+  store) [ $mode = locked ] && exit 1; cat > "${store}/$last"; sync ;;
+  lookup) [ $mode = locked ] && exit 1; cat "${store}/$last" 2>/dev/null ;;
+  clear) [ $mode = locked ] && exit 1; [ -f "${store}/$last" ] || exit 1; rm "${store}/$last"; sync ;;
+  search) [ -f "${store}/$last" ] && echo '[/1]'; exit 0 ;;
+esac
+`, { mode: 0o755 })
+  process.env.PATH = `${bin}:${path}`
+  process.env.XDG_DATA_HOME = data
+  t.after(() => {
+    process.env.PATH = path
+    dataHome === undefined ? delete process.env.XDG_DATA_HOME : process.env.XDG_DATA_HOME = dataHome
+  })
+  return Object.assign(() => readdirSync(store), { setMode })
+}
+
+test('记住密码：由系统保管，重开面板或登录失效后自动重新登录，被拒绝后不再重试', { skip: process.platform !== 'linux' }, async (t) => {
+  const { home, service, connect } = workbench(t)
+  const kept = keyring(t, home)
+  const oj = await hoj(t)
+  const logins = () => oj.requests.filter((line) => line === 'POST /api/admin/login').length
+  const open = () => new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: new ProcessCredentials() })
+  await connect({ kind: 'hoj', base: oj.base })
+  assert.equal((await service.state()).rememberProblem, null)
+
+  await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET })
+  assert.deepEqual(kept(), [], '没有勾选时不应保存')
+  const signedIn = await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
+  assert.equal(signedIn.ok, true, signedIn.message)
+  assert.ok(!JSON.stringify(signedIn).includes(SECRET))
+  assert.deepEqual(signedIn.state.credentials.oj, { configured: true, signedIn: true, remembered: true })
+  assert.equal(kept().length, 1)
+  for (const name of readdirSync(join(home, 'data'), { withFileTypes: true })) {
+    if (name.isFile()) assert.ok(!readFileSync(join(home, 'data', name.name), 'utf8').includes(SECRET))
+  }
+
+  // 重开面板：两个同时进行的操作只登录一次，之后不再登录。
+  const next = open()
+  const before = logins()
+  const login = () => next.act({ kind: 'oj-login', id: 'oj' })
+  assert.deepEqual((await Promise.all([login(), login()])).map(({ ok }) => ok), [true, true])
+  assert.equal((await login()).ok, true)
+  assert.equal(logins(), before + 1)
+
+  // 登录状态失效。
+  const stale = new ProcessCredentials()
+  const third = new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: stale })
+  await stale.set(kept()[0], HOJ_TOKEN.replace(/.$/, 'X'))
+  assert.equal((await third.act({ kind: 'oj-login', id: 'oj' })).ok, true)
+  assert.equal(logins(), before + 2)
+
+  // 密码在 OJ 上改过：只试一次。
+  writeFileSync(join(home, 'keyring', kept()[0]), Buffer.from('changed').toString('base64'))
+  const fourth = open()
+  for (let round = 0; round < 3; round += 1) await assert.rejects(fourth.act({ kind: 'oj-login', id: 'oj' }), /自动重新登录失败.*用户名或密码错误.*请在 OJ 页重新登录/)
+  assert.equal(logins(), before + 3)
+
+  await fourth.act({ kind: 'oj-credential-clear', id: 'oj' })
+  assert.deepEqual(kept(), [])
+  assert.deepEqual((await fourth.state()).credentials.oj, { configured: false })
+})
+
+test('记住密码：DOMjudge 重开后取出密码，换账号或删除连接时清除', { skip: process.platform !== 'linux' }, async (t) => {
+  const { home, service, connect } = workbench(t)
+  const kept = keyring(t, home)
+  const oj = await domjudge(t, home)
+  await connect({ kind: 'domjudge', base: oj.base })
+  await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
+  const next = new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: new ProcessCredentials() })
+  assert.equal((await next.act({ kind: 'oj-login', id: 'oj' })).ok, true)
+  await connect({ kind: 'domjudge', base: oj.base, user: 'other' })
+  assert.deepEqual(kept(), [])
+})
+
+test('记住密码：钥匙串没有加密时不保存，已经存进去的提醒清除', { skip: process.platform !== 'linux' }, async (t) => {
+  const { home, service, connect } = workbench(t)
+  const kept = keyring(t, home)
+  const oj = await hoj(t)
+  const signIn = () => service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
+  await connect({ kind: 'hoj', base: oj.base })
+  await signIn()
+  const [name] = kept()
+  assert.equal((await service.state()).exposedPasswords, 0)
+
+  // 以前的版本不检查，会留下明文；其中一个已经没有记录。
+  kept.setMode('plain')
+  writeFileSync(join(home, 'keyring', `AHO_LOGIN_${'0'.repeat(24)}`), 'x')
+  const refused = await signIn()
+  assert.equal(refused.ok, true, '登录本身应当成功')
+  assert.match(refused.message, /但没有记住密码：.*没有加密/)
+  assert.equal(refused.state.rememberProblem, 'unencrypted', '之后不用登录就应说明不可用')
+  assert.equal(refused.state.exposedPasswords, 2)
+  assert.equal(kept().length, 2, '试写的随机值应当删除')
+
+  kept.setMode('locked')
+  const failed = await service.act({ kind: 'oj-exposed-clear' })
+  assert.equal(failed.ok, false)
+  assert.match(failed.message, /有 2 个密码没有清除，可以再试一次/)
+  assert.equal(failed.state.exposedPasswords, 2)
+  kept.setMode('plain')
+  const cleared = await service.act({ kind: 'oj-exposed-clear' })
+  assert.equal(cleared.ok, true, cleared.message)
+  assert.equal(cleared.state.exposedPasswords, 0)
+  assert.equal(cleared.state.credentials.oj.remembered, undefined)
+  assert.ok(!kept().includes(name))
+  assert.match((await signIn()).message, /没有记住密码/)
+  assert.deepEqual(kept(), [])
+
+  // 只看默认钥匙串：另一个已加密，换成默认后可以使用；没有 secret-tool 时说明缺少它。
+  const keyrings = join(home, 'xdg', 'keyrings')
+  const problem = async () => (await service.state()).rememberProblem
+  writeFileSync(join(keyrings, 'other.keyring'), 'GnomeKeyring\n\r\0\n')
+  writeFileSync(join(keyrings, 'default'), 'test')
+  assert.equal(await problem(), 'unencrypted')
+  writeFileSync(join(keyrings, 'default'), 'other\n')
+  assert.equal(await problem(), null)
+  rmSync(join(home, 'bin', 'secret-tool'))
+  if (!process.env.PATH.split(':').some((dir) => existsSync(join(dir, 'secret-tool')))) assert.equal(await problem(), 'missing')
+})
+
+test('记住密码：钥匙串没有删除时如实报错，解锁后可以再删', { skip: process.platform !== 'linux' }, async (t) => {
+  const { home, service, connect } = workbench(t)
+  const kept = keyring(t, home)
+  const oj = await hoj(t)
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
+  kept.setMode('locked')
+  const failure = /记住的密码没有清除，可以再试一次.*没有解锁/
+  for (const action of [{ kind: 'oj-credential-clear', id: 'oj' }, { kind: 'oj-delete', id: 'oj' }]) await assert.rejects(service.act(action), failure)
+  await assert.rejects(connect({ kind: 'hoj', base: oj.base, user: 'other' }), failure)
+  const signedIn = await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET })
+  assert.equal(signedIn.ok, true)
+  assert.match(signedIn.message, /以前记住的密码没有清除/)
+  const { oj: { profiles }, credentials } = await service.state()
+  assert.equal(profiles[0].user, 'root')
+  assert.equal(credentials.oj.remembered, true)
+  kept.setMode('encrypted')
+  assert.match((await service.act({ kind: 'oj-credential-clear', id: 'oj' })).message, /已清除/)
+  assert.deepEqual(kept(), [])
+  assert.deepEqual((await service.state()).credentials.oj, { configured: false })
+})
+
+test('网络线路：直连忽略代理，走代理忽略 NO_PROXY，没有代理时说明', async (t) => {
+  const { service, connect } = workbench(t)
+  const names = ['http_proxy', 'HTTP_PROXY', 'no_proxy', 'NO_PROXY']
+  const before = names.map((name) => process.env[name])
+  t.after(() => names.forEach((name, index) => { before[index] === undefined ? delete process.env[name] : process.env[name] = before[index] }))
+  const environment = (values) => { for (const name of names) delete process.env[name]; Object.assign(process.env, values) }
+  const site = await serve(t, (req, res) => reply(res, 200, {}))
+  const proxy = await serve(t, (req, res) => reply(res, 200, {}))
+  const run = async (route) => {
+    await connect({ kind: 'hoj', base: site.base, ...route })
+    return service.act({ kind: 'oj-test', id: 'oj' })
+  }
+
+  environment({ http_proxy: 'http://127.0.0.1:1' })
+  assert.match((await run({ route: 'direct' })).message, /可达.*直连/)
+  assert.equal(site.requests.length, 1)
+  assert.match((await run({ route: 'proxy', proxy: proxy.base })).message, /可达.*经过代理/)
+  assert.deepEqual((await service.state()).oj.profiles[0].proxy, proxy.base)
+  environment({ http_proxy: proxy.base, no_proxy: '*' })
+  assert.match((await run({ route: 'proxy' })).message, /可达.*经过代理/)
+  assert.equal(proxy.requests.length, 2)
+  environment({})
+  await assert.rejects(run({ route: 'proxy' }), /没有找到系统代理/)
+  await assert.rejects(run({ route: 'proxy', proxy: 'socks5://127.0.0.1:1080' }), /只支持 HTTP 代理/)
+  assert.match((await run({})).message, /直连/)
+})
+
 test('连接中断、等待超时与下载不完整都给出说明，写入时提醒先核对', async (t) => {
   const { base } = await serve(t, (req, res) => {
     if (req.url.includes('slow')) return
@@ -1371,7 +2002,7 @@ test('连接中断、等待超时与下载不完整都给出说明，写入时�
   })
   for (const bridge of ['hydro', 'hoj']) {
     assert.match(await clientError(bridge, base, 'oj._request("GET", "drop")'), /连接中断或等待超时（[^）]+）+\n$/)
-    assert.match(await clientError(bridge, base, 'oj._request("GET", "slow")'), /timed out/)
+    assert.match(await clientError(bridge, base, 'oj._request("GET", "slow")'), /等待超时，本次直连/)
     assert.match(await clientError(bridge, base, 'oj._request("GET", "part")'), /连接中断/)
     assert.match(await clientError(bridge, base, 'oj._request("POST", "drop")'), /请求可能已经生效，重试前请先到/)
   }

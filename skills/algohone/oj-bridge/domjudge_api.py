@@ -14,8 +14,9 @@ import json
 import re
 import zipfile
 from datetime import datetime, timezone
+from urllib import parse
 
-from oj_session import EXPIRED, OjError, Session
+from oj_session import COMPILE_FAILED, EXPIRED, Board, OjError, Session
 from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
 from yaml_lite import load as load_yaml
 
@@ -29,6 +30,7 @@ class Domjudge:
     # 编号由发布者指定；题目加入比赛之前参赛队看不到
     ASSIGNS_ID = False
     CONTEST_TEXT = False
+    LIMITS_LANGUAGES = False
 
     def __init__(self, base, user, password, cookie=""):
         self.http = Session(self.LABEL, re.sub(r"/(api(/v\d+)?|jury|public)$", "", base.rstrip("/")))
@@ -112,6 +114,10 @@ class Domjudge:
                 found[plain(cells[column])] = number.group(1)
         return found
 
+    def ids(self):
+        """题库中全部题目的编号。"""
+        return list(self._bank())
+
     # ---------- 核对 ----------
 
     @staticmethod
@@ -131,7 +137,7 @@ class Domjudge:
             "评测类型": str(settings.get("validation") or "default"),
         }, {
             "题面": "（PDF 题面，共 %d 字节）" % len(files[statement]) if statement.endswith(".pdf") else text(statement),
-            "checker 或交互程序": "\n".join(text(name) for name in sorted(files) if VALIDATOR.fullmatch(name)),
+            "checker 或 interactor": "\n".join(text(name) for name in sorted(files) if VALIDATOR.fullmatch(name)),
         }, {name[len("data/"):]: content for name, content in files.items() if re.fullmatch(r"data/(?:sample|secret)/.+\.(?:in|ans)", name)})
 
     def online(self, pid, local):
@@ -220,6 +226,66 @@ class Domjudge:
         if added != dict(zip(plan.labels, plan.pids)):
             raise OjError("比赛已创建（id=%s），但题目与预期不一致，请到网页核对: %s" % (cid, url))
         return cid, url, []
+
+    # ---------- 成绩 ----------
+
+    def _contest(self, text):
+        """按网址、标识或简称查找比赛。不同版本的网址里是数字编号或标识。"""
+        text = text.strip()
+        found = re.search(r"/contests/([^/?#]+)|[?&]cid=([^&#]+)", text)
+        wanted = parse.unquote(found.group(1) or found.group(2)) if found else text
+        contests = self.call("GET", "/contests", query={"onlyActive": "false"})
+        for key in ("id", "cid", "shortname"):
+            for contest in contests:
+                if str(contest.get(key)) == wanted:
+                    return contest
+        raise OjError("DOMjudge 上没有这场比赛: %s。请填写后台的比赛网址，或比赛的标识" % text)
+
+    def board(self, text, with_cases):
+        contest = self._contest(text)
+        path = "/contests/%s" % parse.quote(str(contest["id"]), safe="")
+        listed = self.call("GET", path + "/problems")
+        if not listed:
+            raise OjError("这场比赛没有题目")
+        ranked = self.call("GET", path + "/scoreboard").get("rows") or []
+        verdicts, tried = {}, {}
+        for judged in self.call("GET", path + "/judgements"):
+            if judged.get("valid") is not False:
+                verdicts[judged["submission_id"]] = judged
+        for sent in self.call("GET", path + "/submissions"):
+            tried.setdefault((sent["team_id"], sent["problem_id"]), []).append(verdicts.get(sent["id"]))
+
+        rows = []
+        for ranked_row in ranked:
+            team = ranked_row["team_id"]
+            cells = {cell["problem_id"]: cell for cell in ranked_row["problems"]}
+            row = {"scores": [], "judged": []}
+            for problem in listed:
+                cell, sent = cells.get(problem["id"]) or {}, tried.get((team, problem["id"]), [])
+                done = [judged for judged in sent if judged and judged.get("judgement_type_id")]
+                if cell.get("solved"):
+                    score, used = 100, next((judged for judged in done if judged["judgement_type_id"] == "AC"), None)
+                elif cell.get("num_pending"):
+                    score, used = "unknown", None
+                else:
+                    # 编译失败可能不计入榜单的提交次数
+                    score, used = (0 if sent or cell.get("num_judged") else None), (done[-1] if done else None)
+                row["scores"].append(score)
+                row["judged"].append(used)
+            rows.append(row)
+
+        runs = {}
+        if with_cases:
+            for run in self.call("GET", path + "/runs", timeout=600):
+                runs.setdefault(run["judgement_id"], {})[0, run["ordinal"]] = int(run.get("judgement_type_id") == "AC")
+
+        def cases(judged):
+            return COMPILE_FAILED if judged["judgement_type_id"] == "CE" else runs.get(judged["id"])
+
+        # DOMjudge 默认遇到第一个错误就停止，没有人运行过的测试点也要列出
+        names = [{(0, number): str(number) for number in range(1, (problem.get("test_data_count") or 0) + 1)} for problem in listed]
+        problems = [{"label": problem.get("label") or problem["id"], "title": problem.get("name") or "", "full": 100} for problem in listed]
+        return Board(contest.get("name") or "", contest.get("start_time") or "", problems, rows, cases, names)
 
 
 def started(contest):

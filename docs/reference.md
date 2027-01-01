@@ -28,6 +28,7 @@
 | `algohone review <题目目录> [--json]` | 查看上次的审查结果，见[题目审查](checking.md#题目审查) |
 | `algohone inbox wait [--agent <名称>] [--timeout <秒>] [--json]` | 等待[面板发送的指令](panel.md#把指令发送给-agent)，收到后输出并结束，默认最多等 110 分钟 |
 | `algohone inbox done <编号> [--summary <结果>] [--failed]` | 报告一条指令的结果 |
+| `algohone propose <JSON 文件> [--root <目录>] [--json]` | 提交修改建议，内容与 `algohone_propose` 的参数相同，在面板中[确认](panel.md#确认-agent-的建议)后才写入 |
 | `algohone doctor [--json]` | 环境体检：检查 Python、g++、静态编译、testlib、其他解法语言与 XeLaTeX，并给出修复方法 |
 | `algohone speed [--share] [--json]` | [比对这台电脑与参考环境的速度](checking.md#比对这台电脑的速度)，给出判断超时的倍数的建议；`--share` 只输出一行结果，[发给别人用来比对](checking.md#让别人代测) |
 | `algohone series [<系列>] [--dry-run] [--json]` | 查看或选择[赛事系列](presets.md#赛事系列)：`noi`、`xcpc`、`ioi`、`custom`；`--dry-run` 只列出会改变的默认值 |
@@ -35,7 +36,8 @@
 | `algohone template [<模板> [<文件>\|none]] [--json]` | 查看、设置或恢复正在使用的预设中的一份模板：`code`、`editorial`、`statement`、`requirements`、`misleading`、`contest` |
 | `algohone --help`、`algohone --version` | 查看用法与版本 |
 
-agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode`，多个用逗号分隔，`all` 表示全部。
+agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode`、`dsh`，多个用逗号分隔。`all` 表示除 `dsh` 以外的全部。
+`dsh` 是 DeepSeek Harness，通过它自己的命令安装插件，不支持 `--project`、`--skill-only` 与 `--link`，见[安装与更新](installation.md#deepseek-harness)。
 
 | 选项 | 适用命令 | 作用 |
 |---|---|---|
@@ -52,7 +54,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | 名称 | 取值 | 默认 |
 |---|---|---|
 | `check-update` | `on`、`off`：每天检查一次更新 | `on` |
-| `auto-update` | `on`、`off`：检查到新版本后自动安装，关闭检查时不生效 | `on` |
+| `auto-update` | `on`、`off`：检查到新版本后自动安装，面板打开时先询问，关闭检查时不生效 | `on` |
 | `update-channel` | `stable`（只收到正式版）、`beta`（同时收到测试版） | `stable` |
 | `update-source` | `auto`（自动选择最快的）、`npm`、`github` | `auto` |
 | `update-mirror` | 所选来源的镜像：`auto`（自动选择最快的）、`direct`（直连）、镜像代号（例如 `registry.npmmirror.com`、`gh-proxy.com`，以更新页列出的为准），或以 `https://` 开头的镜像地址。来源为 `npm` 时还可以是 `npm-config`（沿用 npm 配置） | `auto` |
@@ -89,10 +91,11 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `algohone_contest_solutions` | 把整场各题的题解合并成一份 |
 | `algohone_inbox` | 接收[面板发送的指令](panel.md#把指令发送给-agent)，没有时等待 |
 | `algohone_inbox_done` | 报告一条指令的结果，显示在面板中 |
+| `algohone_propose` | 提交修改建议，目前用于题目的难度与知识点，以及列表里没有的标签；只保存建议，在面板中[确认](panel.md#确认-agent-的建议)后才写入 |
 | `algohone_oj_test` | 测试 OJ 地址是否可达，不发送凭据 |
 
 - `algohone_status`、`algohone_check`、`algohone_judge` 与 `algohone_build` 可以在对话中显示[交互卡片](panel.md#对话内卡片)，不支持卡片的客户端只收到文本结果。
-- DeepSeek Harness 中只有 `algohone_status` 与 `algohone_inbox_done`，其余操作使用面板或脚本。
+- DeepSeek Harness 中只有 `algohone_status`、`algohone_inbox_done` 与 `algohone_propose`，其余操作使用面板或脚本。
 - 没有发布与更新线上题目的工具，这些操作需要在面板中确认，或由你明确要求 agent 执行脚本。
 - 根目录依次取自 `--root` 或 `AHO_ROOT`、agent 声明的项目目录、当前目录。
 
@@ -121,12 +124,14 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/oj.json` | OJ 连接档案，只记录凭据名 |
 | `~/.algohone/contests.json` | 比赛计划 |
 | `~/.algohone/analysis/` | 各比赛计划最近一次赛后分析的结果，不含选手信息 |
-| `~/.algohone/scores/` | [多场分析](contests.md#多场分析)用的每个人的成绩与用户名对照表，主动开启后才有，只有当前用户能读取 |
+| `~/.algohone/scores/` | 0.7.0 与 0.8.0 的多场分析保存的成绩与用户名对照表，含有姓名。当前版本不读取，也不会删除，不需要时可以自己删除 |
 | `~/.algohone/backups/` | 更新已发布的题目之前，备份的线上内容，不会自动清理 |
 | `~/.algohone/inbox/`、`inbox.json` | 从面板[发送给 agent 的指令](panel.md#把指令发送给-agent)与结果，只有当前用户能读取，完成七天后清理；发送前是否确认 |
+| `~/.algohone/proposals/` | agent 提交、还没有[确认](panel.md#确认-agent-的建议)的修改建议，只有当前用户能读取 |
 | `~/.algohone/update.json` | 更新设置 |
+| `~/.algohone/cache/running/` | 正在运行的面板与任务的登记，更新前用来判断是否需要询问或等待 |
 | `~/.algohone/retest.json`、`benchmark.json` | [重测](checking.md#超时后重测)与[判断超时](checking.md#怎样判断超时)的设置，包括标准环境 |
-| `~/.algohone/panel.json`、`guide.json` | 批量操作的显示位置与同时处理的题数；是否看过[引导](panel.md#引导)，最近一次测速的结果 |
+| `~/.algohone/panel.json`、`guide.json` | 批量操作与知识点大类的显示位置，同时处理的题数；是否看过[引导](panel.md#引导)，最近一次测速的结果 |
 | `~/.algohone/cache/` | checker、interactor、校验程序与加速内核的编译缓存、最近一次检查更新的结果，可以随时删除 |
 | `~/.algohone/templates/`、`presets/`、`presets.json` | [模板预设](presets.md#模板预设)：「我的预设」、其他自建的预设、正在使用哪一套 |
 | `~/.algohone/machines.json` | 添加的[参考环境](checking.md#参考环境) |
@@ -156,6 +161,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `generator/blind_batch.py` | 批量盲审：导出多道题的题面，保存报告并汇总 |
 | `generator/batch_check.py` | 对整个题库做校验、验题、对拍与题目检查，也可以重造数据，最后给出汇总表 |
 | `generator/benchmark.py` | 查看和设置[怎样判断超时](checking.md#怎样判断超时)，并测量本机速度 |
+| `generator/net_route.py` | 测试能否连上一个地址，并说明经过代理还是直连，不发送凭据 |
 | `generator/speed_check.py` | [比对这台电脑的速度](checking.md#比对这台电脑的速度)，不给出建议 |
 | `generator/make_data.py` | 重造全部测试数据，或只重算答案 |
 | `generator/validate_data.py` | 校验测试数据的格式与范围 |
@@ -175,11 +181,11 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `generator/analyze_contest.py` | 赛后分析：平均分、得分分布、区分度与测试点通过率 |
 | `generator/story_card.py`、`story_continuity.py` | 故事卡与连续剧情检查 |
 | `generator/regenerate_reference.py`、`build_all_reference.py` | 在本机生成内置参考题的数据，构建并校验全部参考题 |
-| `hydro-bridge/publish_problem.py`、`update_problem.py`、`publish_contest.py`、`manage_contest.py` | 管理 Hydro |
-| `hydro-bridge/fetch_results.py`、`hoj-bridge/fetch_results.py` | 取回比赛成绩与逐点结果 |
-| `hoj-bridge/publish_problem.py`、`update_problem.py`、`publish_contest.py`、`manage_hoj.py` | 管理 HOJ |
+| `hydro-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py`、`manage_contest.py` | 管理 Hydro |
+| `hydro-bridge/fetch_results.py`、`hoj-bridge/fetch_results.py`、`oj-bridge/fetch_results.py` | 取回比赛成绩与逐点结果 |
+| `hoj-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py`、`manage_hoj.py` | 管理 HOJ，除 `list_languages.py` 与 `manage_hoj.py` 外用 `--gid` 指定[团队](publishing.md#发布到团队) |
 | `syncoj-bridge/publish_problem.py` | 发布到 SyncOJ 的场次 |
-| `oj-bridge/publish_problem.py`、`update_problem.py`、`publish_contest.py` | 管理 DOMjudge、QDUOJ 与 UOJ |
+| `oj-bridge/publish_problem.py`、`update_problem.py`、`list_ids.py`、`list_languages.py`、`publish_contest.py` | 管理 DOMjudge、QDUOJ 与 UOJ |
 
 参数说明与示例见[生成器说明](../skills/algohone/generator/README.md)、
 [Hydro 对接](../skills/algohone/hydro-bridge/README.md)、[HOJ 对接](../skills/algohone/hoj-bridge/README.md)、

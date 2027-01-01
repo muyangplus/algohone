@@ -1,10 +1,13 @@
 # DOMjudge、QDUOJ 与 UOJ 对接（oj-bridge/）
 
-本文说明怎样用脚本在 DOMjudge、QDUOJ 与 UOJ 社区版上发布、核对、更新题目和创建比赛。脚本只使用 Python 标准库。
+本文说明怎样用脚本在 DOMjudge、QDUOJ 与 UOJ 社区版上发布、核对、更新题目，创建比赛和取回成绩。脚本只使用 Python 标准库。
 
 - `publish_problem.py`：登录检查、预演与发布
 - `update_problem.py`：核对线上题目，确认后更新
+- `list_ids.py`：列出已有的题目编号，用来给新题目排号
+- `list_languages.py`：列出 QDUOJ 上可以提交的语言，发布时用 `--languages` 指定本地语言对应哪些，格式见 `generator/oj_languages.py`。DOMjudge 与 UOJ 不能随题目写入允许的语言
 - `publish_contest.py`：用已经发布的题目创建比赛
+- `fetch_results.py`：取回一场比赛的成绩与逐点结果，供 `generator/analyze_contest.py` 分析，只读取
 - `remote_problem.py`：取回线上题目并与本地比较，供前两个脚本使用
 - `domjudge_api.py`、`qduoj_api.py`、`uoj_api.py`：各 OJ 的客户端
 - `oj_session.py`：共用的 HTTP 会话，不跟随跳转
@@ -30,6 +33,10 @@ python oj-bridge/update_problem.py --oj qduoj --base https://oj.example.com --us
 # 创建比赛，确认后去掉 --dry-run
 python oj-bridge/publish_contest.py --oj qduoj --base https://oj.example.com --user 账号 \
     --title 模拟赛 --start 2026-03-01T08:30 --duration 3.5 --rule oi --pids T1 T2 T3 --dry-run
+
+# 取回成绩，再用 generator/analyze_contest.py 分析
+python oj-bridge/fetch_results.py --oj qduoj --base https://oj.example.com --user 账号 \
+    --contest <比赛网址或 id> --out results.json
 ```
 
 编号默认取 `spec.json` 的 `pid`，可以用 `--problem-id` 另外指定。编号已存在时发布会停止，不会覆盖。
@@ -49,6 +56,7 @@ python oj-bridge/publish_contest.py --oj qduoj --base https://oj.example.com --u
 | 比赛赛制 | `acm` | `oi`、`acm`，要与题目相同 | `oi`、`ioi` |
 | 比赛创建后 | 开始前一小时起参赛队可见 | 对选手隐藏 | 立即出现在比赛列表，不计 rating |
 | 比赛中的题目 | 就是题库中的题目，更新会立即影响比赛 | 是副本，更新原题不会改动 | 就是题库中的题目，按编号从小到大排列 |
+| 取回的成绩 | 通过算 100 分，否则 0 分；遇错停止后的测试点算没有运行 | 每题得分，比赛要对选手可见 | 公布成绩之后的得分，榜单不含编译失败的提交 |
 | 附件 | 随包上传 | 需要另行提供 | 需要另行提供 |
 
 题目包本身的限制见 `generator/README.md` 中的「其他 OJ」一节。

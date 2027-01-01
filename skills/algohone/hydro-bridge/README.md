@@ -29,13 +29,16 @@ Hydro 官方源码（`packages/hydrooj/src/handler/*.ts`、`packages/ui-default/
 
 > 比赛 `rule` 取值（源码 model/contest.ts RULES）：`acm`、`oi`、`ioi`、`strictioi`、`homework`、`ledo`。
 > OI 部分分比赛用 `rule=oi`。
+> 各脚本用 `--domain <域>` 选择域，优先于 `--base` 中的 `/d/<域>`；都没有写时用 `system`。
 > 请求体中的 `operation` 决定调用哪个 handler 方法（update/del/addUser/removeUser/uploadFile）。
 
 ## 文件
 
 - `hydro_api.py` —— HydroClient 类（登录、题目、比赛、团队，纯标准库）
-- `publish_problem.py` —— 发布题目目录或题目包 zip 到 Hydro（走官方导入接口，导入后取回内容核对）
+- `publish_problem.py` —— 发布题目目录或题目包 zip 到 Hydro（走官方导入接口，导入后取回内容核对）；`--list-domains` 列出可以建题的其他域
 - `update_problem.py` —— 列出已发布题目与本地的差异，确认后更新
+- `list_ids.py` —— 列出已有的题目编号，用来给新题目排号
+- `list_languages.py` —— 列出可以提交的语言，发布时用 `--languages` 指定本地语言对应哪些，格式见 `generator/oj_languages.py`
 - `remote_problem.py` —— 取回、比较与更新的实现，供上面两个脚本使用
 - `publish_contest.py` —— 创建比赛并加入已发布的题目
 - `fetch_results.py` —— 取回比赛的每题得分与逐点结果，供 `generator/analyze_contest.py` 分析，输出不含选手信息

@@ -354,7 +354,7 @@ class PackageTest(unittest.TestCase):
             self.assertIn("[result] " + score, self.script("local_judge.py", pdir))
 
     def judge(self, program=None, **spec):
-        """本地评测，返回输出。program 是选手程序，缺省读两个数输出和。"""
+        """本地评测，返回输出。program 是选手程序，默认读两个数输出和。"""
         files = spec.pop("files", {})
         program = program or 'int main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }'
         return self.script("local_judge.py", self.problem(files={
@@ -428,9 +428,10 @@ class PackageTest(unittest.TestCase):
         (self.root / "given.txt").write_bytes(b"1 2\n\0\xff")
         work = self.root / "work"
         work.mkdir()
-        limits = local_judge.Limits(100, 64, str(self.root))
 
         def outcome(*command):
+            # 只有不会自己结束的才用很短的时限；其余的在机器繁忙时也要来得及结束，例如 abort 后系统还要处理崩溃
+            limits = local_judge.Limits(100 if command[1:2] in (("spin",), ("sleep",)) else 10_000, 64, str(self.root))
             paths = [str(self.root / name) for name in ("given.txt", "stdout", "stderr")]
             try:
                 code, elapsed, peak = local_judge.run_program(list(command), limits, *paths, str(work))
@@ -704,7 +705,7 @@ class PackageTest(unittest.TestCase):
     # ---------- 一键验题 ----------
 
     def verify(self, files, code=0, options=(), **spec):
-        """验题，返回 (输出, 报告)。files 是各份解法的主体，缺省的标程读两个数输出和。"""
+        """验题，返回 (输出, 报告)。files 是各份解法的主体，默认的标程读两个数输出和。"""
         header = "#include <bits/stdc++.h>\nusing namespace std;\n"
         std = 'int main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }'
         for old in [*self.root.glob("sum/wrong*"), *self.root.glob("sum/brute*")]:
@@ -733,11 +734,11 @@ class PackageTest(unittest.TestCase):
         right = 'int main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }'
         wrong_is = lambda **entry: [{"source": "wrong.cpp", **entry}]
         for name, files, solutions, message in (
-                ("错解通过", {"wrong.cpp": right}, [], "没有在任何测试点上得到 WA 或 TLE 或 MLE"),
-                ("错解只有 RE", {"wrong.cpp": CRASH}, [], "预期之外的 RE"),
+                ("错误解法通过", {"wrong.cpp": right}, [], "没有在任何测试点上得到 WA 或 TLE 或 MLE"),
+                ("错误解法只有 RE", {"wrong.cpp": CRASH}, [], "预期之外的 RE"),
                 ("应 WA 却 TLE", {"wrong.cpp": SLOW}, wrong_is(expect="WA"), "预期之外的 TLE"),
                 ("得分不符", {"wrong.cpp": WRONG}, wrong_is(score=50), "得分 75，预期 50"),
-                ("暴力答错", {"brute.cpp": WRONG}, [], "预期之外的 WA"),
+                ("暴力解法答错", {"brute.cpp": WRONG}, [], "预期之外的 WA"),
                 ("标程答错", {"std/std.cpp": WRONG}, [], "预期之外的 WA"),
                 ("编译失败", {"wrong.cpp": "broken"}, [], "编译失败")):
             with self.subTest(name):
@@ -746,7 +747,7 @@ class PackageTest(unittest.TestCase):
                 self.assertFalse(report["ok"])
 
     def test_verify_harmless_timeouts(self):
-        """预期答错的错解已经答错时，个别测试点超时只提醒；会影响得分或没有答错时仍不符合预期。"""
+        """预期答错的错误解法已经答错时，个别测试点超时只提醒；会影响得分或没有答错时仍不符合预期。"""
         code = 'int main() { int a, b; scanf("%%d%%d", &a, &b); if (%s) for (volatile int i = 0;; ) i = 1; printf("%%d\\n", a + b + (%s)); }'
         wrong_is = lambda **entry: [{"source": "wrong.cpp", "expect": "WA", **entry}]
         reminder = "1 个测试点超时，不影响结论"
@@ -806,7 +807,7 @@ class PackageTest(unittest.TestCase):
         shutil.rmtree(self.root / "sum/stress")
         _, report = self.verify({"wrong.cpp": WRONG, "generator/gen_small.py": "raise SystemExit(1)"}, code=1, count=11, solutions=kinds("idea"))
         self.assertIn("生成器", report["overscored"][0]["stress"]["message"])
-        self.assertIn("暴力得了满分", self.verify({"brute.cpp": right})[0])
+        self.assertIn("暴力解法得了满分", self.verify({"brute.cpp": right})[0])
 
     def judging(self, **settings):
         """在临时的数据目录中写入判断超时的设置，直到测试结束。"""
@@ -872,7 +873,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(verify("wrong", late, full=True, **wrong)[0], ("ok", "50 分", 10, 0))
         self.assertEqual(verify("wrong", late, score=[40, 60], **wrong)[0], ("ok", "不超过 60 分", 9, 0), "写了预期得分时按它判断")
         self.assertEqual(verify("wrong", ["WA"] * 10, kind="idea", expect=["WA"])[0], ("ok", "0 分", 10, 0), "没有超时就全部运行")
-        self.assertEqual(verify("brute", late)[0], ("ok", "50 分", 10, 0), "暴力要全部运行，才能发现答错")
+        self.assertEqual(verify("brute", late)[0], ("ok", "50 分", 10, 0), "暴力解法要全部运行，才能发现答错")
         self.assertEqual(verify("wrong", [10] * 8 + [9000] * 2, **wrong)[0], ("failed", "80 分", 10, 0))
         self.assertEqual(verify("wrong", [10] * 8 + ["RE", 9000], **wrong)[0][0], "failed")
 
@@ -886,7 +887,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(verify("std", [9000] + [10] * 9, busy, 2)[0], ("failed", "90 分", 10, 0), "多等一会儿就能确定，不必复测")
         self.assertEqual(verify("std", [400] + [10] * 9, busy, 2)[0], ("ok", "100 分", 10, 1), "对错已定，只重测用时")
         self.assertEqual(verify("std", [100] + [10] * 9, busy, 2)[0], ("ok", "100 分", 10, 0), "忙时也很快，不必重测")
-        self.assertEqual(verify("brute", late, busy, 2)[0], ("ok", "至少 50 分，5 个测试点未确定", 10, 0), "暴力能否超时都符合预期")
+        self.assertEqual(verify("brute", late, busy, 2)[0], ("ok", "至少 50 分，5 个测试点未确定", 10, 0), "暴力解法能否超时都符合预期")
         self.assertEqual(verify("wrong", ["WA"] * 10, busy, 2, kind="idea", expect=["WA"])[0], ("ok", "0 分", 10, 0))
         self.assertEqual(verify("wrong", late, busy, 2, **wrong)[0], ("ok", "不超过 70 分", 8, 0), "慢得多的不必复测")
         first, go = verify("wrong", [10] * 5 + [1200] * 5, busy, 2, **wrong)
@@ -896,7 +897,7 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(verify("std", [600] * 2 + [10] * 8, speed, 2)[0], ("failed", "80 分", 20, 0))
         # 超过时限就是超时，在 1.2 倍以内跑完的才重测；倍数只改变强制结束的时间与重测的范围。
         self.assertEqual(verify("std", [1000] + [10] * 9)[0], ("ok", "100 分", 10, 0))
-        self.assertEqual(verify("std", [1190] + [10] * 9)[0], ("failed", "90 分", 20, 0), "缺省是 1.2 倍")
+        self.assertEqual(verify("std", [1190] + [10] * 9)[0], ("failed", "90 分", 20, 0), "默认是 1.2 倍")
         self.assertEqual(verify("std", [[1300, 10]] + [10] * 9)[0], ("failed", "90 分", 10, 0), "强制结束的不重测")
         self.assertEqual(self.machine.longest, 1250, "到 1.2 倍强制结束，另留 50ms 启动")
         self.assertEqual(verify("wrong", [10] * 5 + [1050] * 5, **wrong)[0][0], "ok")
@@ -930,7 +931,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(verify("std", [[1100, 1100, "WA"]] + rest)[0], ("failed", "90 分", 12, 0), "重测后答错仍算答错")
         self.assertEqual(verify("std", [[525, 495]] + rest, busy, 2)[0], ("pending", "至少 90 分，1 个测试点未确定", 10, 1), "机器正忙时先待复测")
         self.assertEqual(verify("std", [[525 * 2, 1100, 495]] + rest, busy, 1)[1](idle, 1)[0], "ok", "空闲后仍超时，再重测")
-        # 太慢的错解本来就应超时，不重测。测到了用时，才能提醒离时限太近，--full 会多等一会儿。
+        # 太慢的错误解法本来就应超时，不重测。测到了用时，才能提醒离时限太近，--full 会多等一会儿。
         self.assertEqual(verify("wrong", [10] * 7 + [1100] * 3, **wrong)[0], ("ok", "70 分", 10, 0))
         self.assertIn("得分会达到 100，超过上限 75", self.report["warnings"][0])
         self.assertEqual(verify("wrong", [10] * 7 + [1290] * 3, **wrong)[0], ("ok", "70 分", 10, 0))
@@ -1257,7 +1258,7 @@ class PackageTest(unittest.TestCase):
         self.assertNotIn("缺少 checker", subprocess.run(check, capture_output=True, encoding="utf-8").stdout)
 
     def test_acm_samples_do_not_publish_test_data(self):
-        """按题通过的题目缺省不把 data/6 作为大样例公开。"""
+        """按题通过的题目默认不把 data/6 作为大样例公开。"""
         samples = [sys.executable, str(GEN / "package_samples.py"), "--problems"]
         for mode, expected in (("traditional", True), ("acm", False)):
             pdir = self.problem(count=6, judge={"mode": mode})
@@ -1441,8 +1442,8 @@ P-SOURCE
         verify = lambda pdir: subprocess.run([sys.executable, str(GEN / "verify_solutions.py"), str(pdir), "--no-stress"], capture_output=True, encoding="utf-8").stdout
 
         self.assertNotIn("误导", check(self.problem(files=files)))
-        self.assertIn("没有写明引向哪份错解", check(self.problem(files=files, statement={"misleading": True})))
-        self.assertIn("不是解法清单中的错解", check(self.problem(files=files, statement={"misleading": True, "trap": "std/std.cpp"})))
+        self.assertIn("没有写明引向哪份错误解法", check(self.problem(files=files, statement={"misleading": True})))
+        self.assertIn("不是解法清单中的错误解法", check(self.problem(files=files, statement={"misleading": True, "trap": "std/std.cpp"})))
         self.assertIn("样例解释设为不显示", check(self.problem(files=files, statement={"misleading": True, "hide": ["explanation"]})))
         chosen = {"statement": {"misleading": True, "trap": "wrong_double.cpp"}, "solutions": [{"source": "wrong_double.cpp", "kind": "idea"}]}
         pdir = self.problem(files=files, **chosen)

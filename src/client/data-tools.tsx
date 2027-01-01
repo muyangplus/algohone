@@ -68,14 +68,14 @@ export function DataTools(props: {
             <CheckIcon size={13} />校验数据
           </button>
         </div>
-        <SavedResult checks={props.checks} kind="validate" />
+        <SavedResult problem={problem} checks={props.checks} kind="validate" />
       </section>
       <section className="aho-section">
         <h3>自动对拍</h3>
         <div className="aho-fields">
           <label className="aho-field">
-            <span>与暴力比较的源码</span>
-            <input className="aho-input" value={source} onChange={(event) => setSource(event.target.value)} placeholder="标程；填错解可寻找击杀数据" />
+            <span>与暴力解法比较的源码</span>
+            <input className="aho-input" value={source} onChange={(event) => setSource(event.target.value)} placeholder="标程；填错误解法可寻找击杀数据" />
           </label>
           <label className="aho-field is-short">
             <span>轮数</span>
@@ -86,7 +86,7 @@ export function DataTools(props: {
           </button>
         </div>
         {error === null ? null : <p className="aho-form-error">{error}</p>}
-        <SavedResult checks={props.checks} kind="stress" />
+        <SavedResult problem={problem} checks={props.checks} kind="stress" />
       </section>
     </>
   )

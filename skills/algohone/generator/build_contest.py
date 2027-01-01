@@ -60,10 +60,10 @@ def run_all(steps):
 def main():
     ap = argparse.ArgumentParser(description="一键构建一场比赛的全部交付产物")
     ap.add_argument("--contest", default="LKCP")
-    ap.add_argument("--subtitle", default=None, help="缺省用模板预设中的")
-    ap.add_argument("--level", default=None, help="缺省用模板预设中的")
+    ap.add_argument("--subtitle", default=None, help="默认用模板预设中的")
+    ap.add_argument("--level", default=None, help="默认用模板预设中的")
     ap.add_argument("--time", default="")
-    ap.add_argument("--preset", default=None, help="封面与注意事项采用的模板预设 id，缺省为正在使用的预设")
+    ap.add_argument("--preset", default=None, help="封面与注意事项采用的模板预设 id，默认为正在使用的预设")
     ap.add_argument("--problems", nargs="+", required=True, help="题目目录列表")
     ap.add_argument("--story-dir", default=None, help="故事强化版题面目录（可选）")
     ap.add_argument("--out", default="dist/csp-s-mock", help="输出根目录")

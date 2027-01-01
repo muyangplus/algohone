@@ -57,12 +57,16 @@ export interface ProblemBadges {
   readonly partial: boolean
 }
 
-/** One rendered `problem.md`. */
-export interface ProblemStatement {
+/** Rendered Markdown. */
+export interface RenderedMarkdown {
   /** Safe to insert as is: raw HTML of the source is escaped. */
   readonly html: string
   /** Formulas or images that could not be shown. */
   readonly warnings: readonly string[]
+}
+
+/** One rendered `problem.md`. */
+export interface ProblemStatement extends RenderedMarkdown {
   /** What the statement consists of; the fixed parts are left out. Empty when it could not be analysed. */
   readonly parts: readonly StatementPart[]
   /** The sample explanation follows a wrong solution on purpose. */
@@ -120,6 +124,10 @@ export interface ProblemFileText {
   readonly html?: string
 }
 
+/** Programs of the skill that are submitted to an OJ to measure its speed. */
+export const SHARED_PROGRAMS = ['benchmark.cpp', 'speed_check.cpp'] as const
+export type SharedProgram = (typeof SHARED_PROGRAMS)[number]
+
 /** One step of the authoring workflow, judged by the files present. */
 export interface ProblemStage {
   readonly label: string
@@ -151,6 +159,8 @@ export interface ProblemPublication {
   readonly profileId: string
   /** Address of the connection at that time; a record of another address no longer applies. */
   readonly base: string
+  /** Absent when it is not in a team. */
+  readonly team?: TeamRef
   /** Problem id on the OJ; empty when the OJ assigned it. */
   readonly pid: string
   /** ISO time of the last publication, update or matching comparison; absent when the OJ is only known to differ. */
@@ -175,6 +185,11 @@ export const OJ_LABELS: Readonly<Record<OjKind, string>> = {
 /** OJs that share the scripts in `oj-bridge/`; the workbench does not read their scores. */
 export type BasicOjKind = 'domjudge' | 'qduoj' | 'uoj'
 
+/** Whether new problems are published with an id chosen here. UOJ assigns its own; on SyncOJ an id belongs to a contest. */
+export function choosesIds(kind: OjKind): boolean {
+  return kind !== 'uoj' && kind !== 'syncoj'
+}
+
 /** Whether an OJ is one of {@link BasicOjKind}. */
 export function isBasicOj(kind: OjKind): kind is BasicOjKind {
   return kind === 'domjudge' || kind === 'qduoj' || kind === 'uoj'
@@ -196,6 +211,74 @@ export interface OjProfile {
   readonly user: string
   /** Name of the environment variable to use when nothing was entered in the panel. It holds the password when there is a {@link user} (except for SyncOJ, which only takes access tokens), and otherwise a cookie or token. */
   readonly credentialEnv: string
+  /** How to reach the OJ. Left out, it follows the environment and the system proxy; `proxy` uses {@link proxy}, or the system proxy when that is left out. */
+  readonly route?: 'direct' | 'proxy'
+  /** HTTP proxy for the route `proxy`, such as `http://127.0.0.1:7890`. */
+  readonly proxy?: string
+  /** How new problems are numbered: the first id, such as `P1001`, or text with variables, such as `{{英文名}}`; see `numbering.ts`. Left out, they continue the ids the OJ already has. Not used for UOJ, which assigns ids, and SyncOJ, whose ids belong to a contest. */
+  readonly idRule?: string
+  /** Languages of the OJ and which local ones they stand for; see `languages.ts`. Left out, new problems allow what the OJ or the package decides. */
+  readonly languages?: OjLanguages
+}
+
+/** A language contestants can choose on an OJ. */
+export interface OjLanguage {
+  /** What the OJ calls it in problem settings, such as `cc.cc14o2` on Hydro and `C++ With O2` on HOJ. */
+  readonly id: string
+  readonly name: string
+  /** How it is compiled; empty when the OJ does not tell. */
+  readonly command: string
+}
+
+export interface LanguageChoice {
+  /** Local languages that new problems accept. */
+  readonly submit: readonly ContestLanguage[]
+  /** Ids on the OJ, by local language. */
+  readonly ids: Readonly<Partial<Record<ContestLanguage, readonly string[]>>>
+}
+
+export interface OjLanguages extends LanguageChoice {
+  /** What the OJ had when it was last read. */
+  readonly online: readonly OjLanguage[]
+  readonly readAt: string
+}
+
+/** Whether publishing decides the languages of a problem there. DOMjudge and UOJ do not take them with a problem, and SyncOJ has only C and C++. */
+export function mapsLanguages(kind: OjKind): boolean {
+  return kind === 'hydro' || kind === 'hoj' || kind === 'qduoj'
+}
+
+/** A part of an OJ with problems and contests of its own: a HOJ team, named by a number, or a Hydro domain, named by a word. */
+export interface TeamRef {
+  readonly id: number | string
+  readonly name: string
+}
+
+/** A team the account of a connection can publish to. */
+export interface OjTeam extends TeamRef {
+  /** Short name; HOJ puts it in front of the id of every problem in the team. */
+  readonly short?: string
+  readonly members?: number
+}
+
+/** Whether problems and contests can be put into a team on this OJ. */
+export function hasTeams(kind: OjKind): boolean {
+  return kind === 'hoj' || kind === 'hydro'
+}
+
+/** What a {@link TeamRef} is called on this OJ. */
+export function teamWord(kind: OjKind): string {
+  return kind === 'hydro' ? '域' : '团队'
+}
+
+/** Whether a problem was published to this connection, and there to this team or outside of any. */
+export function isPublishedAt(entry: Pick<ProblemPublication, 'profileId' | 'base' | 'team'>, profile: OjProfile, team?: TeamRef): boolean {
+  return entry.profileId === profile.id && entry.base === profile.base && entry.team?.id === team?.id
+}
+
+/** Name of a connection, and of the team there if any. */
+export function placeName(profile: OjProfile, team?: TeamRef): string {
+  return `${profile.name || profile.id}${team === undefined ? '' : `「${team.name}」`}`
 }
 
 /** Persisted OJ configuration. */
@@ -210,6 +293,8 @@ export interface CredentialStatus {
   readonly configured: boolean
   /** Signed in from the panel, rather than with an environment variable or a password saved by an earlier version. */
   readonly signedIn?: true
+  /** The operating system keeps the password, and an expired login is renewed with it. */
+  readonly remembered?: true
   /** Layer supplying the value: `env`, `memory`, or one named by the DSH credential service. */
   readonly source?: string
 }
@@ -282,11 +367,24 @@ export interface BatchJob {
   readonly done: number
   readonly total: number
   readonly profileId?: string
+  readonly team?: TeamRef
   readonly items: readonly BatchItem[]
 }
 
 /** Where the panel shows what can be done with the selected problems. */
 export type BatchView = 'bar' | 'page'
+
+/** Where the groups are in the list of knowledge points: in a column beside it, or as tags above it. */
+export type TopicView = 'side' | 'top'
+
+/** What to do with a tag that is not in the list of knowledge points. Topics and groups are given by name. */
+export type TagChange =
+  /** Make it an alias of a topic; the problems get the name of the topic. */
+  | { readonly how: 'alias'; readonly into: string }
+  /** Add a topic. The tag becomes an alias when the name differs, and so do `aliases`, which may be other tags outside the list. */
+  | { readonly how: 'add'; readonly name: string; readonly group: string; readonly difficulty: number; readonly aliases: readonly string[] }
+  /** Only change the problems: write these topics in its place, or remove it when there are none. */
+  | { readonly how: 'replace'; readonly topics: readonly string[] }
 
 /** Difficulty and tags of one problem before and after `problems-edit`. */
 export interface ProblemEdit {
@@ -550,6 +648,21 @@ export interface OjChange {
   readonly detail: readonly string[]
 }
 
+/** Ids for problems that are new on an OJ, answer of `oj-next-ids`. */
+export interface NextIds {
+  /** One per requested problem, in the same order. `exists`: the id is on the OJ already and was not replaced, because it may be that very problem. `problem`: why the id cannot be used. */
+  readonly items: readonly { readonly id: string; readonly origin: 'spec' | 'rule'; readonly exists: boolean; readonly problem?: string }[]
+  /** A free id to use instead for the first problem. */
+  readonly next: string
+  /** What the ids follow: the rule of the connection, the first id of the series found on the OJ, or the built-in default. */
+  readonly from: string
+  readonly source: 'rule' | 'detected' | 'default'
+  /** Whether the ids of the OJ were read. Without them, only problems published from here are avoided. */
+  readonly checked: boolean
+  /** Why they were not read, when reading was tried. */
+  readonly failure?: string
+}
+
 /** A published Hydro or HOJ problem compared with the local one. */
 export interface OjComparison {
   readonly pid: string
@@ -666,54 +779,6 @@ export interface AnalysisJob {
   }
 }
 
-/** User name of a contestant on one OJ. */
-export interface ScoreAccount {
-  /** Id of the OJ connection, or `table` for score tables that belong to none. */
-  readonly source: string
-  readonly account: string
-}
-
-/** One student: the accounts that belong together, and the name to show. */
-export interface ScorePerson {
-  readonly id: string
-  readonly name: string
-  readonly accounts: readonly ScoreAccount[]
-  /** Whether the user named the student or put accounts together; the others are made from one account each. */
-  readonly saved: boolean
-}
-
-/** Saved scores of every contestant of one contest plan. */
-export interface ScoreContest {
-  /** Id of the contest plan. */
-  readonly id: string
-  readonly title: string
-  readonly source: string
-  /** Local date, `YYYY-MM-DD`; contests are shown in this order. */
-  readonly date: string
-  readonly problems: readonly {
-    /** {@link ProblemEntry.name} when the scores were saved. */
-    readonly name: string
-    readonly difficulty?: number
-    /** Knowledge points by their current names. */
-    readonly topics: readonly string[]
-  }[]
-  /** `rates` follows `problems`, each from 0 to 1; `null` has no score yet. Contestants who submitted nothing are left out. */
-  readonly rows: readonly { readonly person: string; readonly rates: readonly (number | null)[] }[]
-}
-
-/** Everything the analysis of several contests needs. It names students, so it is not offered to agents. */
-export interface ScoreBook {
-  /** Oldest first. */
-  readonly contests: readonly ScoreContest[]
-  readonly people: readonly ScorePerson[]
-  readonly sources: readonly { readonly id: string; readonly label: string }[]
-  /** Pairs of {@link ScorePerson.id} that look like one student. */
-  readonly suggestions: readonly { readonly ids: readonly [string, string]; readonly reason: string }[]
-  /** Group of each knowledge point. */
-  readonly groups: Readonly<Record<string, string>>
-  readonly levels: readonly DifficultyLevel[]
-}
-
 /** AI coding agents the system can be connected to besides DeepSeek Harness. */
 export type AgentId = 'claude' | 'codex' | 'cursor' | 'gemini' | 'copilot' | 'opencode'
 
@@ -729,7 +794,7 @@ export interface EnvironmentPart {
 }
 
 /** Connection status of one agent in one scope. */
-export interface EnvironmentEntry {
+export interface AgentEntry {
   readonly agent: AgentId
   readonly label: string
   readonly scope: EnvironmentScope
@@ -740,6 +805,20 @@ export interface EnvironmentEntry {
   /** Version installed through the agent's own plugin or extension mechanism. */
   readonly native?: string
 }
+
+/** Installation status of the DeepSeek Harness plugin, which its own `dsh plugin` command manages. */
+export interface HarnessEntry {
+  readonly agent: 'dsh'
+  readonly label: string
+  readonly scope: 'user'
+  /** DeepSeek Harness profile that holds the plugin, or would receive it. */
+  readonly profile: string
+  readonly plugin: EnvironmentPart
+  /** Command that installs or updates the plugin by hand. */
+  readonly command: string
+}
+
+export type EnvironmentEntry = AgentEntry | HarnessEntry
 
 /** Release notes of one version, in Markdown; `text` is empty when that release carries none. */
 export interface ReleaseNote {
@@ -754,7 +833,7 @@ export type TimeoutRule = 'strict' | 'wide' | 'accept'
 export const TIMEOUT_RULES: Readonly<Record<TimeoutRule, string>> = {
   strict: '按超时算，不符合预期',
   wide: '放宽时限后再判断',
-  accept: '错解与暴力只提醒',
+  accept: '错误解法与暴力解法只提醒',
 }
 
 /** How local judging decides that a solution is too slow. */
@@ -801,6 +880,10 @@ export interface GuideState {
   /** Latest comparison. */
   readonly speed?: SpeedReport
 }
+
+/** Colors of code to choose from, with their names in the panel. */
+export const CODE_THEMES = { blue: '蓝色关键字', purple: '紫色关键字' } as const
+export type CodeTheme = keyof typeof CODE_THEMES
 
 /** Judging again when a test case times out. */
 export interface RetestSettings {
@@ -851,12 +934,24 @@ export interface UpdateState {
   readonly available: boolean
   /** At least one outdated part can be installed from here. */
   readonly installable: boolean
+  /** Installing also replaces the running program, which then has to restart. */
+  readonly replaces: boolean
   /** Commands for the outdated parts the user has to update. */
   readonly manual: readonly string[]
   /** Notes of the versions between the installed one and `latest`, newest first. */
   readonly notes: readonly ReleaseNote[]
   /** The most recent update installed from here. */
   readonly last?: { readonly from: string; readonly to: string; readonly at: string; readonly notes: readonly ReleaseNote[] }
+}
+
+/** {@link UpdateState} with what the panel needs to ask the user. */
+export interface PanelUpdate extends UpdateState {
+  /** The panel should bring up the update or the pending restart by itself. */
+  readonly ask: boolean
+  /** Tasks that are running, in any process; an update waits for them. */
+  readonly tasks: readonly string[]
+  /** The panel can restart itself; otherwise the user restarts its host. */
+  readonly restartable: boolean
 }
 
 /** What serves the panel: the DSH Web GUI, or the system's own local server. */
@@ -1034,6 +1129,9 @@ export interface PresetDetail extends Preset {
   readonly groups: readonly TopicGroup[]
 }
 
+/** `missing`: `secret-tool` is not installed. `unencrypted`: the default keyring is a plain-text file. */
+export type RememberProblem = 'missing' | 'unencrypted'
+
 /** Full snapshot the panel renders. */
 export interface WorkbenchState {
   readonly root: string
@@ -1047,9 +1145,11 @@ export interface WorkbenchState {
   readonly oj: OjConfig
   /** Credential availability by the id of the OJ profile. */
   readonly credentials: Readonly<Record<string, CredentialStatus>>
+  /** Why the operating system cannot keep passwords, as far as is known without asking it. `null` when nothing is in the way. */
+  readonly rememberProblem: RememberProblem | null
+  /** How many remembered passwords sit in a keyring that is not encrypted. */
+  readonly exposedPasswords: number
   readonly contests: readonly ContestEntry[]
-  /** Ids of the contests with saved scores of every contestant. */
-  readonly scored: readonly string[]
   readonly presets: {
     /** Id of the preset in use. */
     readonly current: string
@@ -1057,18 +1157,23 @@ export interface WorkbenchState {
   }
   readonly host: PanelHost
   readonly environments: readonly EnvironmentEntry[]
-  readonly update: UpdateState
+  readonly update: PanelUpdate
   readonly retest: RetestSettings
+  /** Colors of code in the panel. */
+  readonly codeTheme: CodeTheme
   readonly judging: JudgingSettings
   readonly guide: GuideState
   /** Judge machines to compare this computer with, and the one that is chosen. */
   readonly machines: { readonly current: string; readonly list: readonly ReferenceMachine[] }
   readonly batchView: BatchView
+  readonly topicView: TopicView
   /** Problems a batch check handles at once; `null` for one per processor core. */
   readonly batchJobs: number | null
   /** Processor cores of this computer. */
   readonly cores: number
   readonly inbox: InboxState
+  /** Suggested changes that wait for the user, newest first. */
+  readonly proposals: readonly Proposal[]
 }
 
 /** One instruction sent from the panel to an agent. */
@@ -1088,6 +1193,35 @@ export interface InboxItem {
   readonly finishedAt?: string
   /** Result in the words of the agent. */
   readonly summary?: string
+}
+
+/** Changes an agent can suggest: `problem-facts` is the difficulty and the tags of a problem, `unlisted-tag` a {@link TagChange} with its `tag`. */
+export type ProposalKind = 'problem-facts' | 'unlisted-tag'
+
+/** One suggested change. The texts say all there is to confirm. */
+export interface ProposalItem {
+  /** What it changes, unique within the hand-in. */
+  readonly key: string
+  readonly title: string
+  readonly before: string
+  readonly after: string
+  /** Everything else that changes with it, one line each, such as the problems that get other tags. */
+  readonly details?: readonly string[]
+  readonly reason?: string
+  /** The change as the agent wrote it, for `proposal-edit`. */
+  readonly data: Readonly<Record<string, unknown>>
+}
+
+/** Changes handed in by an agent; nothing is written until the user confirms them. */
+export interface Proposal {
+  readonly id: string
+  readonly kind: ProposalKind
+  readonly agent?: string
+  /** What the agent says about all of them. */
+  readonly note?: string
+  /** ISO timestamp. */
+  readonly at: string
+  readonly items: readonly ProposalItem[]
 }
 
 /** Instructions of this workbench and the agents that wait for one. */
@@ -1132,6 +1266,16 @@ export interface GitState {
   readonly reason?: string
   /** Top directory of the repository, which may lie above the workbench root. */
   readonly top?: string
+  /** Directory that holds the versions; absent when `.git` belongs to a worktree or a submodule and cannot be moved. */
+  readonly records?: string
+  /** `records` is not `.git` in `top`. */
+  readonly moved?: boolean
+  /** With `unavailable`: the versions were moved to this directory, which cannot be read now. */
+  readonly lost?: string
+  /** A second copy updated after every save; `behind`: it lacks the latest version, `missing`: it cannot be read now. */
+  readonly copy?: { readonly path: string; readonly status: 'current' | 'behind' | 'missing' }
+  /** The whole workbench was copied to this directory; this is the old one. */
+  readonly successor?: string
   readonly branch?: string
   /** Why nothing can be saved right now, for example an unfinished merge. */
   readonly blocked?: string
@@ -1160,6 +1304,19 @@ export interface GitDiff {
 
 /** Who can read a remote repository; `local` is a directory on this machine. */
 export type GitVisibility = 'public' | 'unknown' | 'private' | 'local'
+
+/** What is known about a new remote address before it is used. */
+export interface GitRemoteCheck {
+  readonly url: string
+  readonly visibility: GitVisibility
+  /**
+   * `new`: a local directory that will be created; `related`: it has versions of this repository;
+   * `other`: it has content this repository does not know, so pushing will be refused.
+   */
+  readonly content: 'new' | 'empty' | 'related' | 'other' | 'unreachable'
+  /** Why it could not be read, for `unreachable`. */
+  readonly reason?: string
+}
 
 /** What a push would do, shown before it is confirmed. */
 export interface GitPushPlan {
@@ -1219,6 +1376,7 @@ export type WorkbenchAction =
     readonly onTimeout?: { readonly source: string; readonly rule: TimeoutRule | 'default'; /** Make it the setting as well. */ readonly remember?: boolean }
   }
   /** For this computer, not for one problem. */
+  | { readonly kind: 'code-theme'; readonly theme: CodeTheme }
   | { readonly kind: 'retest-save'; readonly settings: Partial<RetestSettings> }
   | { readonly kind: 'judging-save'; readonly settings: Partial<JudgingSettings> }
   /** Compare this computer with the standard judge machine. */
@@ -1254,13 +1412,14 @@ export type WorkbenchAction =
   | { readonly kind: 'batch-check'; readonly dirs: readonly string[]; readonly steps: readonly BatchStep[]; /** Repeat what already passed. */ readonly rerun?: boolean; /** Applied to every solution that timed out unexpectedly last time. */ readonly onTimeout?: TimeoutRule }
   | { readonly kind: 'batch-build'; readonly dirs: readonly string[]; readonly target: BuildTarget }
   /** Find out what publishing would do to each problem; changes nothing on the OJ. */
-  | { readonly kind: 'batch-publish-plan'; readonly dirs: readonly string[]; readonly profileId: string }
+  | { readonly kind: 'batch-publish-plan'; readonly dirs: readonly string[]; readonly profileId: string; readonly team?: TeamRef }
   /** Publish what the user confirmed. A problem with `expect` overwrites the published one. */
-  | { readonly kind: 'batch-publish'; readonly profileId: string; readonly items: readonly { readonly dir: string; readonly pid?: string; readonly expect?: string }[] }
+  | { readonly kind: 'batch-publish'; readonly profileId: string; readonly team?: TeamRef; readonly items: readonly { readonly dir: string; readonly pid?: string; readonly expect?: string }[] }
   | { readonly kind: 'batch-contest-build'; readonly ids: readonly string[] }
   /** Stop after the current problem; a check stops at once and keeps its finished results. */
   | { readonly kind: 'batch-stop' }
   | { readonly kind: 'batch-view'; readonly view: BatchView }
+  | { readonly kind: 'knowledge-view'; readonly view: TopicView }
   /** Change how many problems a batch check handles at once; `null` for one per processor core. */
   | { readonly kind: 'batch-jobs'; readonly jobs: number | null }
   /** Change difficulty and tags of several problems. */
@@ -1312,6 +1471,8 @@ export type WorkbenchAction =
     /** Problems whose tags are changed to the new name. */
     readonly retag?: readonly string[]
   }
+  /** Settle a tag that problems use but the list does not have. The new topic or alias applies to all presets. */
+  | { readonly kind: 'tag-settle'; readonly tag: string; readonly change: TagChange }
   /** Make topics aliases of another one. */
   | { readonly kind: 'topic-merge'; readonly from: readonly string[]; readonly into: string; readonly retag?: readonly string[] }
   /** Remove a topic the user added; the tags of problems stay. */
@@ -1330,17 +1491,25 @@ export type WorkbenchAction =
   | { readonly kind: 'oj-delete'; readonly id: string }
   | { readonly kind: 'oj-set-active'; readonly id: string }
   | { readonly kind: 'oj-test'; readonly id: string }
+  /** Read the languages of an OJ into its connection; the first time, a map is suggested. Changes nothing on the OJ. Only where {@link mapsLanguages}. */
+  | { readonly kind: 'oj-languages'; readonly id: string }
+  /** Change which languages stand for the local ones; `null` removes the map. */
+  | { readonly kind: 'oj-languages-save'; readonly id: string; readonly choice: LanguageChoice | null }
   /** Sign in with the stored credential, without changing anything on the OJ. */
   | { readonly kind: 'oj-login'; readonly id: string }
-  /** Sign in as the profile's user. Only the cookie or token obtained is kept. DOMjudge sessions end after minutes, so its password stays in memory instead. */
-  | { readonly kind: 'oj-sign-in'; readonly id: string; readonly password: string }
+  /** Sign in as the profile's user. Only the cookie or token obtained is kept, unless `remember` asks the operating system to keep the password. DOMjudge sessions end after minutes, so its password stays in memory instead. */
+  | { readonly kind: 'oj-sign-in'; readonly id: string; readonly password: string; readonly remember?: boolean }
   /** Store a credential. With `token`, it is text copied from the browser, in which the cookie or token is found. */
   | { readonly kind: 'oj-credential-set'; readonly id: string; readonly value: string; readonly token?: boolean }
   | { readonly kind: 'oj-credential-clear'; readonly id: string }
+  /** Delete the remembered passwords that sit in a keyring that is not encrypted. */
+  | { readonly kind: 'oj-exposed-clear' }
   | {
     readonly kind: 'publish'
     readonly dir: string
     readonly profileId: string
+    /** Put the problem into this team; only where {@link hasTeams}. */
+    readonly team?: TeamRef
     /** Overrides the problem id of `spec.json`. */
     readonly pid?: string
     /** Create the problem hidden/private; anything but `false` counts as true. */
@@ -1348,11 +1517,14 @@ export type WorkbenchAction =
     /** Only show the plan; anything but `false` counts as true. */
     readonly dryRun?: boolean
   }
+  /** Ids for problems that are new on an OJ. Reads the ids the OJ already has when the connection is signed in; changes nothing. */
+  | { readonly kind: 'oj-next-ids'; readonly profileId: string; readonly team?: TeamRef; readonly dirs: readonly string[] }
   /** Fetch a published problem (not on SyncOJ) and compare it with the local one; changes nothing. */
   | {
     readonly kind: 'oj-compare'
     readonly dir: string
     readonly profileId: string
+    readonly team?: TeamRef
     /** Overrides the problem id of `spec.json`; required for UOJ, which assigns its own. */
     readonly pid?: string
   }
@@ -1361,12 +1533,15 @@ export type WorkbenchAction =
     readonly kind: 'oj-update'
     readonly dir: string
     readonly profileId: string
+    readonly team?: TeamRef
     readonly pid?: string
     /** {@link OjComparison.fingerprint} of the differences the user confirmed. */
     readonly expect: string
     /** Also delete test data files that only the OJ has. */
     readonly deleteExtra?: boolean
   }
+  /** List the teams that the account can publish to. */
+  | { readonly kind: 'oj-teams'; readonly id: string }
   /** List the contests of a SyncOJ server. */
   | { readonly kind: 'syncoj-contests'; readonly id: string }
   | {
@@ -1408,12 +1583,16 @@ export type WorkbenchAction =
     readonly kind: 'contest-publish'
     readonly id: string
     readonly profileId: string
+    /** Create the contest in this team, from its own problems and the public ones. */
+    readonly team?: TeamRef
     /** Local start time, `YYYY-MM-DDTHH:mm`. */
     readonly start: string
     readonly durationHours: number
     readonly rule: ContestRule
     /** Problem ids on the OJ in contest order; empty uses the ids they were published with, then the `pid` of each `spec.json`. */
     readonly pids?: readonly string[]
+    /** Hydro only: open the contest to these user groups of the domain; empty for everyone there. */
+    readonly groups?: readonly string[]
     /** Only `false` contacts the OJ. */
     readonly dryRun?: boolean
   }
@@ -1427,28 +1606,9 @@ export type WorkbenchAction =
     readonly profileId?: string
     /** Address or id of the contest on the OJ. */
     readonly contest?: string
-    /** Also save the scores of every contestant for the analysis of several contests; absent saves no personal data. */
-    readonly keep?: {
-      /** Whose user names a score table holds: id of an OJ connection, or `table`. */
-      readonly source?: string
-      /** Column of the user name in a score table; found by its name when absent. */
-      readonly account?: string
-    }
   }
-  /** Delete the saved scores of one contest, or without `id` all of them and every student. */
-  | { readonly kind: 'scores-delete'; readonly id?: string }
-  | { readonly kind: 'scores-date'; readonly id: string; /** `YYYY-MM-DD`. */ readonly date: string }
-  | { readonly kind: 'people-rename'; readonly id: string; readonly name: string }
-  /** Two entries are one student. */
-  | { readonly kind: 'people-merge'; readonly ids: readonly [string, string] }
-  /** Stop suggesting that two entries are one student. */
-  | { readonly kind: 'people-distinct'; readonly ids: readonly [string, string] }
-  /** Every account of a student becomes an entry of its own again. */
-  | { readonly kind: 'people-split'; readonly id: string }
-  /** CSV with a name column and one column of user names for each source. */
-  | { readonly kind: 'people-import'; readonly text: string }
-  | { readonly kind: 'env-install'; readonly agent: AgentId; readonly scope: EnvironmentScope }
-  | { readonly kind: 'env-uninstall'; readonly agent: AgentId; readonly scope: EnvironmentScope }
+  | { readonly kind: 'env-install'; readonly agent: EnvironmentEntry['agent']; readonly scope: EnvironmentScope }
+  | { readonly kind: 'env-uninstall'; readonly agent: EnvironmentEntry['agent']; readonly scope: EnvironmentScope }
   /** Turn the workbench root into a git repository. */
   | { readonly kind: 'git-init' }
   /** Save a version of one problem, or of every changed problem without `dir`. */
@@ -1472,6 +1632,14 @@ export type WorkbenchAction =
     /** {@link GitPushPlan.ignored} the user confirmed; refused when there are more. */
     readonly ignored?: number
   }
+  /** Use another remote address, or none when `url` is empty. Without `confirm` nothing changes and the check is returned. */
+  | { readonly kind: 'git-remote'; readonly url: string; readonly confirm?: boolean }
+  /** Keep the versions in another directory, or in `.git` again when `path` is empty; problems stay where they are. */
+  | { readonly kind: 'git-move'; readonly path: string }
+  /** Keep a second copy of the versions in this directory and bring it up to date; an empty `path` stops doing so. */
+  | { readonly kind: 'git-copy'; readonly path: string }
+  /** Copy problems and versions to a new workbench root. The old directory is kept. */
+  | { readonly kind: 'git-relocate'; readonly path: string }
   /** Send an instruction to an agent that is already open. */
   | {
     readonly kind: 'inbox-send'
@@ -1487,8 +1655,16 @@ export type WorkbenchAction =
   /** Withdraw an instruction nobody took yet, or drop the record of another one. */
   | { readonly kind: 'inbox-remove'; readonly id: string }
   | { readonly kind: 'inbox-confirm'; readonly confirm: boolean }
+  /** Write suggested changes. Each comes with the texts the user saw, so that nothing else is written. */
+  | { readonly kind: 'proposal-apply'; readonly id: string; readonly items: readonly Pick<ProposalItem, 'key' | 'before' | 'after' | 'details'>[] }
+  /** Correct one suggestion before confirming it; `data` has the form of {@link ProposalItem.data}. */
+  | { readonly kind: 'proposal-edit'; readonly id: string; readonly key: string; readonly data: Readonly<Record<string, unknown>> }
+  /** Drop suggested changes; without `keys` the whole hand-in. */
+  | { readonly kind: 'proposal-dismiss'; readonly id: string; readonly keys?: readonly string[] }
   | { readonly kind: 'update-check' }
   | { readonly kind: 'update-install' }
+  | { readonly kind: 'update-restart' }
+  | { readonly kind: 'update-later' }
   | { readonly kind: 'update-settings'; readonly settings: Partial<UpdateSettings> }
 
 /** Payload of a successful `/action` response. */
@@ -1510,6 +1686,8 @@ export interface ActionOutcome {
   readonly imported?: readonly string[]
   /** Answer of `contest-pick`, one entry per group. */
   readonly picked?: readonly PickedGroup[]
+  /** Answer of `oj-teams`. */
+  readonly teams?: readonly OjTeam[]
   /** Answer of `syncoj-contests`. */
   readonly contests?: readonly SyncojContest[]
   /** Answer of a `syncoj-publish` dry run. */
@@ -1526,12 +1704,14 @@ export interface ActionOutcome {
   readonly similar?: SimilarReport
   /** Answer of `review`. */
   readonly review?: ReviewState
+  /** Answer of `oj-next-ids`. */
+  readonly nextIds?: NextIds
   /** Answer of `oj-compare`. */
   readonly comparison?: OjComparison
-  /** Answer of the `scores-` and `people-` actions. */
-  readonly scores?: ScoreBook
   /** Answer of `git-push` without `accept`. */
   readonly push?: GitPushPlan
+  /** Answer of `git-remote` without `confirm`. */
+  readonly remote?: GitRemoteCheck
   /** Answer of the `inbox-` actions. */
   readonly inbox?: InboxState
   /** Answer of `inbox-send` with `direct`: the text for the conversation. */

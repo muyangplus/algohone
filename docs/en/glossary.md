@@ -6,6 +6,8 @@ This page explains names used throughout the documentation and the panel. The Ch
 
 | Name | Meaning |
 |---|---|
+| Workbench (工作台) | AlgoHone itself: the skill, the MCP server, and the panel |
+| Panel (面板) | The management interface opened in a browser or inside an agent, in full 管理面板, see [Panel](panel.md) |
 | Workbench root (工作台根目录) | The directory that holds all your problems. The panel and commands only handle problems inside it |
 | Problem directory (题目目录) | A directory with a `spec.json`, one per problem, see [Problem directory](authoring.md#problem-directory) |
 | Package (题目包) | A zip built for a particular judge, see [Packaging](publishing.md#packaging) |
@@ -21,7 +23,7 @@ This page explains names used throughout the documentation and the panel. The Ch
 |---|---|
 | Model solution (标程) | A correct solution within the time limit, stored in `std/`. The answers are generated with it |
 | Brute-force solution (暴力解法) | A solution that is certainly correct but slow. Its file name starts with `brute`, and it is used for stress testing |
-| Wrong solution (错误解法, 错解) | A solution that is deliberately wrong or slow. Its file name starts with `wrong`, and it is used to measure how strong the data is |
+| Wrong solution (错误解法) | A solution that is deliberately wrong or slow. Its file name starts with `wrong`, and it is used to measure how strong the data is |
 | Generator (生成器) | A program that generates test inputs, see [Regenerate data](checking.md#regenerate-data) |
 | Validator (校验程序) | A program that checks whether inputs follow the format and ranges, namely `validator.cpp` |
 | checker | A program that decides whether an output is correct, for problems with more than one valid answer |
@@ -50,8 +52,11 @@ This page explains names used throughout the documentation and the panel. The Ch
 | Connection (连接) | The address and account of a judge, managed in the OJ tab of the panel. It contains no password |
 | Credential name (凭据名) | The name of the environment variable that holds a password, cookie, or token, for example `HYDRO_PASSWORD` |
 | Dry run (预演) | Lists the planned operations without changing problems or contests on the judge. In scripts it is `--dry-run` |
+| Login state (登录状态) | The cookie or token obtained by logging in. Log in again after it expires |
 | Compare (核对) | Fetch the online problem and compare it with the local one, see [Check after publishing](publishing.md#check-after-publishing) |
 | Contest plan (比赛计划) | A contest saved in the panel, with the order of problems and the text on the paper, see [Contests](contests.md) |
+| Team (团队) | A group of HOJ users that can have problems and contests open only to its members, see [Publish to a team](publishing.md#publish-to-a-team) |
+| Domain (域) | A separate space in Hydro with its own problems, contests, and members, see [Publish to a Hydro domain](publishing.md#publish-to-a-hydro-domain) |
 | Session (场次) | What SyncOJ calls a contest |
 | Template preset (模板预设) | A set of defaults for new problems and contests, see [Template presets](presets.md) |
 | Contest series (赛事系列) | NOI series, ICPC / CCPC, IOI, or custom. It decides the defaults of the template presets, see [Contest series](presets.md#contest-series) |

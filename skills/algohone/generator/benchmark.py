@@ -14,7 +14,7 @@ benchmark.py —— 决定本机评测时怎样判断超时，并衡量本机快
     在时限的 1.2 倍以内跑完的可以重测，有一次没有超过时限就算通过；
     到 1.2 倍还没有跑完就强制结束，判为超时，不重测。倍数可以修改，只决定强制结束的时间与重测的范围，不放宽时限。
 用时怎样算有两种：
-    没有标准环境（缺省）：用本机实测的用时，不按本机快慢换算。
+    没有标准环境（默认）：用本机实测的用时，不按本机快慢换算。
     设置了标准环境：把本机用时换算成标准环境上的用时，再按同样的规则判断。本机比标准环境快时不收紧。
         换算用时 = 本机用时 × 标准环境跑一轮的用时 / 本机此刻跑一轮的用时
 标准环境是正式评测的机器：把 benchmark.cpp 当作普通程序提交到 OJ（没有输入，时限设为 10 秒），
@@ -126,7 +126,7 @@ def rules():
 
 
 def rule_text():
-    extra = {"strict": "", "wide": "；不该超时的解法，时限放宽到 %g 倍" % wide_factor(), "accept": "；不该超时的错解与暴力超时只提醒"}[on_timeout()]
+    extra = {"strict": "", "wide": "；不该超时的解法，时限放宽到 %g 倍" % wide_factor(), "accept": "；不该超时的错误解法与暴力解法超时只提醒"}[on_timeout()]
     stop = "，到 %g 倍强制结束" % limit_factor()
     if reference_ms():
         return "用时按标准环境换算后超过时限算超时" + stop + extra
@@ -280,7 +280,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--set-reference", type=float, metavar="毫秒", help="benchmark.cpp 在你的 OJ 上的用时")
     group.add_argument("--reset", action="store_true", help="清除标准环境")
-    group.add_argument("--limit-factor", type=float, metavar="倍数", help="用到时限的多少倍就强制结束，缺省 1.2；在这之内跑完的可以重测")
+    group.add_argument("--limit-factor", type=float, metavar="倍数", help="用到时限的多少倍就强制结束，默认 1.2；在这之内跑完的可以重测")
     args = parser.parse_args()
     if args.reset:
         _write(settings_path(), {**_read(settings_path()), "referenceMs": None})

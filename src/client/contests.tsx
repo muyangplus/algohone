@@ -6,8 +6,8 @@
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { CONTEST_RULES } from '../api/contract.js'
-import type { ContestEntry, ContestRule, OjKind, ProblemEntry, WorkbenchAction, WorkbenchState } from '../api/contract.js'
+import { CONTEST_RULES, isPublishedAt } from '../api/contract.js'
+import type { ContestEntry, ContestRule, OjKind, ProblemEntry, TeamRef, WorkbenchAction, WorkbenchState } from '../api/contract.js'
 import { contestsByProblem, nextContestId } from '../api/pick.js'
 import { AnalysisSection } from './analysis.js'
 import { PublishMissing } from './contest-problems.js'
@@ -15,16 +15,14 @@ import { CredentialForm } from './credential.js'
 import { nextStep, problemStatus, progressOf, STEP_LINKS } from './flow.js'
 import { BoxIcon, DownloadIcon, PlusIcon, TrashIcon, UploadIcon } from './icons.js'
 import { DetailHead, Segments, SplitView, useTicks } from './layout.js'
-import { MultiPage, ViewSwitch } from './multi.js'
-import type { ContestsView } from './multi.js'
 import { PickForm, problemFacts } from './pick.js'
-import type { PickStart } from './pick.js'
 import { presetOf, RULE_LABELS } from './presets.js'
 import { ProfilePicker } from './publish.js'
 import { contestStatus, formatTime, splitName } from './shared.js'
 import type { RunAction } from './shared.js'
 import { SyncojForm } from './syncoj.js'
 import { useTopics } from './tags.js'
+import { TeamPicker, usedTeams } from './team.js'
 
 /** Contest draft kept while the new-contest form is open. */
 interface ContestDraft {
@@ -71,7 +69,7 @@ function ContestBar(props: { readonly picked: readonly ContestEntry[]; readonly 
       {!asked ? null : (
         <div className="aho-dock-window">
           <h3>删除 {picked.length} 场比赛？</h3>
-          <p className="aho-hint aho-warn">会删除方案、赛后分析与保存的成绩，不能撤回。题目与 OJ 上的比赛不受影响。</p>
+          <p className="aho-hint aho-warn">会删除方案与赛后分析，不能撤回。题目与 OJ 上的比赛不受影响。</p>
           <p>{picked.map((contest) => contest.title).join('、')}</p>
           <div className="aho-row">
             <button type="button" className="aho-btn danger is-confirm" disabled={disabled} onClick={() => void remove()}>确认删除 {picked.length} 场</button>
@@ -100,12 +98,15 @@ function ContestPublishForm(props: {
   const { contest, disabled } = props
   const { profiles, activeProfileId } = props.state.oj
   const [profileId, setProfileId] = useState(activeProfileId || (profiles[0]?.id ?? ''))
+  // Null until the user picks one: then it is the team that holds the problems, if any.
+  const [chosen, setChosen] = useState<{ readonly team: TeamRef | undefined } | null>(null)
   const [start, setStart] = useState('')
   const preset = presetOf(props.state, contest.preset)
   const [hours, setHours] = useState(String(preset.rules.hours))
   // Null until the user picks one, so that a connection with few rules does not decide for the next connection.
   const [picked, setPicked] = useState<ContestRule | null>(null)
   const [pids, setPids] = useState('')
+  const [groups, setGroups] = useState('')
   // The plan can be edited after a preview, so the preview is tied to the version it saw.
   const [previewed, setPreviewed] = useState<string | null>(null)
   const profile = profiles.find((entry) => entry.id === profileId)
@@ -118,6 +119,9 @@ function ContestPublishForm(props: {
       </div>
     )
   }
+  const members = props.state.problems.filter((entry) => contest.problems.includes(entry.name))
+    .sort((a, b) => contest.problems.indexOf(a.name) - contest.problems.indexOf(b.name))
+  const team = chosen === null ? usedTeams(members, profile).find(({ id }) => members.every((problem) => problem.publications.some((entry) => isPublishedAt(entry, profile, { id, name: '' })))) : chosen.team
   const rule = defaultRule(profile.kind, picked ?? preset.rules.contest)
   const configured = props.state.credentials[profile.id]?.configured === true
   const ready = previewed === contest.updatedAt
@@ -126,9 +130,11 @@ function ContestPublishForm(props: {
     kind: 'contest-publish',
     id: contest.id,
     profileId: profile.id,
+    ...(team === undefined ? {} : { team }),
     start,
     durationHours: Number(hours),
     rule,
+    ...(profile.kind === 'hydro' ? { groups: groups.split(/[,，]/).map((entry) => entry.trim()).filter((entry) => entry !== '') } : {}),
     pids: pids.split(/[\s,，、]+/).filter((entry) => entry !== ''),
     dryRun,
   })
@@ -138,9 +144,16 @@ function ContestPublishForm(props: {
   }
   const selectProfile = (id: string): void => {
     setProfileId(id)
+    setChosen(null)
+    setGroups('')
     setPreviewed(null)
   }
-  const picker = <ProfilePicker profiles={profiles} value={profile.id} disabled={disabled} onChange={selectProfile} />
+  const picker = (
+    <>
+      <ProfilePicker profiles={profiles} value={profile.id} disabled={disabled} onChange={selectProfile} />
+      <TeamPicker profile={profile} problems={props.state.problems} value={team} configured={configured} disabled={disabled} run={props.run} onChange={(next) => { setChosen({ team: next }); setGroups(''); setPreviewed(null) }} />
+    </>
+  )
 
   if (profile.kind === 'syncoj') {
     return (
@@ -157,12 +170,9 @@ function ContestPublishForm(props: {
     )
   }
 
-  const members = props.state.problems.filter((entry) => contest.problems.includes(entry.name))
-    .sort((a, b) => contest.problems.indexOf(a.name) - contest.problems.indexOf(b.name))
-
   return (
     <>
-      <PublishMissing key={`${profile.id} ${contest.id} ${contest.updatedAt}`} profile={profile} problems={members} configured={configured} disabled={disabled} run={props.run} />
+      <PublishMissing key={`${profile.id} ${team?.id ?? ''} ${contest.id} ${contest.updatedAt}`} profile={profile} team={team} problems={members} configured={configured} disabled={disabled} run={props.run} />
       <div className="aho-fields">
         {picker}
         <label className="aho-field">
@@ -183,6 +193,12 @@ function ContestPublishForm(props: {
           <span>题目编号（按上面的顺序）</span>
           <input className="aho-input" value={pids} disabled={disabled} onChange={change(setPids)} placeholder={profile.kind === 'uoj' ? '使用发布时 UOJ 分配的编号' : '使用发布时的编号或 spec.json 中的 pid'} />
         </label>
+        {profile.kind === 'hydro' ? (
+          <label className="aho-field">
+            <span>只对用户组开放</span>
+            <input className="aho-input" value={groups} disabled={disabled} onChange={change(setGroups)} placeholder="留空则域内所有人，多个用逗号分开" />
+          </label>
+        ) : null}
         <button
           type="button"
           className="aho-btn"
@@ -208,6 +224,7 @@ function ContestPublishForm(props: {
         {configured ? '题目要先发布到这个 OJ。先预演核对，再确认创建，预演不会发送任何内容。' : '此连接还没有登录：可以先预演，在下面登录后再创建。'}
         {`赛制默认取自模板预设「${preset.name}」。`}
         {CONTEST_HINTS[profile.kind]}
+        {team === undefined ? '' : profile.kind === 'hydro' ? `比赛建在域「${team.name}」中，题目只从这个域中查找。` : `只有「${team.name}」的成员能参加，题目从这个团队和全站公开的题目中查找。`}
       </p>
       {rule === 'acm' ? <PartialScoreWarning names={contest.problems} problems={props.state.problems} reason=" ACM 赛制" /> : null}
       {configured ? null : <CredentialForm profile={profile} disabled={disabled} run={props.run} />}
@@ -227,8 +244,6 @@ export function ContestsTab(props: {
   const problems = props.state.problems ?? []
   const { profiles } = props.state.oj
   const [draft, setDraft] = useState<ContestDraft | null>(null)
-  const [view, setView] = useState<ContestsView>('plans')
-  const [pickStart, setPickStart] = useState<PickStart | undefined>(undefined)
   const [editing, setEditing] = useState(false)
   const [contestId, setContestId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -242,9 +257,7 @@ export function ContestsTab(props: {
     return () => clearTimeout(timer)
   }, [pendingDelete])
 
-  const openNew = (start?: PickStart): void => {
-    setPickStart(start)
-    setView('plans')
+  const openNew = (): void => {
     setDraft({ id: nextContestId(contests), title: '', problems: [], preset: '', subtitle: '', level: '', time: '' })
     setEditing(false)
     setFormError(null)
@@ -368,14 +381,13 @@ export function ContestsTab(props: {
               topics={topics}
               disabled={disabled}
               run={props.run}
-              start={editing ? undefined : pickStart}
               onPick={(names) => setDraft((current) => (current === null ? current : { ...current, problems: [...names] }))}
             />
           )}
           {draft.problems.length === 0 ? null : (
             <div className="aho-field">
               <span>已选 {draft.problems.length} 道，按出场顺序</span>
-              <ol className="aho-rows">
+              <ol className="aho-rows is-chosen">
                 {draft.problems.map((name, index) => (
                   <li key={name}>
                     <strong title={name}>{index + 1}. {splitName(name).title}</strong>
@@ -423,24 +435,11 @@ export function ContestsTab(props: {
         <div className="aho-placeholder">
           <h2>还没有比赛方案</h2>
           <p>把若干题目组合成一个方案，之后可以一键重新构建。</p>
-          <button type="button" className="aho-btn primary" onClick={() => openNew()} disabled={disabled}>
+          <button type="button" className="aho-btn primary" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新建比赛
           </button>
         </div>
       </div>
-    )
-  }
-
-  if (view === 'multi' && form === null) {
-    return (
-      <MultiPage
-        state={props.state}
-        disabled={disabled}
-        run={props.run}
-        onView={setView}
-        onPick={openNew}
-        onOpenContest={(id) => { setContestId(id); setView('plans') }}
-      />
     )
   }
 
@@ -461,8 +460,7 @@ export function ContestsTab(props: {
       onBack={() => setDraft(null)}
       top={(
         <div className="aho-list-top">
-          <ViewSwitch view="plans" onChange={(next) => { setDraft(null); setView(next) }} />
-          <button type="button" className="aho-btn" onClick={() => openNew()} disabled={disabled}>
+          <button type="button" className="aho-btn" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新建比赛
           </button>
         </div>

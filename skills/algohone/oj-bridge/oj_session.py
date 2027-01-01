@@ -7,11 +7,16 @@ oj_session.py —— DOMjudge、QDUOJ 与 UOJ 客户端共用的 HTTP 会话（�
 """
 
 import json
+import os
 import re
+import sys
 import uuid
 from http.client import HTTPException
 from http.cookiejar import Cookie, CookieJar, eff_request_host
 from urllib import error, parse, request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
+from net_route import failure  # noqa: E402
 
 USER_AGENT = "algohone-oj-bridge/0.1"
 UPLOAD_TIMEOUT = 600
@@ -89,9 +94,9 @@ class Session:
                 with err:
                     return Reply(err.code, err.headers, err.read())
             except (HTTPException, OSError) as broken:
-                raise self._broken(method, broken) from None
+                raise self._broken(method, failure(broken, url)) from None
         except (error.URLError, HTTPException, OSError) as err:
-            raise self._broken(method, getattr(err, "reason", err)) from None
+            raise self._broken(method, failure(err, url)) from None
 
     def _broken(self, method, reason):
         hint = "" if method == "GET" else "。请求可能已经生效，重试前请先到 %s 核对" % self.label
@@ -108,6 +113,30 @@ class Session:
         if reply.status >= 400:
             return OjError("%s 返回 HTTP %d" % (self.label, reply.status))
         return OjError("返回的内容不是 %s 的接口数据，请确认连接地址" % self.label)
+
+
+COMPILE_FAILED = {}      # 编译失败，每个测试点都算没有通过
+
+
+class Board:
+    """一场比赛的成绩。
+
+    problems 是 [{label, title, full}]；rows 是 [{scores, judged}]，都按题目排列。
+    得分为 None 表示没有提交，"unknown" 表示还没有评测完。judged 是取逐点结果用的记录，没有时为 None。
+    cases(记录) 返回 {(子任务, 序号): 1 通过 / 0 未通过 / -1 未运行}，没有逐点信息时为 None；names(题目序号) 是测试点的名称。
+    """
+
+    def __init__(self, title, date, problems, rows, cases, names=None, warnings=()):
+        self.title, self.date, self.problems, self.rows = title, date, problems, rows
+        self.cases, self.names, self.warnings = cases, names or [{} for _ in problems], list(warnings)
+
+
+def contest_number(text):
+    """比赛网址或 id 中的数字 id。"""
+    match = re.search(r"(?:^|/contest/)(\d+)(?:[/?#]|$)", text.strip())
+    if not match:
+        raise OjError("请填写比赛页面的网址，或网址中的比赛 id")
+    return int(match.group(1))
 
 
 def multipart(form, files):

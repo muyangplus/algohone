@@ -12,11 +12,12 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactElement, ReactNode } from 'react'
 
-import type { PublishJob, WorkbenchState } from '../api/contract.js'
+import type { CodeTheme, PublishJob, WorkbenchState } from '../api/contract.js'
 import { BatchJobBar, isActive, useBatch } from './batch.js'
 import { fetchPublishJob, fetchState, importPackage, runAction } from './api.js'
 import { ContestsTab } from './contests.js'
 import { EnvironmentsTab, isConnected } from './environments.js'
+import { outputPrompt } from './flow.js'
 import { GitPage, useGit } from './git.js'
 import { Guide } from './guide.js'
 import { HelpTab } from './help.js'
@@ -30,11 +31,15 @@ import { OverviewTab } from './overview.js'
 import { PresetsTab } from './presets.js'
 import { ProblemsTab, viewOf } from './problems.js'
 import type { ProblemView } from './problems.js'
+import { Proposals } from './proposals.js'
+import { RememberBlocked } from './credential.js'
 import { SendProvider } from './send.js'
+import { CodeColors } from './code.js'
 import { toMessage } from './shared.js'
 import type { RunAction, TabKey } from './shared.js'
 import { STYLES } from './styles.js'
 import { UpdateTab } from './update.js'
+import { UpdatePrompt } from './update-prompt.js'
 
 /** Panel identity shared with the sidebar row key. */
 export const WORKBENCH_PANEL_ID = 'algohone'
@@ -152,6 +157,7 @@ function Workbench(): ReactElement {
   const [connecting, setConnecting] = useState<TabKey | null>(null)
   const refreshedAt = useRef(0)
   const [guiding, setGuiding] = useState(false)
+  const [updating, setUpdating] = useState(false)
   // Opens by itself once, on a computer that has not used the workbench.
   const welcomed = useRef(false)
   const guideStatus = state?.guide.status
@@ -219,7 +225,7 @@ function Workbench(): ReactElement {
   const run = useCallback<RunAction>(async (key, title, action, onOutcome) => {
     const problem = 'dir' in action && action.dir !== undefined ? { problem: action.dir } : {}
     // The preview shows a changed statement at once, and scrolling to a log would hide the checkboxes.
-    const quiet = ['statement-save', 'batch-stop', 'batch-view', 'batch-jobs'].includes(action.kind) || /^(?:scores|people)-/.test(action.kind)
+    const quiet = ['statement-save', 'batch-stop', 'batch-view', 'knowledge-view', 'batch-jobs'].includes(action.kind) || /^proposal-/.test(action.kind)
     setBusy(key)
     setLog(quiet || action.kind.startsWith('batch-') ? null : { title, tone: 'running', ...problem })
     try {
@@ -249,6 +255,7 @@ function Workbench(): ReactElement {
         message: outcome.message,
         command: outcome.command,
         ...problem,
+        ...promptOf({ kind: action.kind, title, ok: outcome.ok, message: outcome.message, command: outcome.command, ...problem }),
       })
       if (outcome.state !== undefined) {
         setState(outcome.state)
@@ -295,10 +302,21 @@ function Workbench(): ReactElement {
     const { ok, message, command, imported = [], state: next } = result.value
     if (next !== undefined) setState(next)
     if (imported[0] !== undefined) setProblemName(imported[0])
-    setLog({ title, tone: ok ? 'ok' : 'error', message, command })
+    setLog({ title, tone: ok ? 'ok' : 'error', message, command, ...promptOf({ kind: 'import', title, ok, message, command, imported }) })
   }, [])
 
   const git = useGit(state, busy !== null)
+  // Shown at once; the state follows when the command is done.
+  const [pickedTheme, setPickedTheme] = useState<CodeTheme | null>(null)
+  const codeTheme = pickedTheme ?? state?.codeTheme ?? 'blue'
+  const colors = useMemo(() => ({
+    theme: codeTheme,
+    disabled: busy !== null,
+    choose: (theme: CodeTheme): void => {
+      setPickedTheme(theme)
+      void run('code-theme', '更换代码配色', { kind: 'code-theme', theme }).then((ok) => { if (!ok) setPickedTheme(null) })
+    },
+  }), [codeTheme, busy, run])
 
   const counts = useMemo<Counts>(() => ({
     problems: state?.problems?.length ?? 0,
@@ -393,7 +411,7 @@ function Workbench(): ReactElement {
   } else if (tab === 'environments') {
     body = <EnvironmentsTab state={state} busy={busy} run={run} />
   } else if (tab === 'update') {
-    body = <UpdateTab state={state} busy={busy} run={run} />
+    body = <UpdateTab state={state} busy={busy} run={run} onUpdate={() => setUpdating(true)} />
   } else if (tab === 'help') {
     body = <HelpTab state={state} onGuide={() => setGuiding(true)} />
   } else {
@@ -412,9 +430,9 @@ function Workbench(): ReactElement {
   }
 
   return (
-    <section className="aho" data-aho-view="">
+    <section className="aho" data-aho-view="" data-aho-code={colors.theme}>
       <style>{STYLES}</style>
-      <SendProvider state={state} onFinished={refresh}>
+      <RememberBlocked.Provider value={state?.rememberProblem ?? null}><CodeColors.Provider value={colors}><SendProvider state={state} onFinished={refresh}>
         <div className="aho-shell">
           <header className="aho-head">
             <h1 className="aho-title">算砚 AlgoHone</h1>
@@ -452,6 +470,13 @@ function Workbench(): ReactElement {
                   <button type="button" className="aho-btn" onClick={() => void refresh()}>重试</button>
                 </div>
               ) : null}
+              {state === null || !(state.exposedPasswords > 0) || (tab !== 'overview' && tab !== 'oj') ? null : (
+                <div className="aho-banner is-warn is-top" role="alert">
+                  <span>有 {state.exposedPasswords} 个记住的 OJ 密码存在没有加密的钥匙串里，能读取你文件的程序可以直接看到。请清除，给钥匙串设置密码后再重新登录。</span>
+                  <button type="button" className="aho-btn" disabled={busy !== null} onClick={() => void run('oj-exposed', '清除未加密的密码', { kind: 'oj-exposed-clear' })}>清除这些密码</button>
+                </div>
+              )}
+              {state === null ? null : <Proposals state={state} disabled={busy !== null} run={run} />}
               {body}
             </div>
             {inlineLog ? null : logPanel}
@@ -460,6 +485,7 @@ function Workbench(): ReactElement {
             )}
           </div>
         </div>
+        {state === null ? null : <UpdatePrompt update={state.update} host={state.host} busy={busy !== null} open={updating} onOpen={() => setUpdating(true)} onClose={() => setUpdating(false)} onState={setState} />}
         {!guiding || state === null ? null : (
           <Guide
             state={state}
@@ -472,9 +498,15 @@ function Workbench(): ReactElement {
             }}
           />
         )}
-      </SendProvider>
+      </SendProvider></CodeColors.Provider></RememberBlocked.Provider>
     </section>
   )
+}
+
+/** The instruction of a log entry, when its result needs work. */
+function promptOf(entry: Parameters<typeof outputPrompt>[0]): Pick<LogEntry, 'prompt'> {
+  const prompt = outputPrompt(entry)
+  return prompt === undefined ? {} : { prompt }
 }
 
 /** Tab badge for the data tabs. */

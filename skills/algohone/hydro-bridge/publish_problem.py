@@ -37,8 +37,12 @@ import tempfile
 import time
 import zipfile
 
-from hydro_api import HydroClient, HydroError
+from hydro_api import HydroClient, HydroError, locate
 from remote_problem import examine, problem_diff, split_top_level  # 同时把 generator/ 加入模块路径
+import oj_languages
+import spec_support
+from build_package import load_spec
+from solutions import main_std
 from spec_support import ZIP_LEVEL, run_captured
 
 GENERATOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator")
@@ -112,6 +116,15 @@ def connect(args):
     return oj
 
 
+def print_domains(oj):
+    oj.check_access("home/domain")
+    domains = [row for row in oj.list_domains() if row["id"] != oj.domain]
+    print("[teams] " + json.dumps(domains, ensure_ascii=False))
+    for row in domains:
+        print(f"[info] {row['id']}: {row['name']}")
+    print(f"[ok] 除了 {oj.domain}，还有 {len(domains)} 个可以建题的域" if domains else f"[ok] 除了 {oj.domain}，没有可以建题的域，需要加入域并有创建题目的权限")
+
+
 def wait_for_problem(oj, pid):
     deadline = time.monotonic() + IMPORT_TIMEOUT
     while True:
@@ -139,12 +152,36 @@ def package_problem(args, tmp, overrides):
     source = args.zip_path
     if args.problem_dir:
         source = os.path.join(tmp, "source.zip")
-        built = run_captured([sys.executable, os.path.join(GENERATOR, "build_package.py"), args.problem_dir, "--out", source])
+        command = [sys.executable, os.path.join(GENERATOR, "build_package.py"), args.problem_dir, "--out", source]
+        if args.languages:
+            command += ["--languages", json.dumps({"submit": args.languages.submit, "ids": args.languages.ids})]
+        built = run_captured(command)
         if built.returncode != 0:
             sys.exit(f"[error] 打包失败\n{built.stdout}{built.stderr}".rstrip())
     package = os.path.join(tmp, "problem.zip")
     title, pid = prepare_package(source, package, overrides)
     return package, title, pid
+
+
+def plan_languages(args):
+    """显示并返回新题目允许提交的语言；没有语言映射时为空，由 Hydro 决定。"""
+    if not args.languages:
+        return []
+    std = main_std(args.problem_dir)
+    options = spec_support.resolve_compile(load_spec(args.problem_dir))
+    allowed = args.languages.allowed(std)
+    print("[plan] 允许提交: %s" % ("、".join(allowed) or "不限制"))
+    expected = {"O0": "", "O2": "o2"}.get(options.optimize)
+    for note in args.languages.notes(allowed, std, options, None if expected is None else "cc.cc" + options.standard[-2:] + expected):
+        print("[warn] " + note)
+    return allowed
+
+
+def check_languages(oj, allowed):
+    """Hydro 不检查 langs 中的编号，写错时选手会无法提交，所以在导入之前核对。"""
+    gone = oj_languages.missing(allowed, oj.list_languages())
+    if gone:
+        sys.exit("[error] Hydro 上没有这些语言，未发布: %s。请重新读取语言列表，修改映射" % "、".join(gone))
 
 
 def publish(args, tmp):
@@ -159,7 +196,8 @@ def publish(args, tmp):
     if pid and not re.fullmatch(r"(?:[A-Za-z0-9]{1,10}-)?[A-Za-z][A-Za-z0-9]*", pid):
         sys.exit(f"[error] 编号 {pid} 不符合 Hydro 规则：需以字母开头，只含字母与数字")
     print(f"[plan] 题目: {title or '未命名'}  编号={pid or '(自动编号)'}  隐藏={'是' if args.hidden else '以题目包为准'}")
-    print(f"[plan] 目标: {args.base}  题目包 {os.path.getsize(package) / 1024:.0f} KiB")
+    allowed = plan_languages(args)
+    print(f"[plan] 目标: %s  域 %s  题目包 {os.path.getsize(package) / 1024:.0f} KiB" % locate(args.base, args.domain))
     if args.dry_run:
         print("[dry-run] 未发送任何请求")
         return
@@ -168,6 +206,9 @@ def publish(args, tmp):
     oj = connect(args)
     if pid and oj.get_problem(pid):
         sys.exit(f"[error] 编号 {pid} 已存在，未发布。请换一个编号，或用 update_problem.py 更新原题")
+
+    if allowed:
+        check_languages(oj, allowed)
 
     print("[step 3/5] 上传并导入")
     oj.import_problem(wrap_package(package, os.path.join(tmp, "upload.zip")), hidden=args.hidden)
@@ -194,7 +235,7 @@ def add_account_arguments(ap):
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="已有会话 Cookie；建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default="system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；默认为 --base 中的域或 system")
 
 
 def main():
@@ -205,16 +246,23 @@ def main():
     ap.add_argument("--pid", default=None, help="覆盖题目编号")
     ap.add_argument("--title", default=None, help="覆盖标题")
     ap.add_argument("--hidden", action="store_true", help="导入为隐藏题目")
+    oj_languages.add_argument(ap)
     ap.add_argument("--difficulty", type=int, default=0)
     ap.add_argument("--tag", default="", help="逗号分隔标签")
     ap.add_argument("--check-login", action="store_true", help="只确认能否登录，不发布")
     ap.add_argument("--print-login", action="store_true", help="与 --check-login 一起使用，输出登录状态，供面板保存；不要在共享的终端中使用")
+    ap.add_argument("--list-domains", action="store_true", help="列出当前账号可以建题的其他域，不发布")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    if not args.check_login and bool(args.zip_path) == bool(args.problem_dir):
+    if not (args.check_login or args.list_domains) and bool(args.zip_path) == bool(args.problem_dir):
         ap.error("需要题目包路径或 --problem-dir，二选一")
+    if args.languages and not args.problem_dir:
+        ap.error("--languages 需要与 --problem-dir 一起使用")
 
     try:
+        if args.list_domains:
+            print_domains(client(args))
+            return
         if args.check_login:
             oj = connect(args)
             if args.print_login:

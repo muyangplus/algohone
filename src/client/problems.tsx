@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { PACKAGE_LABELS } from '../api/contract.js'
+import { PACKAGE_LABELS, placeName } from '../api/contract.js'
 import type { BatchJob, DifficultyLevel, GitState, OjProfile, PackageKind, ProblemEntry, WorkbenchState } from '../api/contract.js'
 import { chosenTopics, countGroups, indexProblems, matches } from '../api/filter.js'
 import type { IndexedProblem } from '../api/filter.js'
@@ -15,7 +15,7 @@ import { useSavedChecks } from './checks.js'
 import { CreateForm } from './create.js'
 import { DataTools } from './data-tools.js'
 import { FilesView } from './files.js'
-import { agentPrompt, missingFiles, nextStep, problemStatus, progressOf, publicationsOn, STEP_LINKS } from './flow.js'
+import { agentPrompt, editorialPrompt, missingFiles, nextStep, problemStatus, progressOf, publicationsOn, STEP_LINKS } from './flow.js'
 import type { Step } from './flow.js'
 import { changedFiles, GitSection } from './git.js'
 import { BoxIcon, CheckIcon, FolderIcon, PlayIcon, PlusIcon, UploadIcon } from './icons.js'
@@ -334,10 +334,10 @@ function stepText(step: Step, problem: ProblemEntry, profiles: readonly OjProfil
   if (step === 'verify') {
     if (problem.verified === 'failed') return ['下一步：处理没有通过的解法', '不符合预期的解法与原因列在「验题」中，修正后重新验题。']
     if (problem.verified === 'pending') return ['下一步：复测', '上次验题时机器正忙，有的测试点不能确定是否超时。空闲后重新验题，只会重跑这些测试点。']
-    return ['下一步：验题', problem.verified === 'stale' ? '上次验题之后有改动，重新运行一次。' : '运行标程、暴力与全部错解，确认数据能区分它们。']
+    return ['下一步：验题', problem.verified === 'stale' ? '上次验题之后有改动，重新运行一次。' : '运行标程、暴力解法与全部错误解法，确认数据能区分它们。']
   }
   const names = publicationsOn(problem, profiles).filter((entry) => step === 'done' || entry.stale)
-    .map((entry) => profiles.find((profile) => profile.id === entry.profileId)!.name).join('、')
+    .map((entry) => placeName(profiles.find((profile) => profile.id === entry.profileId)!, entry.team)).join('、')
   if (step === 'update') return [`下一步：更新 ${names} 上的题目`, '本地内容与线上可能不同。先核对差异，再确认更新。']
   if (step === 'done') return [`已发布到 ${names}`, '本地没有新的改动。']
   return ['下一步：发布', '先预演核对，再确认发布。也可以导出题目包，自己上传。']
@@ -441,8 +441,11 @@ function ProblemDetail(props: {
                 )
               })}
             </ul>
+            {step === 'write' || missingFiles(problem).length === 0 ? null : (
+              <div className="aho-row"><SendPrompt label={`写 ${problem.name} 的题解`} about={problem.name} text={editorialPrompt(problem)} action="让 agent 写题解" /></div>
+            )}
           </section>
-          <SimilarSection problem={problem} disabled={disabled} />
+          <SimilarSection problem={problem} state={props.state} disabled={disabled} />
         </div>
 
         <div className="aho-view" hidden={view !== 'data'}>

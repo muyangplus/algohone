@@ -1,7 +1,8 @@
-import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, ScoreBook, SimilarReport, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
+import type { ActionOutcome, AnalysisJob, GitDiff, GitState, GitVersion, PanelHost, ProblemEntry, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, SavedCheck, SimilarReport, PanelUpdate, VerifyJob, WorkbenchAction, WorkbenchState, PresetDetail, Topic } from './contract.js';
 import { type CredentialStore } from './credentials.js';
 import { BatchRunner } from './batch.js';
 import { Inbox } from './inbox.js';
+import { ProposalStore } from './proposals.js';
 import { Updater } from './update.js';
 /** Raised for a request the panel got wrong; the route layer maps it to HTTP 400. */
 export declare class BadRequestError extends Error {
@@ -23,6 +24,8 @@ export interface WorkbenchServiceOptions {
     readonly host?: PanelHost;
     /** Where OJ credentials come from; defaults to the process environment. */
     readonly credentials?: CredentialStore;
+    /** Replaces this process with the installed version; absent when the host cannot do that. */
+    readonly restart?: () => void;
 }
 /** Runtime JSON shapes tolerated from disk; anything else falls back to empty. */
 type JsonRecord = Record<string, unknown>;
@@ -62,17 +65,32 @@ export declare class WorkbenchService {
     readonly host: PanelHost;
     /** Self-update of this system; the host decides whether it runs in the background. */
     readonly updater: Updater;
+    /** Open panels and running tasks of every process that uses this data directory. */
+    private readonly running;
+    private readonly restart;
+    private leavePanel;
     /** Instructions from the panel to an agent. */
     readonly inbox: Inbox;
+    /** Changes that agents suggest and the user confirms. */
+    readonly proposals: ProposalStore;
     private readonly environments;
     private readonly history;
-    private readonly scoreStore;
     private readonly credentials;
     /** DOMjudge passwords by {@link tokenName}, in memory only: its sessions end too soon to keep one instead. */
     private readonly passwords;
+    /** Passwords the user asked to remember, by {@link tokenName}. */
+    private readonly vault;
+    /** When a login was last seen working, by {@link tokenName}. */
+    private readonly checkedAt;
+    /** Why a remembered password no longer signs in, by {@link tokenName}; it is not tried again until the next sign-in. */
+    private readonly refused;
+    /** Automatic sign-ins under way, by {@link tokenName}. */
+    private readonly renewals;
     private job;
     /** Settles when the publication in {@link job} has ended. */
     private jobDone;
+    /** Problem ids read from each connection, by {@link tokenName}. */
+    private readonly onlineIds;
     /** Operations on many problems. */
     readonly batch: BatchRunner;
     /** Latest verification of each problem, by path relative to the root. */
@@ -101,6 +119,8 @@ export declare class WorkbenchService {
      * @throws {BadRequestError} when the directory is not a problem or has no readable `problem.md`.
      */
     statement(dir: unknown): Promise<ProblemStatement>;
+    /** Run `generator/statement_parts.py` for one problem. */
+    private analyseStatement;
     /**
      * Files of one problem, for the panel.
      * @param dir - problem directory, absolute or relative to the root.
@@ -113,8 +133,15 @@ export declare class WorkbenchService {
      * @throws {BadRequestError} when it is not a file inside the problem directory.
      */
     fileText(dir: unknown, name: unknown): Promise<ProblemFileText>;
+    /** Source of a program that is submitted to an OJ to measure its speed. */
+    program(name: unknown): Promise<string>;
     /** Choose what the statement of a problem shows. */
     private saveStatement;
+    /**
+     * Refuse names that hide nothing. Names already in `spec.json` may stay: their section may be gone from the
+     * statement, and that must not get in the way of changing the other parts.
+     */
+    private requireStatementParts;
     /** Create the directory and the first files of a problem. */
     private createProblem;
     /**
@@ -146,7 +173,8 @@ export declare class WorkbenchService {
      * @throws {BadRequestError} for an unknown action or a malformed field.
      */
     act(action: WorkbenchAction): Promise<ActionOutcome>;
-    /** Save, restore or push versions; a refusal of git is an answer, not a crash. */
+    private perform;
+    /** Save, restore, push or move versions; a refusal of git is an answer, not a crash. */
     private gitAct;
     private gitAnswer;
     /** Run `tools/check_problem.py` against one problem directory. */
@@ -179,6 +207,21 @@ export declare class WorkbenchService {
     private editProblems;
     /** Run `generator/blind_batch.py export` for some problems. */
     private exportBlind;
+    /**
+     * Change difficulty and tags in the `spec.json` of one problem, leaving the rest as the user formatted it.
+     * @param change - the new values; an omitted difficulty stays.
+     * @param write - false only works out the change.
+     * @returns undefined when nothing changes.
+     */
+    private rewriteFacts;
+    /** Difficulty and tags of one problem, suggested by an agent. */
+    private factProposals;
+    /** Write a change of a tag that is not in the list: first the topic, then the problems. @returns what was done. */
+    private settleTag;
+    /** What to do with tags that are not in the list of topics, suggested by an agent. */
+    private tagProposals;
+    /** Write or drop what an agent suggested. */
+    private decide;
     /** Run `generator/find_similar.py`. It only checks the text; the user submits it to a search site. */
     private similar;
     /** Run `generator/review_problem.py`. An agent does the review; the script gives the instructions and keeps the result. */
@@ -199,6 +242,8 @@ export declare class WorkbenchService {
     private retagDirs;
     /** Write the name of a topic over its aliases in the tags of some problems. @returns the end of a message. */
     private retag;
+    /** Change the tags of some problems and nothing else in their files. @returns the end of a message. */
+    private rewriteTags;
     /** Run one heavy task, refusing a second one. No await before the assignment, so two requests cannot both start. */
     private runAlone;
     /** Run `generator/verify_solutions.py`, keeping its progress and report in {@link verifyJobs}. */
@@ -219,12 +264,23 @@ export declare class WorkbenchService {
     private ojDelete;
     /** Mark one OJ profile as the default; an empty id clears the selection. */
     private ojSetActive;
+    /** Read the languages of an OJ. A map that exists keeps its choices, without languages that are gone. */
+    private ojLanguages;
+    private ojLanguagesSave;
+    private requireMappedProfile;
+    /** Change the languages of a connection, unless it was changed to another server or deleted meanwhile. */
+    private changeLanguages;
     /** Probe one OJ profile with an unauthenticated GET; only the HTTP status is reported. */
     private ojTest;
     /** Sign in with the stored credential and report the account; nothing on the OJ changes. */
     private ojLogin;
     /** Sign in with a password and keep what the OJ hands out for it, so that the password itself is not stored. */
     private ojSignIn;
+    /** Sign in with a password. `login` is what to keep: the password for DOMjudge, a cookie or token for the others. */
+    private exchange;
+    private keepLogin;
+    /** Delete the passwords in an unencrypted keyring, including those of connections that are gone. */
+    private clearExposed;
     /** Store or forget the credential of one OJ profile. */
     private changeCredential;
     /**
@@ -236,6 +292,14 @@ export declare class WorkbenchService {
     private remember;
     /** Problem, connection and script arguments shared by publishing, comparing and updating one problem. */
     private publishTarget;
+    private ojNextIds;
+    /**
+     * Ids for problems that are new on an OJ. With a rule on the connection, all of them follow it.
+     * Otherwise a problem keeps the `pid` of its `spec.json`, and the rest continue the ids found on the OJ.
+     */
+    private numberProblems;
+    /** The problem ids an OJ has, or one team there, without what the OJ puts in front of them. A connection that is not signed in, or a failure, gives none: numbering still works without them. */
+    private readOnlineIds;
     /** Fetch a published problem and compare it with the local one. Nothing on the OJ changes. */
     private ojCompare;
     /**
@@ -243,6 +307,8 @@ export declare class WorkbenchService {
      * when either side is no longer what the confirmed differences were based on.
      */
     private ojUpdate;
+    /** List the teams the account can publish to, so that the panel can offer them. */
+    private ojTeams;
     /** List the contests of a SyncOJ server, so that the panel can offer them. */
     private syncojContests;
     /**
@@ -264,12 +330,6 @@ export declare class WorkbenchService {
     private analysisFile;
     /** Analyze a score table, or the results read from an OJ, with `generator/analyze_contest.py`. */
     private contestAnalyze;
-    /** What the scores of several contests are read with. */
-    private bookContext;
-    /** Saved scores of all contests, with the students they belong to. */
-    scores(): Promise<ScoreBook>;
-    /** Change the saved scores or who the students are. Messages name nobody, because they end up in the log. */
-    private changeScores;
     private failAnalysis;
     /** Problem ids of a contest on the OJ, in contest order. */
     private contestPids;
@@ -295,6 +355,8 @@ export declare class WorkbenchService {
     private contestSolutions;
     /** Connect or disconnect one agent environment. */
     private changeEnvironment;
+    /** Install or remove the DeepSeek Harness plugin; it only exists for the current user. */
+    private changeHarness;
     /** Change whether test cases that time out are judged again. */
     private saveRetest;
     /** Change how local judging decides that a solution is too slow. */
@@ -303,6 +365,12 @@ export declare class WorkbenchService {
     private instruct;
     /** Check for, install, or configure updates of this system. */
     private update;
+    /** Self-update facts for the panel; reads local files only. */
+    updateState(): PanelUpdate;
+    /** Count this process as an open panel, so that updates ask first. Calling it again changes nothing. */
+    openPanel(): () => void;
+    closePanel(): void;
+    private restartPanel;
     /**
      * Walk the root for directories holding `spec.json`.
      * @returns absolute paths, ordered by relative name.
@@ -383,6 +451,12 @@ export declare class WorkbenchService {
     private requireOjProfile;
     /** Resolve the credential of one OJ profile. What was entered in the panel goes before the environment. */
     private requireSecret;
+    /** Whether a login still works. When the OJ cannot be reached the login is not to blame, and the operation itself will report that. */
+    private stillSignedIn;
+    /** Sign in again with the remembered password. One that is refused is not sent again, since OJs lock accounts after repeated failures. */
+    private renewLogin;
+    /** Environment that makes the scripts take the route chosen for one OJ. */
+    private routeEnv;
     /** Drop what signing in from the panel left behind. */
     private forgetLogin;
     /** Whether each OJ profile has a credential. */
@@ -421,7 +495,7 @@ export declare class WorkbenchService {
 }
 /** What an agent needs to know before it writes something new, as the status tools report it. */
 export declare function presetSummary({ id, name, series, rules, parts, levels, texts }: PresetDetail): JsonRecord;
-/** Topics that new problems may use, one line per group with the difficulty after each name. */
+/** Topics that new problems may use, one line per group with the difficulty and the aliases after each name. */
 export declare function topicLines(topics: readonly Topic[]): string[];
 /** The text that would become public, what is wrong with it, and where to paste it once nothing is. */
 export declare function similarText({ ok, text, errors, warnings, sites }: SimilarReport): string;

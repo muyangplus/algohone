@@ -47,7 +47,7 @@ python generator/build_contest.py --contest LKCP --problems <题目目录>... --
 # 按描述文件生成整场比赛
 python generator/generate_contest.py --manifest contest.json
 
-# 验证 checker 与 interactor：标程应通过，错误程序应被卡住
+# 验证 checker 与 interactor：标程应通过，错误解法应被卡住
 python generator/validate_spj.py --problem <题目目录>
 
 # 校验 reference/ 中的全部参考题
@@ -138,7 +138,7 @@ P01-hoj.zip
 | `dmoj` | `<编号>/init.yml` + `data.zip` | 需手动填写 | 分值、捆绑与依赖 | 有 | 有 |
 
 - 数据按评测顺序重新编号，从 `1.in` 开始。
-- 除 SyncOJ 外都不能写编译选项与各语言的时限，与缺省不同或题目写了 `timeFactors` 时给出提示。
+- 除 SyncOJ 外都不能写编译选项与各语言的时限，与默认不同或题目写了 `timeFactors` 时给出提示。
   Hydro 写入 `time_limit_rate`；HOJ 的 `languages` 加上对应的 C++ 版本，倍数固定为 2。
 - 求和型 subtask 拆成单个测试点；`max` 型不支持；ACM 模式按全部通过得 100 分处理。
 - 除 SyncOJ 外都只支持标准输入输出，`io.type=file` 的题目会报错。
@@ -198,7 +198,7 @@ python generator/blind_review.py <路径>...
 
 - 编译：`g++ -O2 -std=c++14 -static`，标准与优化级别取自 `compile.cpp`，见 `spec_support.py` 的 `resolve_compile`。
   checker、interactor、校验程序与生成器总是用这一组
-- 时限：C 与 C++ 用 `time`，其他语言乘以 `timeFactors` 中的倍数，缺省都是 2；写了 `--time` 时各语言都用它。
+- 时限：C 与 C++ 用 `time`，其他语言乘以 `timeFactors` 中的倍数，默认都是 2；写了 `--time` 时各语言都用它。
   倍数在 Python 中计算，两种评测实现收到的时限相同
 - 超时：用时达到判断超时的界限就终止，判 TLE，界限见[怎样判断超时](#怎样判断超时benchmarkpy)
 - 重测：超过时限、但在 1.2 倍以内跑完的测试点最多重测 10 次，有一次没有超过时限就按那一次的结果，并提醒压线通过；被强制结束的不重测。
@@ -206,7 +206,7 @@ python generator/blind_review.py <路径>...
 - 支持 stdio 与 `spec.json` 中的 `fileIO`
 - 输出比较：OI 全文比较（过滤行末空格及文末换行）
 - 逐点输出 AC/WA/TLE/MLE/RE 与得分
-- 计分：逐点相加；`acm` 模式全部通过才得分；`subtasks` 按 `type` 取最低（`min`，缺省）、求和（`sum`）或最高（`max`），
+- 计分：逐点相加；`acm` 模式全部通过才得分；`subtasks` 按 `type` 取最低（`min`，默认）、求和（`sum`）或最高（`max`），
   依赖的子任务全部通过后才计分
 - 内存：峰值超过题目的 `memory` 时判 MLE；Windows 上不检查
 - 支持 testlib checker（`judge.checker`）与交互题 interactor（`judge.interactor`）：
@@ -277,8 +277,8 @@ python generator/validate_data.py examples/demo
 ## 自动对拍（stress_test.py）
 
 ```bash
-python generator/stress_test.py examples/demo                          # 标程与暴力，1 万轮
-python generator/stress_test.py examples/demo --source wrong_int.cpp   # 寻找能击杀错解的数据
+python generator/stress_test.py examples/demo                          # 标程与暴力解法，1 万轮
+python generator/stress_test.py examples/demo --source wrong_int.cpp   # 寻找能击杀错误解法的数据
 ```
 
 - 小数据由 `generator/gen_small.py`（或 `gen_small.cpp`）生成：第一个参数是种子，向标准输出写一组输入。
@@ -286,7 +286,7 @@ python generator/stress_test.py examples/demo --source wrong_int.cpp   # 寻找�
 - 反例保存为 `stress/<程序名>-<种子>.in`、`.ans`（参考程序的输出）与 `.out`（被测程序的输出），保留找到的最短一组。
   它们写进 `stress/.gitignore`，不会被 git 提交；自己放进 `stress/` 的数据和自己写的 `.gitignore` 不受影响。
   不会自动加入 `data/`，也不进入题目包。下次运行先重跑已保存的反例。
-- `--rounds`、`--seed`、`--seconds`（缺省最多运行 120 秒）、`--reference`、`--generator` 见 `--help`。
+- `--rounds`、`--seed`、`--seconds`（默认最多运行 120 秒）、`--reference`、`--generator` 见 `--help`。
 - 退出码：0 没有反例，1 找到反例或无法对拍；无法对拍时输出 `[error]`，没有 `[result]`。
 - 支持文件读写与 checker，不支持交互题、函数交互题与提交答案题。不检查内存限制，用时只用来发现死循环。
 - Python 写的生成器与解法由常驻的解释器运行，每轮在新的进程中从头执行，不必改写成 C++。Windows 上仍逐轮启动。
@@ -300,7 +300,7 @@ python generator/batch_check.py <题库目录> --failed                        #
 python generator/batch_check.py <题目目录> <题目目录> --steps stress --rounds 1000 --jobs 2
 ```
 
-- 步骤总是按 `data`、`validate`、`verify`、`stress`、`check` 的次序，一步做完全部题目再做下一步。`data` 会改写 `data/`，不在缺省的步骤中。
+- 步骤总是按 `data`、`validate`、`verify`、`stress`、`check` 的次序，一步做完全部题目再做下一步。`data` 会改写 `data/`，不在默认的步骤中。
 - `--jobs` 是最多同时处理的题数。验题要测用时，总是逐题进行，期间不运行别的检查。
 - 每做完一题就保存。中断后再运行同一条命令，已经通过、之后没有改动的跳过，没有通过的重做；`--rerun` 全部重做。
 - `--failed` 只重跑上次没有通过、无法运行或待复测的，上次通过的一律沿用，更新工具后也不重做；之后改动过的在表中注明，不算“全部通过”。
@@ -316,22 +316,22 @@ python generator/batch_check.py <题目目录> <题目目录> --steps stress --r
 
 ```bash
 python generator/verify_solutions.py examples/demo
-python generator/verify_solutions.py examples/demo --no-stress          # 错解得分过高时不自动对拍
+python generator/verify_solutions.py examples/demo --no-stress          # 错误解法得分过高时不自动对拍
 python generator/verify_solutions.py examples/demo --full               # 不提前停止，测出超时的实际用时
-python generator/verify_solutions.py examples/demo --stress-seconds 60  # 每份错解最多对拍 60 秒，缺省 20
+python generator/verify_solutions.py examples/demo --stress-seconds 60  # 每份错误解法最多对拍 60 秒，默认 20
 ```
 
 - 解法的查找方式、预期结果与类别 `kind` 见 `solutions.py` 开头，各类最多得多少分见 `specs/data-design.md` 的“得分标准”。
-- 得分过高的错解在最后单独列出。思路或细节有错的，自动拿它与标程对拍，反例存入 `stress/`；太慢的做法答案正确，不对拍。
+- 得分过高的错误解法在最后单独列出。思路或细节有错的，自动拿它与标程对拍，反例存入 `stress/`；太慢的做法答案正确，不对拍。
 - 交互题会试一次选手程序立即退出，interactor 崩溃、5 秒内没有结束、判为通过或报告 `_fail` 时算失败。
 - 填写了 `answer` 时核对[答案上界](#答案上界answer_boundpy)，没有通过时算失败。
 - `--jobs` 限制编译与对拍的线程数。评测总是逐份进行，不受影响。
-- 错解出现超时，并且剩下的测试点不会让它得分过高时，跳过剩下的，因此看不到它们可能出现的其他结果。
+- 错误解法出现超时，并且剩下的测试点不会让它得分过高时，跳过剩下的，因此看不到它们可能出现的其他结果。
   `--full` 运行全部测试点，并在超时后多等一会儿，测出实际用时。
-- 超时的测试点，通过与否会决定这份解法是否符合预期时才重测，因此太慢的错解不会靠重测通过。
-  预期会答错（WA）的错解已经答错，超时的测试点按答对与按答错计算都符合要求时，也不重测，提醒中写明没有重测与最多可能得多少分。
-- 预期会答错（WA）的错解已经在其他测试点上答错，并且超时的测试点都按答对计算时，得分仍符合预期得分与上限，超时就只提醒。
-- 其他预期中没有 TLE 的解法超时后怎么办，由偏好设置决定：`strict`（缺省，算不符合预期）、`wide`（时限放宽到 3 倍）或 `accept`（错解与暴力只提醒），
+- 超时的测试点，通过与否会决定这份解法是否符合预期时才重测，因此太慢的错误解法不会靠重测通过。
+  预期会答错（WA）的错误解法已经答错，超时的测试点按答对与按答错计算都符合要求时，也不重测，提醒中写明没有重测与最多可能得多少分。
+- 预期会答错（WA）的错误解法已经在其他测试点上答错，并且超时的测试点都按答对计算时，得分仍符合预期得分与上限，超时就只提醒。
+- 其他预期中没有 TLE 的解法超时后怎么办，由偏好设置决定：`strict`（默认，算不符合预期）、`wide`（时限放宽到 3 倍）或 `accept`（错误解法与暴力解法只提醒），
   用 `algohone config on-timeout`、`wide-factor` 修改。`--on-timeout wrong.cpp=wide` 只为一份解法选择，保存在 `.aho/timeouts.json`，`default` 为清除。
   题目没有改动时，放宽只重跑超时的测试点。是否放宽或接受由用户决定，不要替用户选择。
 - 机器正忙时，可能影响结论的超时记为“待复测”。题目没有改动时再次运行，只重跑这些测试点；`--rerun` 全部重做。
@@ -348,7 +348,7 @@ python generator/benchmark.py --reset                # 清除标准环境
 
 - 用时超过时限就算超时。在时限的 1.2 倍以内跑完的可以重测，有一次没有超过时限就算通过；到 1.2 倍还没有跑完就强制结束，不重测。
   倍数可以修改，只决定强制结束的时间与重测的范围，不放宽时限。
-- 没有标准环境时（缺省），用本机实测的用时，不按本机快慢换算。
+- 没有标准环境时（默认），用本机实测的用时，不按本机快慢换算。
 - 设置了标准环境时，按换算后的用时判断：本机更慢时，时限按同样的倍数放宽；更快时不收紧。上面的规则不变。
 - 标准环境是正式评测的机器：把 `benchmark.cpp` 当作普通程序提交到 OJ，时限设为 10 秒，再把显示的毫秒数填给 `--set-reference`。它的计算量变化后，以前填写的用时失效，按没有标准环境处理并提示重新填写。
 - 换算是估计值，两台机器的快慢之比因程序而异，结论仍以 OJ 为准。
@@ -376,7 +376,7 @@ python generator/speed_check.py [--json]
 ```
 
 - `max` 是输出中整数绝对值的上界，可以写算式，支持 `+ - * / ^`、括号与 `1e9`。超过 2^53 的数要写成字符串。
-- `type` 是标程保存答案的类型：`int`、`unsigned int`、`long long`（缺省）、`unsigned long long`、`__int128` 或 `big`。`big` 表示高精度，可以不写 `max`。
+- `type` 是标程保存答案的类型：`int`、`unsigned int`、`long long`（默认）、`unsigned long long`、`__int128` 或 `big`。`big` 表示高精度，可以不写 `max`。
 - 上界超出类型范围，或 `data/`、`sample/` 中有答案超过上界时，检查失败。
 - 上界超过 `int` 或 `long long`，数据中却没有这么大的答案时，提醒补极限数据。
 - 上界是 `data/` 中最大答案的 100 倍以上时，提醒核对上界是否填错，或补答案更大的数据。
@@ -408,7 +408,7 @@ python generator/review_problem.py <题目目录> --plan --items blind [--out <�
 
 - 各项都可以单独选：`statement`、`difficulty`、`mistakes`、`idea`、`scores`、`limits`、`blind`。不写 `--items` 时为前三项。
 - 结果按项合并到 `.aho/review.json`，每一项各自判断是否过期，不影响 `tools/check_problem.py` 的结果。
-- 错解是否被数据卡住取自最近一次验题。思路与实现类的错解要 WA，复杂度类要 TLE 或 MLE，否则显示为没有按预期的方式出错。
+- 错误解法是否被数据卡住取自最近一次验题。思路与实现类的错误解法要 WA，复杂度类要 TLE 或 MLE，否则显示为没有按预期的方式出错。
 - 报告有误时列出全部问题，不保存，退出码为 1。
 - 多道题的盲审用 `blind_batch.py`，规则与单题相同：
 
@@ -440,7 +440,7 @@ python generator/export_lemon.py --contest LKCP --contest-title "LKCP 非专业�
     --cdf-name LKCP2026.cdf --problems examples/demo --out dist/lemon
 ```
 
-封面的表格、注意事项、缺省副标题与级别取自[模板预设](../specs/user-content.md)，`--preset <预设>` 指定另一套，
+封面的表格、注意事项、默认副标题与级别取自[模板预设](../specs/user-content.md)，`--preset <预设>` 指定另一套，
 `python generator/presets.py --preset <预设>` 查看它的内容。按题通过的预设在封面上列出题号、名称与限制，不列文件名与测试点。
 
 合并题解：
@@ -477,11 +477,9 @@ python hydro-bridge/fetch_results.py --base <实例> --user <账号> --contest <
 python generator/analyze_contest.py results.json --problems <题目目录>... --json report.json
 ```
 
-- 读取 `.csv`、`.xlsx` 成绩表，或两个 bridge 的 `fetch_results.py` 取回的 `.json`。成绩表的格式：每行一名选手，每题一列得分，
+- 读取 `.csv`、`.xlsx` 成绩表，或各 bridge 的 `fetch_results.py` 取回的 `.json`。成绩表的格式：每行一名选手，每题一列得分，
   逐点结果用 `<题目列名>#<序号>` 列。
-- `--problems` 按比赛顺序给出题目目录，用来显示测试点名称并统计子任务；`--columns` 指定得分列，`--full` 指定每题满分，缺省为 100。
-- `--scores 文件` 另外写出每个人的用户名与各题得分率，供面板的多场分析使用，`--account` 指定用户名所在的列；`fetch_results.py` 取成绩时要加 `--names`。
-  这些文件含有个人信息，不要放进题目目录或提交到 git。
+- `--problems` 按比赛顺序给出题目目录，用来显示测试点名称并统计子任务；`--columns` 指定得分列，`--full` 指定每题满分，默认为 100。
 - 以 `[note]` 列出偏难（平均低于满分的 20%）、偏易（高于 85%）、区分度低于 0.2 的题目，无人通过、通过率低于 5% 或人人通过的测试点，
   以及通过者完全相同的相邻子任务。参赛不足 10 人时不下结论。
 

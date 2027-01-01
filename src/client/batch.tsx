@@ -7,19 +7,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { BATCH_STEPS, OJ_LABELS, PACKAGE_LABELS } from '../api/contract.js'
-import type { BatchItem, BatchJob, BatchStep, GitState, PackageKind, ProblemEdit, ProblemEntry, TimeoutRule, WorkbenchState } from '../api/contract.js'
-import { MAX_DIFFICULTY, nextContestId } from '../api/pick.js'
+import { BATCH_STEPS, OJ_LABELS, PACKAGE_LABELS, teamWord } from '../api/contract.js'
+import type { BatchItem, BatchJob, BatchStep, GitState, PackageKind, ProblemEdit, ProblemEntry, TeamRef, TimeoutRule, WorkbenchState } from '../api/contract.js'
+import { factsText, MAX_DIFFICULTY, nextContestId } from '../api/pick.js'
 import { fetchBatch } from './api.js'
 import { CredentialForm } from './credential.js'
-import { problemStatus, publicationsOn } from './flow.js'
+import { batchPrompt, factsPrompt, problemStatus, publicationsOn } from './flow.js'
 import { CheckIcon, CloseIcon, UploadIcon } from './icons.js'
 import { DetailHead, Dot, Highlight } from './layout.js'
 import type { Tone } from './layout.js'
 import { ProfilePicker } from './publish.js'
+import { SendPrompt } from './send.js'
 import { splitName } from './shared.js'
 import type { RunAction } from './shared.js'
 import { useTopics } from './tags.js'
+import { TeamPicker } from './team.js'
 import { TopicPicker } from './topic-picker.js'
 
 /** Pause between two reads of a running batch. */
@@ -117,10 +119,6 @@ function CheckForm({ state, selected, disabled, run }: BatchContext): ReactEleme
   )
 }
 
-function factsOf({ difficulty, tags }: ProblemEdit['before']): string {
-  return `难度 ${difficulty ?? '未填'}，${tags.length === 0 ? '没有知识点' : tags.join('、')}`
-}
-
 function EditForm({ state, selected, disabled, run }: BatchContext): ReactElement {
   const [difficulty, setDifficulty] = useState('')
   const [add, setAdd] = useState<readonly string[]>([])
@@ -156,11 +154,15 @@ function EditForm({ state, selected, disabled, run }: BatchContext): ReactElemen
           预览改动
         </button>
       </div>
+      <div className="aho-row">
+        <span className="aho-hint">也可以让 agent 逐题判断，建议列在面板中，确认后才写入。</span>
+        <SendPrompt {...factsPrompt(selected)} action="让 agent 判断" />
+      </div>
       {valid ? null : <p className="aho-form-error">难度应大于 0，不超过 {MAX_DIFFICULTY}</p>}
       {edits === null ? null : edits.length === 0 ? <p className="aho-hint">所选题目已经是这样，没有需要改的。</p> : (
         <>
           <ul className="aho-rows aho-batch-list">
-            {edits.map((edit) => <li key={edit.name}><strong title={edit.name}>{splitName(edit.name).title}</strong><span className="aho-hint">{factsOf(edit.before)} → {factsOf(edit.after)}</span></li>)}
+            {edits.map((edit) => <li key={edit.name}><strong title={edit.name}>{splitName(edit.name).title}</strong><span className="aho-hint">{factsText(edit.before)} → {factsText(edit.after)}</span></li>)}
           </ul>
           <div className="aho-row">
             <button type="button" className="aho-btn primary" disabled={disabled} onClick={() => void run('problems-edit', '改难度与知识点', { ...change, dryRun: false }).then((ok) => {
@@ -228,6 +230,7 @@ function ExportForm({ selected, disabled, run }: BatchContext): ReactElement {
 function PublishPicker({ state, selected, disabled, run, onConnect }: BatchContext): ReactElement {
   const profiles = state.oj.profiles.filter((profile) => profile.kind !== 'syncoj')
   const [picked, setPicked] = useState(state.oj.activeProfileId)
+  const [team, setTeam] = useState<TeamRef | undefined>(undefined)
   const profile = profiles.find((entry) => entry.id === picked) ?? profiles[0]
   const only = state.oj.profiles.length > profiles.length ? `${OJ_LABELS.syncoj} 按场次导入，请先加入比赛，再到「比赛」中发布整场。` : ''
   if (profile === undefined) {
@@ -237,8 +240,9 @@ function PublishPicker({ state, selected, disabled, run, onConnect }: BatchConte
   return (
     <>
       <div className="aho-fields">
-        <ProfilePicker profiles={profiles} value={profile.id} disabled={disabled} onChange={setPicked} />
-        <button type="button" className="aho-btn primary" disabled={disabled || !configured} onClick={() => void run('batch', '批量核对', { kind: 'batch-publish-plan', dirs: dirsOf(selected), profileId: profile.id })}>核对 {selected.length} 道</button>
+        <ProfilePicker profiles={profiles} value={profile.id} disabled={disabled} onChange={(id) => { setPicked(id); setTeam(undefined) }} />
+        <TeamPicker profile={profile} problems={state.problems} value={team} configured={configured} disabled={disabled} run={run} onChange={setTeam} />
+        <button type="button" className="aho-btn primary" disabled={disabled || !configured} onClick={() => void run('batch', '批量核对', { kind: 'batch-publish-plan', dirs: dirsOf(selected), profileId: profile.id, ...(team === undefined ? {} : { team }) })}>核对 {selected.length} 道</button>
       </div>
       <p className="aho-hint">逐题核对，列出会新建和会覆盖的题目，不改动线上。确认之后才会发布。{only}</p>
       {configured ? null : <CredentialForm profile={profile} disabled={disabled} run={run} />}
@@ -458,14 +462,17 @@ export function BatchDetail(props: JobProps): ReactElement {
             <div className="aho-row">
               <span className="aho-hint">有不该超时的解法超时，可能只是这台电脑较慢。可以一起处理，也可以到各题的「验题」中逐份选择。</span>
               {handle('wide', '全部放宽后重测', '只重跑超时的测试点')}
-              {handle('accept', '全部接受超时', '错解与暴力超时只提醒，标程不变')}
+              {handle('accept', '全部接受超时', '错误解法与暴力解法超时只提醒，标程不变')}
             </div>
+          )}
+          {running || failed.length === 0 || !['check', 'build', 'contest-build'].includes(job.op) ? null : (
+            <div className="aho-row"><SendPrompt {...batchPrompt(job.title, failed)} action={`让 agent 处理没有通过的 ${failed.length} ${job.op === 'contest-build' ? '场' : '道'}`} /></div>
           )}
           {running || redo.length === 0 || job.op !== 'check' && job.op !== 'publish' ? null : (
             <div className="aho-row">
               {job.op === 'check'
                 ? <button type="button" className="aho-btn" disabled={disabled} onClick={() => void run('batch', '批量检查', { kind: 'batch-check', dirs, steps: job.steps ?? [] })}>只重跑没有通过的 {redo.length} 道</button>
-                : <button type="button" className="aho-btn" disabled={disabled} onClick={() => void run('batch', '批量核对', { kind: 'batch-publish-plan', dirs, profileId: job.profileId ?? '' })}>重新核对没有发布的 {redo.length} 道</button>}
+                : <button type="button" className="aho-btn" disabled={disabled} onClick={() => void run('batch', '批量核对', { kind: 'batch-publish-plan', dirs, profileId: job.profileId ?? '', ...(job.team === undefined ? {} : { team: job.team }) })}>重新核对没有发布的 {redo.length} 道</button>}
             </div>
           )}
         </>
@@ -506,14 +513,14 @@ function PublishPlan({ job, state, disabled, run }: JobProps): ReactElement {
   )
   const publish = (): void => {
     void run('batch', '批量发布', {
-      kind: 'batch-publish', profileId: job.profileId ?? '',
-      items: chosen.map(({ name, plan }) => ({ dir: name, ...(plan?.change === 'update' ? { pid: plan.pid, ...(plan.expect === undefined ? {} : { expect: plan.expect }) } : {}) })),
+      kind: 'batch-publish', profileId: job.profileId ?? '', ...(job.team === undefined ? {} : { team: job.team }),
+      items: chosen.map(({ name, plan }) => ({ dir: name, ...(plan === undefined ? {} : { pid: plan.pid, ...(plan.expect === undefined ? {} : { expect: plan.expect }) }) })),
     })
   }
   const configured = profile !== undefined && state.credentials[profile.id]?.configured === true
   return (
     <>
-      <Rows title={`会新建 ${create.length} 道${profile?.kind === 'domjudge' ? '' : '，对选手隐藏'}`} items={create} row={row} />
+      <Rows title={`会${job.team === undefined ? '' : `在${profile === undefined ? '' : teamWord(profile.kind)}「${job.team.name}」中`}新建 ${create.length} 道${profile?.kind === 'domjudge' ? '' : '，对选手隐藏'}`} items={create} row={row} />
       <Rows title={`会覆盖线上 ${update.length} 道`} items={update} row={row}><p className="aho-hint">默认不勾选。覆盖前会备份线上内容，编号、可见性与提交记录不变。</p></Rows>
       <Rows title={`没有通过验题 ${held.length} 道`} items={held} row={plain('还没有验题，或结果没有通过、已过期')} />
       {held.length === 0 && !untested ? null : <label className="aho-check"><input type="checkbox" checked={untested} disabled={disabled} onChange={(event) => setUntested(event.target.checked)} />没有通过验题的也列入发布</label>}

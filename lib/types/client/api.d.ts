@@ -11,7 +11,7 @@
  *
  * @module @muyangplus/algohone/client/api
  */
-import type { ActionOutcome, AnalysisJob, BatchJob, GitDiff, GitState, GitVersion, InboxState, PresetDetail, ProblemFiles, ProblemFileText, ScoreBook, ProblemStatement, PublishJob, SavedCheck, VerifyJob, WorkbenchAction, WorkbenchState } from '../api/contract.ts';
+import type { ActionOutcome, AnalysisJob, BatchJob, GitDiff, GitState, GitVersion, InboxState, PanelUpdate, PresetDetail, ProblemFiles, ProblemFileText, ProblemStatement, PublishJob, RenderedMarkdown, SavedCheck, SharedProgram, VerifyJob, WorkbenchAction, WorkbenchState } from '../api/contract.ts';
 /** Stylesheet of the formulas in a rendered statement. */
 export declare const KATEX_STYLESHEET = "/algohone/api/katex/katex.css";
 /** Readable success/failure result; never throws. */
@@ -27,14 +27,20 @@ export type ApiResult<T> = {
  * @returns the state, or a readable error string.
  */
 export declare function fetchState(): Promise<ApiResult<WorkbenchState>>;
+/** Read the update status; much cheaper than the whole state. */
+export declare function fetchUpdate(): Promise<ApiResult<PanelUpdate>>;
 /** Read the rendered statement of one problem. */
 export declare function fetchStatement(dir: string): Promise<ApiResult<ProblemStatement>>;
 /** List the files of one problem. */
 export declare function fetchFiles(dir: string): Promise<ApiResult<ProblemFiles>>;
 /** Read one file of a problem. */
 export declare function fetchFileText(dir: string, path: string): Promise<ApiResult<ProblemFileText>>;
+/** Read the source of a program that is submitted to an OJ to measure its speed. */
+export declare function fetchProgram(name: SharedProgram): Promise<ApiResult<string>>;
 /** Read the texts and topics of one template preset. */
 export declare function fetchPreset(id: string): Promise<ApiResult<PresetDetail>>;
+/** Render a Markdown template, which may be an unsaved draft. */
+export declare function fetchPreview(text: string): Promise<ApiResult<RenderedMarkdown>>;
 /** Read the saved results of the checks of one problem. */
 export declare function fetchSavedChecks(dir: string): Promise<ApiResult<readonly SavedCheck[]>>;
 /** Read the running or most recent publication. */
@@ -47,8 +53,6 @@ export declare function fetchBatch(): Promise<ApiResult<BatchJob | null>>;
 export declare function fetchVerifyJobs(): Promise<ApiResult<readonly VerifyJob[]>>;
 /** Read the running or most recent analysis of one contest plan. */
 export declare function fetchAnalysis(id: string): Promise<ApiResult<AnalysisJob | null>>;
-/** Read the saved scores of all contests and the students they belong to. */
-export declare function fetchScores(): Promise<ApiResult<ScoreBook>>;
 /** Read what changed since the last saved version of each problem. */
 export declare function fetchGit(): Promise<ApiResult<GitState>>;
 /** Read the saved versions of one problem, newest first. */

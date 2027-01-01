@@ -9,7 +9,9 @@ import type { ReactElement } from 'react'
 
 import type { AnalysisJob, ContestAnalysis, ContestEntry, ScoreStats, WorkbenchAction, WorkbenchState } from '../api/contract.ts'
 import { fetchAnalysis } from './api.js'
+import { analysisPrompt } from './flow.js'
 import { PlayIcon } from './icons.js'
+import { SendPrompt } from './send.js'
 import type { RunAction } from './shared.js'
 
 /** Pause between two reads of a running analysis. */
@@ -47,18 +49,14 @@ export function AnalysisSection(props: {
   readonly run: RunAction
 }): ReactElement {
   const { contest } = props
-  // Scores can only be read from these; an exported table works for the others.
-  const profiles = props.state.oj.profiles.filter((profile) => profile.kind === 'hydro' || profile.kind === 'hoj')
+  // SyncOJ tokens cannot read scores; its exported table works.
+  const profiles = props.state.oj.profiles.filter((profile) => profile.kind !== 'syncoj')
   const [profileId, setProfileId] = useState('')
   const [target, setTarget] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [job, setJob] = useState<AnalysisJob | null>(null)
   const [started, setStarted] = useState(false)
-  // Keeping personal data is the user's decision; once made, it holds for the next contests too.
-  const [keep, setKeep] = useState(props.state.scored.length > 0)
-  const [owner, setOwner] = useState('table')
-  const [account, setAccount] = useState('')
   const active = started || job?.status === 'running'
 
   useEffect(() => {
@@ -85,12 +83,12 @@ export function AnalysisSection(props: {
     setError(null)
     let action: WorkbenchAction
     if (profile !== undefined) {
-      action = { kind: 'contest-analyze', id: contest.id, profileId: profile.id, contest: target.trim(), ...(keep ? { keep: {} } : {}) }
+      action = { kind: 'contest-analyze', id: contest.id, profileId: profile.id, contest: target.trim() }
     } else {
       if (file === null) return
       if (file.size > MAX_TABLE_BYTES) return setError('成绩表超过 2.9 MB，请只保留成绩后另存，或改用脚本分析')
       try {
-        action = { kind: 'contest-analyze', id: contest.id, table: { name: file.name, data: await readBase64(file) }, ...(keep ? { keep: { source: owner, account: account.trim() } } : {}) }
+        action = { kind: 'contest-analyze', id: contest.id, table: { name: file.name, data: await readBase64(file) } }
       } catch {
         return setError('无法读取这个文件，请重新选择')
       }
@@ -121,45 +119,23 @@ export function AnalysisSection(props: {
         ) : (
           <label className="aho-field is-wide">
             <span>比赛网址或 id</span>
-            <input className="aho-input" value={target} disabled={disabled} placeholder={`${profile.base}/contest/…`} onChange={(event) => setTarget(event.target.value)} />
+            <input className="aho-input" value={target} disabled={disabled} placeholder={`${profile.base}/${profile.kind === 'domjudge' ? 'jury/contests' : 'contest'}/…`} onChange={(event) => setTarget(event.target.value)} />
           </label>
         )}
         <button type="button" className="aho-btn" disabled={disabled || !filled || !configured} onClick={() => void start()}>
           <PlayIcon size={13} />{active ? '正在分析' : '开始分析'}
         </button>
       </div>
-      <label className="aho-check">
-        <input type="checkbox" checked={keep} disabled={disabled} onChange={(event) => setKeep(event.target.checked)} />
-        同时保存每个人的成绩，用于多场分析
-      </label>
-      {!keep ? null : (
-        <>
-          {profile !== undefined ? null : (
-            <div className="aho-fields">
-              <label className="aho-field">
-                <span>用户名来自</span>
-                <select className="aho-select" value={owner} disabled={disabled} onChange={(event) => setOwner(event.target.value)}>
-                  <option value="table">不属于任何 OJ 连接</option>
-                  {props.state.oj.profiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name || entry.id}</option>)}
-                </select>
-              </label>
-              <label className="aho-field">
-                <span>用户名所在的列</span>
-                <input className="aho-input" value={account} disabled={disabled} placeholder="自动识别" onChange={(event) => setAccount(event.target.value)} />
-              </label>
-            </div>
-          )}
-          <p className="aho-hint">用户名与得分只保存在这台电脑的数据目录，不进入题目目录、git 与题目包，可以随时在「多场分析」中删除。</p>
-        </>
-      )}
       {error === null ? null : <p className="aho-form-error">{error}</p>}
       <p className="aho-hint" aria-live="polite">
         {active ? job?.status === 'running' ? job.message : '准备分析'
           : !configured ? '此连接还没有登录，请先在「OJ」页登录。'
             : profile === undefined ? '每行一名选手，每题一列得分。Hydro、HOJ、SyncOJ 导出的 OI 成绩表可以直接使用。'
-              : '读取每题得分与逐点结果，不修改 OJ 上的内容。每人每题一次请求，人多时需要几分钟。'}
+              : profile.kind === 'uoj' ? '读取每题得分与逐点结果，不修改 OJ 上的内容。要先在 UOJ 公布成绩；每人每题一次请求，人多时需要几分钟。'
+                : profile.kind === 'domjudge' ? '读取每题是否通过与逐点结果，不修改 OJ 上的内容。通过算满分，没有通过算 0 分。'
+                  : '读取每题得分与逐点结果，不修改 OJ 上的内容。每人每题一次请求，人多时需要几分钟。'}
       </p>
-      {active || last === undefined ? null : <Report report={last.report} source={last.source} at={last.at} />}
+      {active || last === undefined ? null : <Report contest={contest} report={last.report} source={last.source} at={last.at} />}
     </section>
   )
 }
@@ -224,8 +200,9 @@ function statsLine(stats: ScoreStats): string {
   return `平均 ${stats.mean} / ${stats.full}，中位数 ${stats.median}，标准差 ${stats.stdev}，最高 ${stats.max}`
 }
 
-function Report(props: { readonly report: ContestAnalysis; readonly source: string; readonly at: string }): ReactElement {
+function Report(props: { readonly contest: ContestEntry; readonly report: ContestAnalysis; readonly source: string; readonly at: string }): ReactElement {
   const { report } = props
+  const prompt = analysisPrompt(props.contest, report)
   return (
     <>
       <p className="aho-hint">
@@ -280,6 +257,12 @@ function Report(props: { readonly report: ContestAnalysis; readonly source: stri
           </li>
         ))}
       </ul>
+      {prompt === undefined ? null : (
+        <div className="aho-row">
+          <span className="aho-hint">只发送上面标出的问题，不含选手的姓名与成绩。</span>
+          <SendPrompt {...prompt} action="让 agent 给出改题建议" />
+        </div>
+      )}
     </>
   )
 }

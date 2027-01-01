@@ -3,12 +3,14 @@
  *
  * @module @muyangplus/algohone/client/presets
  */
-import { useEffect, useState } from 'react'
-import type { ReactElement } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactElement, RefObject } from 'react'
 
 import { CONTEST_LANGUAGES, CPP_STANDARDS, MAX_TIME_FACTOR, OPTIMIZE_LEVELS, RELAXED_LANGUAGES, STATEMENT_PARTS, TEMPLATE_LABELS } from '../api/contract.js'
-import type { ContestLanguage, ContestRule, CppStandard, OptimizeLevel, Preset, PresetCover, PresetDetail, PresetItem, PresetParts, PresetRules, RelaxedLanguage, StatementPartKey, TemplateKind, WorkbenchState } from '../api/contract.js'
-import { fetchPreset } from './api.js'
+import type { ContestLanguage, ContestRule, CppStandard, OptimizeLevel, Preset, PresetCover, PresetDetail, PresetItem, PresetParts, PresetRules, RelaxedLanguage, RenderedMarkdown, StatementPartKey, TemplateKind, WorkbenchState } from '../api/contract.js'
+import { fetchPreset, fetchPreview, KATEX_STYLESHEET } from './api.js'
+import type { ApiResult } from './api.js'
+import { CodeEditor, ThemePicker } from './code.js'
 import { PlusIcon, TrashIcon } from './icons.js'
 import { DetailHead, SplitView } from './layout.js'
 import type { RunAction } from './shared.js'
@@ -29,11 +31,11 @@ function mapLanguages<T>(value: (key: RelaxedLanguage) => T): Record<RelaxedLang
 
 /** What each text is for, and what to know while editing it. */
 const TEXTS: Readonly<Record<TemplateKind, { readonly use: string; readonly editing: string }>> = {
-  code: { use: '标程、暴力、错解和题解中的 C++ 代码', editing: '保存时按预设的 C++ 标准检查能否编译。' },
+  code: { use: '标程、暴力解法、错误解法和题解中的 C++ 代码', editing: '保存时按预设的 C++ 标准检查能否编译。' },
   editorial: { use: '题解的小节与固定文字', editing: '用 Markdown 书写，{{ }} 中是给 agent 的填写说明。' },
   statement: { use: '题面的固定文字与附加小节', editing: '可以增加小节和固定文字。题目描述、输入格式、输出格式、数据范围这几个名称不能改，打包时按它们拆分题面。' },
-  requirements: { use: 'agent 出题前必须读的要求，优先于内置规范', editing: '例如测试点数量、分档习惯、缺省时限与内存。数据、答案与标程的正确性检查不受它影响。' },
-  misleading: { use: '开启误导向样例解释时，agent 按它写', editing: '每句话属实、不让题意有歧义、错解被数据卡住、题解点明陷阱，这几条由规范与检查保证，改了提示词也有效。' },
+  requirements: { use: 'agent 出题前必须读的要求，优先于内置规范', editing: '例如测试点数量、分档习惯、默认时限与内存。数据、答案与标程的正确性检查不受它影响。' },
+  misleading: { use: '开启误导向样例解释时，agent 按它写', editing: '每句话属实、不让题意有歧义、错误解法被数据卡住、题解点明陷阱，这几条由规范与检查保证，改了提示词也有效。' },
   contest: { use: '发布比赛到 OJ 时填写的说明', editing: '可以使用 {{比赛名称}}、{{题数}}、{{赛制}}、{{开始时间}}、{{结束时间}}、{{时长}}，发布时自动填入，预演时可以看到结果。' },
 }
 
@@ -80,7 +82,7 @@ export function PresetsTab(props: { readonly state: WorkbenchState; readonly bus
       onSelect={(id) => { setSelected(id); setKnowledge(false) }}
     >
       {shown === null ? <p className={error === null ? 'aho-hint' : 'aho-form-error'}>{error ?? '正在读取'}</p>
-        : knowledge ? <KnowledgeView key={shown.id} preset={shown} problems={state.problems} disabled={disabled} run={run} onBack={() => setKnowledge(false)} />
+        : knowledge ? <KnowledgeView key={shown.id} view={state.topicView} preset={shown} problems={state.problems} disabled={disabled} run={run} onBack={() => setKnowledge(false)} />
           : <PresetPage key={shown.id} preset={shown} current={current} disabled={disabled} run={run} onSelect={setSelected} onKnowledge={() => setKnowledge(true)} />}
     </SplitView>
   )
@@ -195,23 +197,79 @@ function EditorButtons(props: { readonly disabled: boolean; readonly changed: bo
   )
 }
 
+type TextView = 'preview' | 'source' | 'both'
+
+const TEXT_VIEWS: Readonly<Record<TextView, string>> = { preview: '预览', source: '原文', both: '两栏' }
+
+/** Wait for a pause in typing before rendering again. */
+const PREVIEW_DELAY_MS = 250
+
+/** The draft as it will look. The previous result stays on screen while a new one is on its way. */
+function TemplatePreview(props: { readonly text: string; readonly pane: RefObject<HTMLDivElement | null> }): ReactElement {
+  const { text } = props
+  const [result, setResult] = useState<ApiResult<RenderedMarkdown> | null>(null)
+  const first = useRef(true)
+  useEffect(() => {
+    let current = true
+    const timer = setTimeout(() => {
+      first.current = false
+      void fetchPreview(text).then((next) => { if (current) setResult(next) })
+    }, first.current ? 0 : PREVIEW_DELAY_MS)
+    return () => { current = false; clearTimeout(timer) }
+  }, [text])
+  return (
+    <div ref={props.pane} className="aho-template-preview" role="region" aria-label="预览" tabIndex={0}>
+      <link rel="stylesheet" href={KATEX_STYLESHEET} />
+      {text.trim() === '' ? <p className="aho-hint">没有内容</p>
+        : result === null ? <p className="aho-hint">正在渲染…</p>
+          : !result.ok ? <p className="aho-form-error">{result.error}</p> : (
+            <>
+              {result.value.warnings.map((warning, index) => <p key={index} className="aho-form-error">{warning}</p>)}
+              <div className="aho-statement" dangerouslySetInnerHTML={{ __html: result.value.html }} />
+            </>
+          )}
+    </div>
+  )
+}
+
 function TextEditor(props: EditorProps<string> & { readonly kind: TemplateKind; readonly preset: PresetDetail }): ReactElement {
   const { kind, preset, readOnly } = props
   const { text, example, path } = preset.texts[kind]
   const [draft, setDraft] = useState(text === '' && !readOnly ? example : text)
+  const code = kind === 'code'
+  const [view, setView] = useState<TextView>(code ? 'source' : 'preview')
+  const pane = useRef<HTMLDivElement>(null)
+  const follow = (ratio: number): void => {
+    if (pane.current !== null) pane.current.scrollTop = ratio * (pane.current.scrollHeight - pane.current.clientHeight)
+  }
   return (
-    <div className="aho-preset-editor">
-      <textarea
-        className="aho-input aho-textarea aho-source"
-        aria-label={TEMPLATE_LABELS[kind]}
-        rows={kind === 'requirements' || kind === 'contest' ? 10 : 18}
-        spellCheck={false}
-        readOnly={readOnly}
-        value={draft}
-        placeholder={readOnly ? '没有设置' : undefined}
-        disabled={props.disabled}
-        onChange={(event) => setDraft(event.target.value)}
-      />
+    <div className="aho-preset-editor is-text">
+      <div className="aho-row aho-template-bar">
+        {code ? null : (
+          <div className="aho-files-mode" role="group" aria-label="显示方式">
+            {(Object.keys(TEXT_VIEWS) as TextView[]).map((key) => (
+              <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{TEXT_VIEWS[key]}</button>
+            ))}
+          </div>
+        )}
+        <ThemePicker />
+      </div>
+      <div className={view === 'both' ? 'aho-template is-both' : 'aho-template'}>
+        {view === 'preview' ? null : (
+          <CodeEditor
+            value={draft}
+            language={code ? 'cpp' : 'markdown'}
+            label={TEMPLATE_LABELS[kind]}
+            rows={kind === 'requirements' || kind === 'contest' ? 12 : 22}
+            readOnly={readOnly}
+            disabled={props.disabled}
+            placeholder={readOnly ? '没有设置' : undefined}
+            onChange={setDraft}
+            onScroll={follow}
+          />
+        )}
+        {view === 'source' ? null : <TemplatePreview text={draft} pane={pane} />}
+      </div>
       <span className="aho-hint">{TEXTS[kind].editing}{preset.changed.includes(kind) || (readOnly && text !== '') ? <>位置：<code className="aho-code">{path}</code></> : null}</span>
       {readOnly ? null : (
         <EditorButtons disabled={props.disabled} changed={preset.changed.includes(kind)} onReset={() => props.onSave(null)} onCancel={props.onCancel} onSave={() => props.onSave(draft)} />
@@ -315,11 +373,11 @@ function CoverEditor(props: EditorProps<PresetCover> & { readonly cover: PresetC
     <div className="aho-preset-editor">
       <div className="aho-fields">
         <label className="aho-field">
-          <span>缺省副标题</span>
+          <span>默认副标题</span>
           <input className="aho-input" value={subtitle} disabled={locked} placeholder="不显示" onChange={(event) => setSubtitle(event.target.value)} />
         </label>
         <label className="aho-field">
-          <span>缺省级别</span>
+          <span>默认级别</span>
           <input className="aho-input" value={level} disabled={locked} placeholder="不显示" onChange={(event) => setLevel(event.target.value)} />
         </label>
       </div>

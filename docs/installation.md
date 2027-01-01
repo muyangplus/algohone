@@ -7,7 +7,7 @@
 
 | 环境 | 安装方式 | 技能 | MCP 工具 | 管理面板 |
 |---|---|---|---|---|
-| DeepSeek Harness | `dsh plugin add` | 有 | 只有 `algohone_status` 与 `algohone_inbox_done` 会话工具 | 侧边栏 |
+| DeepSeek Harness | `dsh plugin add`，或 `algohone install` | 有 | 只有 `algohone_status`、`algohone_inbox_done` 与 `algohone_propose` 会话工具 | 侧边栏 |
 | Claude Code | 插件市场，或 `algohone install` | 有 | 有 | `algohone panel`；用 `algohone install` 接入时另有[内置面板](panel.md#claude-code-内置面板) |
 | Gemini CLI | 扩展，或 `algohone install` | 有 | 有 | `algohone panel` |
 | Codex、Cursor、GitHub Copilot、OpenCode | `algohone install` | 有 | 有 | `algohone panel` |
@@ -27,6 +27,13 @@ dsh plugin --profile web add @muyangplus/algohone
 ```bash
 dsh plugin --profile web add github:muyangplus/algohone
 ```
+
+已经在用独立的[管理面板](panel.md)时，可以在「环境」页选择 DeepSeek Harness 并点击「接入」，更新与卸载也在这里。
+它与 `npx @muyangplus/algohone install --agent dsh` 相同，都是代为运行 `dsh` 命令，需要联网：
+
+- 默认装到 `web` 这个 profile。其他 profile 已经装有本插件时，改为更新那一个。
+- 找不到 `dsh` 命令时不做改动，并给出可以自己运行的命令。
+- 桌面版的 profile 只能由桌面版自带的 `dsh` 命令管理。
 
 安装后重启 DeepSeek Harness。侧边栏出现「算砚」，会话中可以使用 `algohone` 技能与 `algohone_status` 工具。
 
@@ -71,7 +78,7 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 
 加 `--dry-run` 可以先查看将要写入的位置。全部选项见[命令与工具参考](reference.md#algohone-命令)。
 
-也可以在[管理面板](panel.md)的「环境」页点选接入。
+也可以在[管理面板](panel.md)的「环境」页点击「接入」。
 
 验题与对拍可能需要几分钟，超过 agent 等待工具的时间就会中断。接入 Codex 时会把工具时限设为 31 分钟。
 有用户反映 Cursor 约 60 秒就停止等待，并且不能调整，这时请在面板中验题，或让 agent 直接运行 `verify_solutions.py` 与 `stress_test.py`。
@@ -118,7 +125,7 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 
 ## 更新
 
-工作台默认每天检查一次新版本并自动安装，重新启动 DeepSeek Harness、面板或 agent 会话后生效。
+工作台默认每天检查一次新版本。面板打开时先弹窗询问，没有打开时在后台自动安装。
 检查在面板、MCP 服务或 DeepSeek Harness 插件运行时进行。0.4.3 及更早的版本没有这项功能，需要先手动更新一次。
 
 | 安装方式 | 自动更新 | 手动更新 |
@@ -129,6 +136,21 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 | DeepSeek Harness，从 npm 安装 | 有 | `dsh plugin --profile web add @muyangplus/algohone@latest` |
 | DeepSeek Harness，从 GitHub 安装 | 没有 | 用原来的命令重新安装 |
 | Claude Code 插件市场、Gemini CLI 扩展 | 由该环境自己管理 | 用该环境自己的插件或扩展更新功能 |
+
+### 安装与重启
+
+| 情况 | 怎样更新 |
+|---|---|
+| `algohone panel` 打开着 | 弹窗显示更新日志，点击「更新并重启」后安装，面板随后自动重启并重新载入，地址不变 |
+| DeepSeek Harness 中的面板打开过 | 同样先弹窗确认。插件不能重启 DeepSeek Harness，安装后需要自己重新启动它 |
+| 没有打开面板 | 由 MCP 服务或插件在后台安装，新的 agent 会话使用新版本 |
+
+- 重启会丢失面板中没有保存的内容，请先保存。
+- 选择「稍后」后，同一个版本一天内不会再次弹窗，仍可以在「更新」页随时安装。
+- 评测、验题、批量操作、发布等任务运行时不更新，等它们完成。任务可以在面板、MCP 服务或命令行中运行，
+  直接运行的 Python 脚本不计算在内。
+- 在命令行运行 `algohone update` 后，打开着的面板会提示重启。
+- 用 `npx` 启动的面板不会被替换，更新的是已接入 agent 的技能与 MCP 服务。
 
 在面板的「更新」页可以查看更新日志、关闭自动更新、选择来源与镜像。也可以使用命令：
 

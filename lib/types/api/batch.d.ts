@@ -1,4 +1,4 @@
-import type { BatchItem, BatchJob, BatchPlan, BatchStep, BatchView } from './contract.js';
+import type { BatchItem, BatchJob, BatchPlan, BatchStep, BatchView, TopicView } from './contract.js';
 /** What one problem of a batch came to. */
 export interface BatchResult {
     readonly status: 'ok' | 'warn' | 'failed' | 'skipped';
@@ -19,7 +19,7 @@ export declare class BatchRunner {
      * Start a batch in the background. Callers must not start another one while {@link running}.
      * @param work - does everything, reporting through {@link update} and {@link item}; returns why the batch as a whole failed.
      */
-    start(job: Pick<BatchJob, 'op' | 'title' | 'steps' | 'profileId'>, names: readonly string[], total: number, work: () => Promise<string | undefined>): BatchJob;
+    start(job: Pick<BatchJob, 'op' | 'title' | 'steps' | 'profileId' | 'team'>, names: readonly string[], total: number, work: () => Promise<string | undefined>): BatchJob;
     update(change: Partial<BatchJob>): void;
     item(name: string, change: Partial<BatchItem>): void;
     stop(): void;
@@ -36,10 +36,12 @@ export declare function checkListener(batch: BatchRunner, names: ReadonlyMap<str
 export declare const BATCH_JOBS: readonly [1, 256];
 /** Whether a value can be saved as the number of problems handled at once. */
 export declare function isBatchJobs(value: unknown): value is number;
-/** What the user chose for batches. */
+/** What the user chose for batches, and for the list of knowledge points that has batches of its own. */
 export interface BatchSettings {
     /** Where batch operations appear; the bar unless the user changed it. */
     readonly batchView: BatchView;
+    /** Beside the list unless the user changed it. */
+    readonly topicView: TopicView;
     /** Problems handled at once, also read by `default_jobs` in `generator/batch_check.py`; `null` for one per processor core. */
     readonly batchJobs: number | null;
 }

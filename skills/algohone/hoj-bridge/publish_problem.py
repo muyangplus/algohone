@@ -16,6 +16,10 @@ publish_problem.py —— 把算砚题目发布到 HOJ（HimitZH/HOJ）。
     python hoj-bridge\\publish_problem.py --base ... --user ... --password ... \
         --problem-dir examples\\demo --direct
 
+    # 放进一个团队：先查团队 ID，再加 --gid，需要是团队管理员
+    python hoj-bridge\\publish_problem.py --base ... --user ... --list-teams
+    python hoj-bridge\\publish_problem.py --base ... --user ... --problem-dir examples\\demo --direct --gid 1
+
     # 只确认能否登录，不发布
     python hoj-bridge\\publish_problem.py --base ... --user ... --check-login
 
@@ -31,10 +35,15 @@ import sys
 import tempfile
 import zipfile
 
+from remote_problem import oj_languages  # 同时把 generator/ 加入模块路径
+from team import add_team_argument, print_teams
+import spec_support
+from build_hoj_package import cpp_language
+from solutions import main_std
+from spec_support import run_captured
+
 
 def build_hoj_zip(problem_dir, out_zip, problem_id=None):
-    import remote_problem  # noqa: F401  把 generator/ 加入模块路径
-    from spec_support import run_captured
     script = os.path.join(os.path.dirname(__file__), "..", "generator", "build_hoj_package.py")
     cmd = [sys.executable, script, problem_dir, "--out", out_zip]
     if problem_id:
@@ -59,22 +68,35 @@ def read_json_from_zip(zip_path):
 def verify(oj, args, pid):
     """发布之后取回题目，与本地核对。"""
     from remote_problem import examine, problem_diff
+    from team import open_place
     print("[step 5/5] 核对线上内容")
     with tempfile.TemporaryDirectory(prefix="hoj-check-") as tmp:
-        problem_diff.verify_after(lambda: examine(oj, args.problem_dir, pid, os.path.join(tmp, "remote")),
-                                  f"已发布: {oj.base}/problem/{str(pid).upper()}")
+        problem_diff.verify_after(lambda: examine(oj, args.problem_dir, pid, os.path.join(tmp, "remote"), args.gid),
+                                  f"已发布: {open_place(oj, args.gid).url(str(pid).upper())}")
 
 
 def direct_publish(oj, problem_dir, args):
     from remote_problem import language_ids, load_local, tag_entries, upload_cases
+    from team import open_place
 
     pdir = os.path.normpath(problem_dir)
     # 用外部指定 ID（例如整卷批量上传时统一编号）覆盖 spec 里的 pid
-    _, payload, ordered = load_local(pdir, args.problem_id)
+    spec, payload, ordered = load_local(pdir, args.problem_id)
+    if args.languages:
+        own = spec.get("languages")
+        std, options = main_std(pdir), spec_support.resolve_compile(spec)
+        payload["languages"] = args.languages.translate(own) if own else args.languages.allowed(std)
+        if not payload["languages"]:
+            sys.exit("[error] 语言映射中没有允许提交的语言，未创建题目")
+        for note in args.languages.notes(payload["languages"], std, options, cpp_language(options)):
+            print("[warn] " + note)
+        if own:
+            print("[note] 题目在 spec.json 的 languages 中写明了 %s，不使用连接中「允许提交」的选择" % "、".join(own))
     if args.hidden:
         payload["problem"]["auth"] = 2  # 1 公开 / 2 私有 / 3 比赛
     if args.dry_run:
         print("[dry-run] 将直接创建题目（admin API）")
+        print("[plan] 允许提交: %s" % "、".join(payload["languages"]))
         print(json.dumps({"problemId": payload["problem"]["problemId"],
                           "title": payload["problem"]["title"],
                           "type": "OI" if payload["problem"]["type"] == 1 else "ACM",
@@ -82,8 +104,17 @@ def direct_publish(oj, problem_dir, args):
                           "judgeCaseMode": payload["problem"]["judgeCaseMode"],
                           "visibility": {1: "公开", 2: "私有", 3: "仅比赛"}.get(payload["problem"]["auth"]),
                           "samples": len(ordered)}, ensure_ascii=False, indent=2))
+        if args.gid is not None:
+            print(f"[note] 将放入团队 {args.gid}，HOJ 会在题目 ID 前面加上团队简称")
         return None
 
+    place = open_place(oj, args.gid)
+    pid = place.full_id(payload["problem"]["problemId"])
+    if args.gid is not None:
+        # 数据可能很大，上传之前先确认编号能用
+        if place.find_problem(pid) is not None:
+            sys.exit(f"[error] 团队「{place.name}」中已有题目 {pid}，未创建题目。要修改原题，请核对线上题目后更新")
+        print(f"[info] 团队: {place.name}，题目 ID: {pid}")
     with tempfile.TemporaryDirectory(prefix="hoj-tc-") as tmp:
         print("[step 3/5] 上传测试数据")
         file_dir, samples = upload_cases(oj, pdir, payload, tmp, args.gid)
@@ -93,12 +124,14 @@ def direct_publish(oj, problem_dir, args):
         names = payload.get("languages") or ["C++"]
         unknown = [name for name in names if name not in known]
         if unknown:
-            sys.exit("[error] HOJ 没有这些语言，未创建题目: %s。可用: %s" % ("、".join(unknown), "、".join(known)))
+            sys.exit("[error] HOJ 没有这些语言，未创建题目: %s。可用: %s%s" % (
+                "、".join(unknown), "、".join(known), "。请重新读取语言列表，修改映射" if args.languages else ""))
 
         problem = dict(payload["problem"])
         problem.pop("id", None)
         # 直传接口不补全 author，也只认语言 id（lid）
-        if not problem.get("author"):
+        # 团队按 author 判断谁能修改题目，所以必须是当前账号
+        if args.gid is not None or not problem.get("author"):
             me = oj.me or oj.login_with_token(attempts=1) or {}
             problem["author"] = me.get("username") or args.user
         code_templates = []
@@ -106,7 +139,7 @@ def direct_publish(oj, problem_dir, args):
             lid = template.get("lid") or (known.get(template.get("language")) or {}).get("id")
             if lid:
                 code_templates.append({"lid": lid, "code": template.get("code", ""), "status": template.get("status", True)})
-        oj.add_problem({
+        place.add_problem({
             "problem": problem,
             "samples": samples,
             "isUploadTestCase": True,
@@ -115,10 +148,12 @@ def direct_publish(oj, problem_dir, args):
             "changeModeCode": False,
             "changeJudgeCaseMode": False,
             "languages": [{"id": known[name].get("id"), "name": name} for name in names],
-            "tags": tag_entries(oj, payload.get("tags") or []),
+            "tags": tag_entries(place, payload.get("tags") or []),
             "codeTemplates": code_templates,
         })
-        return problem.get("problemId")
+    if args.gid is not None:
+        print("[published] " + json.dumps({"pid": pid.upper()}, ensure_ascii=False))
+    return pid
 
 
 def add_account_arguments(ap):
@@ -150,8 +185,10 @@ def main():
     ap.add_argument("--problem-dir", default=None, help="题目目录（自动打包为 HOJ zip）")
     ap.add_argument("--direct", action="store_true", help="不用后台导入接口，改用 admin API 直传")
     ap.add_argument("--problem-id", default=None, help="覆盖题目 ID（如 X1241）")
-    ap.add_argument("--gid", type=int, default=None, help="团队 ID（可选）")
+    add_team_argument(ap)
+    ap.add_argument("--list-teams", action="store_true", help="列出当前账号可以管理的团队，不发布")
     ap.add_argument("--hidden", action="store_true", help="创建为私有题目（仅 --direct）")
+    oj_languages.add_argument(ap)
     ap.add_argument("--check-login", action="store_true", help="只确认能否登录，不发布")
     ap.add_argument("--print-login", action="store_true", help="与 --check-login 一起使用，输出登录状态，供面板保存；不要在共享的终端中使用")
     ap.add_argument("--dry-run", action="store_true")
@@ -159,10 +196,14 @@ def main():
 
     if args.hydro_zip and args.zip:
         sys.exit("--zip 与 --hydro-zip 不能同时使用")
-    if not (args.zip or args.hydro_zip or args.problem_dir or args.check_login):
+    if not (args.zip or args.hydro_zip or args.problem_dir or args.check_login or args.list_teams):
         sys.exit("需要 --zip / --hydro-zip / --problem-dir 之一")
+    if args.gid is not None and not (args.problem_dir and args.direct):
+        sys.exit("--gid 需要与 --problem-dir --direct 一起使用")
     if args.hidden and not (args.problem_dir and args.direct):
         sys.exit("--hidden 需要与 --problem-dir --direct 一起使用")
+    if args.languages and not (args.problem_dir and args.direct):
+        sys.exit("--languages 需要与 --problem-dir --direct 一起使用")
 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from hoj_api import HojError
@@ -182,6 +223,9 @@ def run(args):
         print(f"[ok] 已登录 {(me or {}).get('username') or args.user or ''} 角色={roles or '(未知)'}")
         if args.print_login:
             print("[login] " + json.dumps({"token": oj.auth_token}))
+        return
+    if args.list_teams:
+        print_teams(connect(args))
         return
     if not args.dry_run:
         print("[step 1/5] 登录")

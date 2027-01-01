@@ -41,6 +41,9 @@ Items you have not changed follow the built-in preset that the copy came from:
 | Contest description (比赛说明) | The description used when creating a contest on a judge. You can use `{{比赛名称}}` (contest name), `{{开始时间}}` (start time), and others |
 | Topics and difficulty (知识点与难度) | See the [next section](#topics-and-difficulty) |
 
+Markdown templates such as the editorial and statement open in Preview (预览). Switch to Source (原文) to edit, or to Two columns (两栏) to see the result while you type.
+The preview includes unsaved changes and shades the fill-in notes in `{{ }}`. The code template has no preview; its editor shows syntax colors directly.
+
 The languages are printed on the cover and told to the agent. They do not change which languages the judge accepts.
 
 ### Contest series
@@ -84,6 +87,22 @@ algohone template code none                   # restore the default
 ## Topics and difficulty
 
 Open Topics and difficulty (知识点与难度) of a preset in the Templates (模板) tab to add, rename, merge, or disable topics, give them aliases, move them between groups, and adjust their difficulty.
+
+The list shows 20 topics per page, or 50 or 100 if you choose so:
+
+- The search box takes a name, an alias, a group, or a difficulty level. The field beside it limits the list to topics available for new problems (新题可用), disabled ones (已停用), or your own (自己添加的).
+- Click difficulty levels and groups to filter. The number after each is how many topics meet the other conditions. Click Difficulty (难度) or Problems (题数) in the table header to sort.
+- Groups are on the left of the list by default, one at a time. Move groups to the top (大类放到上方) turns them into tags, so that you can choose several. The choice is kept for the next visit.
+- Ticked topics stay ticked while you turn pages or filter, and can be enabled, disabled, or merged together.
+- Manage groups (管理大类) and Adjust levels (调整等级) open their settings. The levels of built-in presets cannot be changed.
+
+Tags that problems use but the list does not have are shown at the top. You can let an agent judge all of them; its suggestions are written only after you [confirm](panel.md#confirm-suggestions-from-an-agent) them. You can also click Settle (处理) and choose what to do. The tags of each problem before and after are shown before you confirm:
+
+- Merge into a topic (并入已有知识点): the tag becomes an alias of the topic, and the problems use the name of the topic.
+- Add as a new topic (添加为新知识点): enter a name, a group, and a difficulty. If the name differs from the tag, the tag becomes an alias.
+- Change only the problems (只改题目): replace the tag with one or more topics from the list, or remove it. The list stays the same.
+
+Rules for changes:
 
 - Names, aliases, and groups are shared by all presets. After a rename or merge, the old name becomes an alias, so picking problems by either name works.
 - Difficulty, whether a topic can be used for new problems, and the names and ranges of difficulty levels are separate for each preset.

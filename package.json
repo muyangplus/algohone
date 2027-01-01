@@ -1,6 +1,6 @@
 {
   "name": "@muyangplus/algohone",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "算砚 AlgoHone：算法竞赛出题工作台。和 AI agent 一起出题、验题、组卷，打包并发布到 Hydro、HOJ、DOMjudge 等 OJ。",
   "license": "Apache-2.0",
   "type": "module",
@@ -118,6 +118,7 @@
     "@types/react": "~19.3.4",
     "@types/react-dom": "~19.3.0",
     "@vscode/markdown-it-katex": "^1.1.2",
+    "highlight.js": "^11.13.0",
     "katex": "^0.16.47",
     "markdown-it": "^14.3.4",
     "react": "^19.3.1",

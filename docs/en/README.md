@@ -77,7 +77,7 @@ To learn the workflow first, follow the [tutorial](getting-started.md) with the 
 | [Authoring guide](authoring.md) | Asking an agent to set problems, the problem directory, importing problems, and a custom knowledge base |
 | [Checking and judging](checking.md) | Checks, judging, validation, stress testing, verification, problem review, and duplicate search |
 | [Template presets and topics](presets.md) | Scoring, code and statement templates, authoring requirements, topics, and difficulty |
-| [Contests](contests.md) | Picking problems, the contest PDF and packages, creating a contest, analyzing results, and comparing several contests |
+| [Contests](contests.md) | Picking problems, the contest PDF and packages, creating a contest, and analyzing results |
 | [Packaging and publishing](publishing.md) | What is supported on nine judges, and how to publish, compare, and update problems |
 | [Management panel](panel.md) | The nine tabs, the compact panels inside agents, and security limits |
 | [Command and tool reference](reference.md) | The `algohone` command, MCP tools, environment variables, data locations, and scripts |

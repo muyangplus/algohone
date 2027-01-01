@@ -259,6 +259,7 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
 3. 更新已发布的题目：`python hydro-bridge/update_problem.py --problem-dir <题目目录> --base <实例> --user <账号>`，
    把列出的差异、多出的文件与提醒给用户看。用户明确同意后，才能加 `--apply --expect <确认码>` 执行；
    `--delete-extra` 要另外得到同意。提示内容有变化时重新列出差异并再次确认，不要直接换用新的确认码。
+4. 用户要放进其他域（班级、校队）时：先用 `publish_problem.py --list-domains` 列出可以建题的域并与用户确认，再给上面三个脚本加 `--domain <域 ID>`。
 
 发布与更新结束时会自动核对线上内容；结果为“核对发现有 N 处与本地不同”时，把差异告诉用户，不要自行覆盖。
 
@@ -268,8 +269,9 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
    或 `--zip <HOJ包.zip>`；`--direct` 走 admin API 直传（需 problem_admin/admin）。
 2. 建比赛：`python hoj-bridge/publish_contest.py`，参数与 Hydro 相同，创建后默认对选手隐藏；同样先 `--dry-run`，用户确认后再执行。
 3. 更新已发布的题目：`python hoj-bridge/update_problem.py`，用法与确认要求同 Hydro，编号参数为 `--problem-id`。HOJ 会删除线上多出的数据文件。
-4. 完整管理：`python hoj-bridge/manage_hoj.py --help`，子命令覆盖题目、比赛、训练、用户、团队、公告、标签、重判、系统信息。
-5. 发布后告知用户到网页核对题面渲染、特殊/交互程序与隐藏状态，并用标程提交一次。
+4. 用户要放进团队（班级、校队）时：先用 `publish_problem.py --list-teams` 列出可以管理的团队并与用户确认，再给上面三个脚本加 `--gid <团队 ID>`，发布题目还要加 `--direct`。
+5. 完整管理：`python hoj-bridge/manage_hoj.py --help`，子命令覆盖题目、比赛、训练、用户、团队、公告、标签、重判、系统信息。
+6. 发布后告知用户到网页核对题面渲染、特殊/交互程序与隐藏状态，并用标程提交一次。
 
 ## SyncOJ
 
@@ -288,6 +290,10 @@ description: 当用户需要创作 OI 风格竞赛题目（入门级/提高级/�
    得到用户明确同意后才能加 `--apply --expect <确认码>`。
 4. 创建比赛：`python oj-bridge/publish_contest.py --oj … --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号>... --dry-run`，确认后去掉 `--dry-run`。
    DOMjudge 只有 `acm`，QDUOJ 有 `oi` 与 `acm`，UOJ 有 `oi` 与 `ioi`。
+
+题目没有 `pid`、需要排号时，先用对应目录的 `list_ids.py`（登录参数与发布脚本相同）列出 OJ 上已有的编号，接着往后排，没有成组的编号时从 `P1001` 开始；把编号告诉用户，用户确认后再发布。UOJ 与 SyncOJ 不需要。
+
+用户要求在 Hydro、HOJ 或 QDUOJ 上使用特定版本的语言时，用对应目录的 `list_languages.py` 列出 OJ 上的语言，发布时加 `--languages '{"submit": ["cpp"], "ids": {"cpp": ["C++ With O2"]}}'`。更新 Hydro 题目时要用同样的参数。用户在面板中设置的映射只用于面板中的发布。
 
 用户也可以在管理面板中自行发布：「OJ」页用账号密码或 Cookie/Token 登录，「题目」页先预演再确认发布，「比赛」页同样方式创建比赛。
 
@@ -329,6 +335,7 @@ DeepSeek Harness 的会话工具只有 `algohone_status`，其余操作使用脚
 | 原题查重 | `algohone_similar` | `python generator/find_similar.py <题目目录>`，只检查脱敏，不联网 |
 | 题目审查 | `algohone_review` | `python generator/review_problem.py <题目目录> [--plan --items <各项>] [--out <盲审导出目录>] [--save <报告.json>]`，可选 |
 | 环境体检 | `algohone_doctor` | `python tools/doctor.py` |
+| 提交修改建议 | `algohone_propose` | `npx @muyangplus/algohone propose <JSON 文件>`，内容为 `{"kind", "items", "note"}`；只保存建议，用户在面板中确认后才写入，不要自己改这些内容 |
 | 接收面板的指令 | `algohone_inbox`、`algohone_inbox_done` | `npx @muyangplus/algohone inbox wait`、`inbox done <编号>`；用户说“开始接收算砚的指令”时使用 |
 | OJ 连接测试 | `algohone_oj_test` | 对档案 `base` 做 HTTP 可达性探测（只回显状态码与耗时，不发送凭据） |
 | 登录检查 | 无 | `python hydro-bridge/publish_problem.py ... --check-login`（HOJ 用 `hoj-bridge/`，SyncOJ 用 `syncoj-bridge/`，其余用 `oj-bridge/`） |
@@ -339,7 +346,7 @@ DeepSeek Harness 的会话工具只有 `algohone_status`，其余操作使用脚
 | 保存比赛计划 | `algohone_contest_save` | 选题时加 `--save <标题>` |
 | 比赛一键构建 | `algohone_contest_build` | `python generator/build_contest.py --contest <标题> --problems <题目列表> --out dist/<id>` |
 | 导出合并的题解 | `algohone_contest_solutions` | `python generator/merge_solutions.py --contest <标题> --problems <题目列表> --out dist/<id>`，缺题解的题要转告用户 |
-| 赛后分析 | 无 | `python generator/analyze_contest.py <成绩表或 results.json> --problems <题目列表>`；从 Hydro、HOJ 取回成绩用各 bridge 的 `fetch_results.py` |
+| 赛后分析 | 无 | `python generator/analyze_contest.py <成绩表或 results.json> --problems <题目列表>`；从 OJ 取回成绩用各 bridge 的 `fetch_results.py` |
 
 - 面板只是安全封装：路径限定在工作台 root 内，凭据只以环境变量名引用、不保存明文，批量/远程操作先 `--dry-run`。
 - 面板不替代出题流程：产物与校验标准同 §5-§8，盲审与题面自检仍是打包前闸口。

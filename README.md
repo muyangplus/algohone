@@ -17,7 +17,7 @@
 - **导入**：把已有的 Hydro、HOJ 或 Polygon 题目包转成题目目录，继续修改、评测和重新打包。
 - **打包**：生成 Hydro、HOJ、SyncOJ、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 的题目包。
 - **发布**：把题目发布到你自己的 Hydro、HOJ、SyncOJ、DOMjudge、QDUOJ 或 UOJ。除 SyncOJ 外，还可以核对并更新线上的题目、创建比赛。
-- **办比赛**：按难度与知识点组卷，生成整卷 PDF、样例包与 Lemon 数据，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛，分析一场或多场比赛的成绩，按薄弱点组下一场。
+- **办比赛**：按难度与知识点组卷，生成整卷 PDF、样例包与 Lemon 数据，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛，分析比赛的成绩。
 - **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent，用模板预设统一出题习惯，用 git 保存每道题的版本。
 
 可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot 与 OpenCode，
@@ -75,7 +75,7 @@ npx @muyangplus/algohone panel
 | [出题指南](docs/authoring.md) | 让 agent 出题，题目目录，导入已有题目，自定义知识库 |
 | [检查与评测](docs/checking.md) | 检查、评测、校验、对拍、验题、题目审查与原题查重 |
 | [模板预设与知识点](docs/presets.md) | 计分方式、代码与题面模板、出题要求、知识点与难度 |
-| [整场比赛](docs/contests.md) | 选题、整卷 PDF 与题目包、创建比赛、赛后分析、多场分析 |
+| [整场比赛](docs/contests.md) | 选题、整卷 PDF 与题目包、创建比赛、赛后分析 |
 | [打包与发布](docs/publishing.md) | 九种 OJ 的支持范围，发布、核对与更新题目 |
 | [管理面板](docs/panel.md) | 九个标签页、agent 内的精简面板与安全限制 |
 | [命令与工具参考](docs/reference.md) | `algohone` 命令、MCP 工具、环境变量、数据位置、脚本索引 |

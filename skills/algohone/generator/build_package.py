@@ -11,7 +11,7 @@ packages/common/types.ts ProblemConfigFile）逐字段验证。
 
 题目目录结构:
     <题目目录>/
-    ├── spec.json         # 可选：题目配置（见下）。缺省时自动生成
+    ├── spec.json         # 可选：题目配置（见下）。省略时自动生成
     ├── problem.md        # 题面（Markdown，推荐）→ 导入后即成为题目内容
     ├── data/             # 隐藏测试数据 1.in / 1.out ...（必需）
     ├── sample/           # 样例 1.in / 1.out ...（可选；导入为附加文件，题面中的样例写在 problem.md）
@@ -22,7 +22,7 @@ packages/common/types.ts ProblemConfigFile）逐字段验证。
 spec.json 字段:
 {
   "title": "题目名",
-  "pid": "P1000",              # 可选；缺省自动编号
+  "pid": "P1000",              # 可选；默认自动编号
   "tags": ["知识点1"],
   "time": "1000ms",            # 或数字毫秒
   "memory": "256m",
@@ -56,11 +56,14 @@ spec.json 字段:
 import argparse
 import json
 import os
+import re
 import sys
 import zipfile
 
+import oj_languages
 import spec_support
 import statement_parts
+from solutions import main_std
 
 
 def load_spec(pdir):
@@ -96,8 +99,13 @@ def build_problem_yaml(spec):
 LANGUAGE_IDS = {"java": ("java",), "kotlin": ("kt", "kt.jvm"), "python": ("py", "py.py2", "py.py3", "py.pypy3")}
 
 
-def build_config_yaml(spec, data_files, subtask_cases):
-    """生成 testdata/config.yaml（ProblemConfigFile）。"""
+def yaml_key(name):
+    """常见的语言编号原样写，其余加引号。"""
+    return name if re.fullmatch(r"[A-Za-z][\w.]*", name) else json.dumps(name, ensure_ascii=False)
+
+
+def build_config_yaml(spec, data_files, subtask_cases, chosen=None, std=None):
+    """生成 testdata/config.yaml（ProblemConfigFile）。chosen 是连接的语言映射，见 oj_languages.py。"""
     lines = []
     judge = spec_support.resolve_judge(spec)
     io_mode, io_in, io_out = spec_support.resolve_io(spec)
@@ -106,10 +114,14 @@ def build_config_yaml(spec, data_files, subtask_cases):
         lines.append(f"type: {jtype}")
     lines.append(f"time: {spec_support.parse_time_ms(spec.get('time', '1000ms'))}ms")
     lines.append(f"memory: {spec_support.parse_memory_mb(spec.get('memory', spec_support.DEFAULT_MEMORY))}m")
-    # Hydro 缺省给 Java 与 Kotlin 两倍时限，倍数是 1 时也要写明。
+    # Hydro 默认给 Java 与 Kotlin 两倍时限，倍数是 1 时也要写明。
     lines.append("time_limit_rate:")
     for name, factor in spec_support.resolve_time_factors(spec).items():
-        lines += ["  %s: %g" % (language, factor) for language in LANGUAGE_IDS[name]]
+        mapped = chosen.ids.get(name, ()) if chosen else ()
+        lines += ["  %s: %g" % (yaml_key(language), factor) for language in dict.fromkeys((*LANGUAGE_IDS[name], *mapped))]
+    allowed = chosen.allowed(std) if chosen else []
+    if allowed:
+        lines += ["langs:"] + ["  - %s" % yaml_key(language) for language in allowed]
     lines.append(f"score: 100")
     if io_mode == "file":
         lines.append(f"filename: {os.path.splitext(io_in)[0]}")
@@ -219,6 +231,7 @@ def main():
     ap.add_argument("problem_dir")
     ap.add_argument("--out", default=None)
     ap.add_argument("--check", action="store_true")
+    oj_languages.add_argument(ap)
     args = ap.parse_args()
 
     pdir = os.path.normpath(args.problem_dir)
@@ -239,13 +252,13 @@ def main():
 
     out_zip = args.out or (os.path.basename(pdir) + ".zip")
     if args.check:
-        print(f"[ok] 数据点 {len(pairs)} 个；将生成: problem.yaml + testdata/config.yaml + data/ + problem.md")
+        print(f"[ok] 测试点 {len(pairs)} 个；将生成: problem.yaml + testdata/config.yaml + data/ + problem.md")
         return
 
     problem_yaml = build_problem_yaml(spec)
     judge = spec_support.resolve_judge(spec)
     config_yaml = build_config_yaml(spec, [f for f, _ in pairs],
-                                     spec.get("subtasks"))
+                                     spec.get("subtasks"), args.languages, main_std(pdir))
 
     with spec_support.replacing(out_zip) as partial, \
             zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=spec_support.ZIP_LEVEL) as z:
@@ -320,7 +333,7 @@ def main():
         extra.append("std")
     if attached:
         extra.append("additional_file")
-    print(f"     布局: problem.yaml + problem.md + testdata/（含 config.yaml，{len(pairs)} 个数据点）"
+    print(f"     布局: problem.yaml + problem.md + testdata/（含 config.yaml，{len(pairs)} 个测试点）"
           + (f" + {' + '.join(extra)}" if extra else ""))
     for note in spec_support.language_notes(spec, "Hydro", rates=spec_support.resolve_time_factors(spec)):
         print(f"[note] {note}")

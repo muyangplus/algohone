@@ -229,7 +229,7 @@ The time limit is meant for the machine that judges officially, and your compute
 - **With a standard environment**: local times are converted to times on that machine, and then the rules above apply. On a faster computer the limit is not tightened.
 
 The standard environment is the machine that judges officially. Submit `<skill-dir>/generator/benchmark.cpp` to your judge, in a problem with no input and a 10-second limit, and enter the number of milliseconds it shows. When the benchmark program changes, a time you entered before is no longer used, and the panel and the results ask you to enter it again.
-You can view, change, and clear it below the button of 「一键验题」 (verify) in the panel, or with commands:
+You can view, change, and clear it below the button of 「一键验题」 (verify) in the panel, where you can also view and copy the source of `benchmark.cpp`. You can also use commands:
 
 ```bash
 algohone config limit-factor 1.5    # stop at 1.5 times the limit; tests that finish before that can be run again
@@ -303,7 +303,7 @@ npx @muyangplus/algohone speed --share
 ```
 
 - It needs Python and g++ and takes a few seconds. The line contains only the times and the processor model, and nothing is sent over the network.
-- If you can only submit code to a judge, run `<skill-dir>/generator/speed_check.cpp` in its online editor, without input. It takes about two seconds and prints the same kind of line.
+- If you can only submit code to a judge, run `<skill-dir>/generator/speed_check.cpp` in its online editor, without input. You can copy the source under Add a measured result (添加实测结果). It takes about two seconds and prints the same kind of line.
 - In the step Speed of your computer (这台电脑的速度) of the guide, click Add a measured result (添加实测结果), enter a name, and paste the line. You can then choose it as the reference machine.
 
 ### Answer bound
@@ -370,7 +370,7 @@ You can ask the agent to review a problem against a standard and suggest changes
 |---|---|
 | Statement polish (题面打磨) | Ambiguities, missing constraints, hints at the approach, and awkward sentences, with rewritten text |
 | Difficulty estimate (难度评估) | Estimated difficulty and expected scores, with reasons and a comparison with the current settings |
-| Possible wrong solutions (可能的错解) | Mistakes contestants are likely to make, and whether the current data catches them |
+| Possible wrong solutions (可能的错误解法) | Mistakes contestants are likely to make, and whether the current data catches them |
 | Problem selection (选题判断) | What the key step is, whether the problem feels pieced together, and where in a contest it fits |
 | Partial scores (部分分) | Which approach each group rewards, and whether the groups separate contestants |
 | Time limit and data ranges (时限与数据范围) | Whether the limit separates the intended solution from slightly worse ones, and whether anything overflows |

@@ -11,13 +11,15 @@ import hashlib
 import hmac
 import html
 import io
+import json
 import os
 import re
 import zipfile
 from datetime import datetime, timedelta, timezone
 
-from oj_session import OjError, Session
-from remote_problem import Online, Side
+from oj_session import Board, OjError, Session, contest_number
+from remote_problem import Online, Side  # 同时把 generator/ 加入模块路径
+from spec_support import letter
 
 NEW_TITLE = "New Problem"
 # PHP 默认只接收 2 MB 的上传，所以把数据分成几批；单个文件更大时只能依靠服务器的设置
@@ -36,6 +38,7 @@ class Uoj:
     # 新题目的编号由 UOJ 分配
     ASSIGNS_ID = True
     CONTEST_TEXT = False
+    LIMITS_LANGUAGES = False
 
     def __init__(self, base, user, password, cookie=""):
         self.http = Session(self.LABEL, base)
@@ -303,6 +306,44 @@ class Uoj:
         if text:
             raise OjError(message(text))
 
+    # ---------- 成绩 ----------
+
+    def board(self, text, with_cases):
+        cid = contest_number(text)
+        page = self.page("/contest/%s/standings" % cid)
+        found = [re.search(r"^%s=(.*);\r?$" % name, page, re.M) for name in ("standings", "score", "problems")]
+        if not all(found):
+            raise OjError("UOJ 的排行榜页与社区版不同，无法读取成绩")
+        # 公布成绩之前，OI 赛制的榜单上是样例得分
+        if "card-body text-center countdown" in page or "submit-start_test" in page:
+            raise OjError("这场比赛还没有公布成绩。请等比赛结束，并在 UOJ 的比赛页面完成最终测试、公布成绩后再读取")
+        standings, score, listed = (json.loads(match.group(1)) for match in found)
+        if not listed:
+            raise OjError("这场比赛没有题目")
+        titles = dict(re.findall(r"<a href=\"[^\"]*/contest/%s/problem/(\d+)\">(.*?)</a>" % cid, self.page("/contest/%s" % cid), re.S))
+        name = re.search(r"<h1>(.*?)</h1>", page, re.S)
+        start = re.search(r"<input[^>]*name=\"start_time\"[^>]*value=\"([^\"]*)\"", self.page("/contest/%s/manage" % cid))
+
+        rows = []
+        for _, _, (user, _), _ in standings:
+            cells = score[user]
+            # 题号正好从 0 连续时，PHP 写成数组
+            cells = dict(enumerate(cells)) if isinstance(cells, list) else {int(at): cell for at, cell in cells.items()}
+            rows.append({"scores": [cells[at][0] if at in cells else None for at in range(len(listed))],
+                         "judged": [cells[at][2] if at in cells else None for at in range(len(listed))]})
+        problems = [{"label": letter(at), "title": plain(titles.get(str(pid), "")), "full": 100} for at, pid in enumerate(listed)]
+        return Board(plain(name.group(1)) if name else "", start.group(1) if start else "", problems, rows, self._cases)
+
+    def _cases(self, submission):
+        """提交记录页上的逐点结果。捆绑测试遇到第一个错误就停止，后面的测试点不会出现。"""
+        result, subtask = {}, 0
+        for kind, number, rest in re.findall(r"class=\"card-title\">(Subtask|Test) #(\d+): </h\d>(.*?)</div></div>", self.page("/submission/%s" % submission), re.S):
+            if kind == "Subtask":
+                subtask = int(number)
+            else:
+                result[subtask, int(number)] = int("Accepted" in re.findall(r"<div class=\"col-sm-\d\">([^<]*)", rest))
+        return result or None
+
 
 def kept_tags(problem):
     """UOJ 能保存的标签。"""
@@ -357,6 +398,10 @@ def pack(entries):
         for name, content in entries:
             archive.writestr(name, content)
     return buffer.getvalue()
+
+
+def plain(markup):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", markup)).split())
 
 
 def message(text):

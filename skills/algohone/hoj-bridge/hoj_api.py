@@ -20,11 +20,15 @@ import base64
 import json
 import mimetypes
 import os
+import sys
 import time
 import uuid
 from http.client import HTTPException
 from http.cookiejar import CookieJar
 from urllib import error, parse, request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
+from net_route import failure  # noqa: E402
 
 DEFAULT_UA = "algohone-hoj-bridge/0.2"
 
@@ -141,11 +145,11 @@ class HojClient:
             except json.JSONDecodeError:
                 raise HojError(f"{method} {path}: HTTP {e.code} {body[:300]}") from e
         except error.URLError as e:
-            raise HojError(f"{method} {path}: 网络错误 {e.reason}") from e
+            raise HojError(f"{method} {path}: 网络错误 {failure(e, url)}") from e
         except (HTTPException, OSError) as e:
             # 请求已经发出，只是没有收到完整的回应
             hint = "。请求可能已经生效，重试前请先到 HOJ 核对" if method != "GET" and not path.endswith("/login") else ""
-            raise HojError(f"{method} {path}: 连接中断或等待超时（{e}）{hint}") from e
+            raise HojError(f"{method} {path}: 连接中断或等待超时（{failure(e, url)}）{hint}") from e
 
     def _capture_refreshed_token(self, headers):
         """HOJ 在接近过期时会通过响应头下发新 JWT（Refresh-Token: true）。"""
@@ -165,8 +169,14 @@ class HojClient:
 
     def login(self, username, password):
         """账号密码登录。HOJ 通过响应头 Authorization 下发 JWT，后续请求都要带上。"""
-        _, body, headers = self._request("POST", "api/admin/login",
-                                         json_body={"username": username, "password": password})
+        account = {"username": username, "password": password}
+        try:
+            _, body, headers = self._request("POST", "api/admin/login", json_body=account)
+        except HojError as e:
+            # 团队管理员通常不是网站的管理员，只能从前台登录
+            if "并非管理员" not in str(e):
+                raise
+            _, body, headers = self._request("POST", "api/login", json_body=account)
         profile = body.get("data") if isinstance(body, dict) else None
         if isinstance(profile, dict):
             self.identity = {key: profile[key] for key in ("uid", "username") if profile.get(key)}
@@ -223,7 +233,7 @@ class HojClient:
     # ---------- 通用查询 ----------
 
     def get_languages(self, all=None):
-        """语言列表。缺省包含其他 OJ 的语言，all=False 时只返回 HOJ 自己的。"""
+        """语言列表。默认包含其他 OJ 的语言，all=False 时只返回 HOJ 自己的。"""
         return self._request_data("GET", "api/languages", params={"all": None if all is None else str(all).lower()})
 
     def get_tags(self, oj="ME"):
@@ -239,6 +249,22 @@ class HojClient:
             "limit": limit, "currentPage": current_page, "keyword": keyword,
             "auth": auth, "oj": oj,
         })
+
+    def list_problem_ids(self):
+        """返回本站题目的编号（problemId），不含远程题目。"""
+        rows, page = [], 1
+        while True:
+            data = self.list_problems(limit=100, current_page=page, oj="Mine") or {}
+            found = data.get("records") or []
+            rows += found
+            if not found or len(rows) >= int(data.get("total") or 0):
+                return [row["problemId"] for row in rows if row.get("problemId")]
+            page += 1
+
+    def list_public_problems(self, limit=20, current_page=1, keyword=None):
+        """题库页能看到的公开题目，不需要后台权限。"""
+        return self._request_data("GET", "api/get-problem-list",
+                                  params={"limit": limit, "currentPage": current_page, "keyword": keyword})
 
     def get_problem(self, pid):
         return self._request_data("GET", "api/admin/problem", params={"pid": pid})
@@ -484,6 +510,50 @@ class HojClient:
 
     def delete_group_member(self, uid, gid):
         return self._request_data("DELETE", "api/group/member", params={"uid": uid, "gid": gid})
+
+    def get_group_auth(self, gid):
+        """当前账号在团队中的权限：3 成员、4 管理员、5 超级管理员，其余不是正式成员。"""
+        return self._request_data("GET", "api/get-group-auth", params={"gid": gid})
+
+    # 团队内的题目。`pid` 是数据库 id；题目 ID 由 HOJ 在前面加上团队简称，新建与更新时都会加。
+
+    def list_group_problems(self, gid, limit=20, current_page=1):
+        return self._request_data("GET", "api/group/get-admin-problem-list",
+                                  params={"limit": limit, "currentPage": current_page, "gid": gid})
+
+    def get_group_problem(self, pid):
+        return self._request_data("GET", "api/group/problem", params={"pid": pid})
+
+    def add_group_problem(self, problem_dto):
+        return self._request_data("POST", "api/group/problem", json_body=problem_dto)
+
+    def update_group_problem(self, problem_dto):
+        return self._request_data("PUT", "api/group/problem", json_body=problem_dto)
+
+    def get_group_problem_cases(self, pid, is_upload=True):
+        return self._request_data("GET", "api/group/get-problem-cases",
+                                  params={"pid": pid, "isUpload": str(is_upload).lower()})
+
+    def get_group_tags(self, gid):
+        """全站的标签与这个团队自己的标签。"""
+        return self._request_data("GET", "api/group/get-all-problem-tags", params={"gid": gid})
+
+    # 团队内的比赛
+
+    def list_group_contests(self, gid, limit=20, current_page=1):
+        return self._request_data("GET", "api/group/get-admin-contest-list",
+                                  params={"limit": limit, "currentPage": current_page, "gid": gid})
+
+    def add_group_contest(self, contest_vo):
+        return self._request_data("POST", "api/group/contest", json_body=contest_vo)
+
+    def add_group_contest_problem(self, problem_id, cid, display_id):
+        """加入本团队的题目。problem_id 是含团队简称的展示编号。"""
+        return self._request_data("POST", "api/group/add-contest-problem-from-group",
+                                  params={"problemId": problem_id, "cid": cid, "displayId": display_id})
+
+    def add_group_contest_problem_from_public(self, contest_problem_dto):
+        return self._request_data("POST", "api/group/add-contest-problem-from-public", json_body=contest_problem_dto)
 
     # ---------- 公告 ----------
 

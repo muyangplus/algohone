@@ -20,12 +20,15 @@ import type {
   GitState,
   GitVersion,
   InboxState,
+  PanelUpdate,
   PresetDetail,
   ProblemFiles,
   ProblemFileText,
-  ScoreBook, ProblemStatement,
+  ProblemStatement,
   PublishJob,
+  RenderedMarkdown,
   SavedCheck,
+  SharedProgram,
   VerifyJob,
   WorkbenchAction,
   WorkbenchState,
@@ -65,6 +68,9 @@ const LONG_ACTION_TIMEOUTS_MS: Partial<Record<WorkbenchAction['kind'], number>> 
   'contest-analyze': 33 * 60_000,
   'update-install': 15 * 60_000,
   'git-push': 12 * 60_000,
+  'git-move': 31 * 60_000,
+  'git-copy': 31 * 60_000,
+  'git-relocate': 61 * 60_000,
 }
 
 /** Uploading and unpacking a package with large data. */
@@ -147,6 +153,11 @@ export function fetchState(): Promise<ApiResult<WorkbenchState>> {
   return request<WorkbenchState>('/state', { method: 'GET' }, STATE_TIMEOUT_MS)
 }
 
+/** Read the update status; much cheaper than the whole state. */
+export function fetchUpdate(): Promise<ApiResult<PanelUpdate>> {
+  return request<PanelUpdate>('/update', { method: 'GET' }, STATE_TIMEOUT_MS)
+}
+
 /** Read the rendered statement of one problem. */
 export function fetchStatement(dir: string): Promise<ApiResult<ProblemStatement>> {
   return request<ProblemStatement>(`/statement?dir=${encodeURIComponent(dir)}`, { method: 'GET' }, STATE_TIMEOUT_MS)
@@ -162,9 +173,19 @@ export function fetchFileText(dir: string, path: string): Promise<ApiResult<Prob
   return request<ProblemFileText>(`/file?${new URLSearchParams({ dir, path }).toString()}`, { method: 'GET' }, STATE_TIMEOUT_MS)
 }
 
+/** Read the source of a program that is submitted to an OJ to measure its speed. */
+export function fetchProgram(name: SharedProgram): Promise<ApiResult<string>> {
+  return request<string>(`/program?${new URLSearchParams({ name }).toString()}`, { method: 'GET' }, STATE_TIMEOUT_MS)
+}
+
 /** Read the texts and topics of one template preset. */
 export function fetchPreset(id: string): Promise<ApiResult<PresetDetail>> {
   return request<PresetDetail>(`/preset?id=${encodeURIComponent(id)}`, { method: 'GET' }, STATE_TIMEOUT_MS)
+}
+
+/** Render a Markdown template, which may be an unsaved draft. */
+export function fetchPreview(text: string): Promise<ApiResult<RenderedMarkdown>> {
+  return request<RenderedMarkdown>('/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }, STATE_TIMEOUT_MS)
 }
 
 /** Read the saved results of the checks of one problem. */
@@ -195,11 +216,6 @@ export function fetchVerifyJobs(): Promise<ApiResult<readonly VerifyJob[]>> {
 /** Read the running or most recent analysis of one contest plan. */
 export function fetchAnalysis(id: string): Promise<ApiResult<AnalysisJob | null>> {
   return request<AnalysisJob | null>(`/analysis?id=${encodeURIComponent(id)}`, { method: 'GET' }, STATE_TIMEOUT_MS)
-}
-
-/** Read the saved scores of all contests and the students they belong to. */
-export function fetchScores(): Promise<ApiResult<ScoreBook>> {
-  return request<ScoreBook>('/scores', { method: 'GET' }, STATE_TIMEOUT_MS)
 }
 
 /** Read what changed since the last saved version of each problem. */

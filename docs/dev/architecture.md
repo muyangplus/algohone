@@ -39,11 +39,13 @@ flowchart LR
 | `src/api/contract.ts` | 面板与宿主共用的接口类型 |
 | `src/api/service.ts`、`routes.ts` | 系统主体与 HTTP 路由 |
 | `src/api/command.ts` | 运行内置脚本：查找 Python、取回输出与超时处理 |
-| `src/api/statement.ts` | 题面渲染，题面按不可信内容处理 |
+| `src/api/statement.ts` | 题面与模板的渲染，内容按不可信处理 |
+| `src/vendor/highlight.ts`、`src/client/code.tsx` | 代码高亮，以及面板中显示与编辑代码的组件。配色在 `styles.ts` 的 `CODE_PALETTES` 中，选择保存在数据目录的 `appearance.json` |
 | `src/api/files.ts` | 列出并读取题目目录中的文件，供面板查看，只读 |
 | `src/api/desktop.ts` | 打开浏览器与目录，处理 WSL |
 | `src/api/git.ts` | 用 git 保存、退回与推送题目的版本，检查远程仓库是否公开 |
 | `src/api/environments.ts` | 把技能与 MCP 接入各 agent |
+| `src/api/harness.ts` | 用 `dsh plugin` 命令为 DeepSeek Harness 安装、更新与移除插件 |
 | `src/api/update.ts` | 检查与安装新版本，更新设置 |
 | `src/api/update-source.ts` | 更新来源：npm、GitHub 与它们的镜像，下载安装包并校验 npm 签名 |
 | `src/api/lines.ts` | 镜像清单的读取与选用，测速，经代理访问网络 |
@@ -51,8 +53,8 @@ flowchart LR
 | `src/api/flow.ts`、`src/client/flow.ts` | 验题结果是否过期、发布到过哪里，以及面板的「下一步」 |
 | `src/api/create.ts`、`filter.ts`、`batch.ts` | 新建题目、题目列表的搜索与筛选、批量操作 |
 | `src/api/inbox.ts` | 面板发送给 agent 的指令，用数据目录中的文件在各进程之间传递 |
+| `src/api/proposals.ts`、`src/client/proposals.tsx` | agent 提交的修改建议：保存、核对与确认。增加一种建议时，在前者写格式，在 `service.ts` 写检查与写入，在后者写标题与修改表单 |
 | `src/api/presets.ts`、`pick.ts` | 模板预设与知识点，按条件选题 |
-| `src/api/scores.ts`、`multi.ts` | 每个人的成绩与用户名对照，多场分析的统计 |
 | `src/api/judging.ts`、`retest.ts` | 判断超时与重测的设置，与 `generator/` 中的脚本读同一份文件 |
 | `src/api/guide.ts`、`speed.ts`、`machines.ts` | 引导的状态、测速结果的建议、参考环境 |
 | `src/api/login-text.ts` | 从粘贴的内容中识别 OJ 登录状态 |
@@ -91,6 +93,8 @@ flowchart LR
 - 发布题目只能由用户在面板中确认，或明确要求执行脚本。MCP 服务不提供发布工具。
 - 更新一律经 npm 命令进行，不自行下载或解压。后台更新不能向 MCP 的标准输出写内容。
 - 从 git 检出目录运行时不自动更新。
+- 更新会替换程序文件，已经启动的进程仍是旧程序。面板打开时（`src/api/running.ts` 中的登记）后台不能直接安装，由面板询问并在更新后重启；有任务运行时不安装。
+- 会运行较久的新操作要在 `running.ts` 登记。`WorkbenchService.act`、批量操作与发布已经登记。
 - 接入 agent 时只修改自己写入的内容，无法安全解析的配置文件不改动。
 
 面板接口、字段与安全边界的完整定义见[面板规范](../../skills/algohone/specs/native-panel.md)。

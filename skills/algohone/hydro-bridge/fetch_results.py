@@ -12,7 +12,7 @@ fetch_results.py —— 从 Hydro 取回一场比赛的成绩与逐点结果，�
 提示:
     - 凭据用环境变量 HYDRO_PASSWORD 或 HYDRO_COOKIE 提供，不要写在命令行里。
     - 账号要能查看这场比赛的榜单与全部提交记录，创建比赛的账号即可。
-    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码；加 --names 才写出用户名。
+    - 只读取，不修改 OJ 上的内容。输出文件不包含选手的代码与用户名。
     - 每人每题一次请求，受 Hydro 的访问频率限制，约每秒 15 条。--no-cases 只读每题得分。
 """
 
@@ -27,7 +27,7 @@ from publish_problem import client
 
 ACCEPTED, COMPILE_ERROR, CANCELED = 1, 7, 9
 UNJUDGED = {0, 20, 21, 22}
-INTERVAL = 0.065        # Hydro 缺省每 5 秒最多 100 次请求
+INTERVAL = 0.065        # Hydro 默认每 5 秒最多 100 次请求
 PROGRESS_EVERY = 20
 
 
@@ -55,7 +55,12 @@ def get(oj, path):
 
 
 def scoreboard(oj, tid):
-    tdoc = oj.get_contest(tid)
+    try:
+        tdoc = oj.get_contest(tid)
+    except HydroError as e:
+        if e.status != 404:
+            raise
+        raise HydroError(f"域 {oj.domain} 中没有这场比赛。比赛在其他域时，请填写完整的比赛网址", 404) from e
     if not tdoc:
         raise HydroError("没有读到这场比赛，请核对网址与账号权限")
     locked = tdoc.get("lockAt") and not tdoc.get("unlocked")
@@ -83,6 +88,9 @@ def case_results(rdoc):
 
 def fetch(args):
     tid = contest_id(args.contest)
+    # 比赛网址中写明了域时用它，免得到默认域中查找
+    domain = re.search(r"/d/([^/]+)/contest/", args.contest)
+    args.domain = domain.group(1) if domain else args.domain
     print("[step 1/3] 登录", flush=True)
     oj = client(args)
     print("[step 2/3] 读取榜单", flush=True)
@@ -97,13 +105,8 @@ def fetch(args):
         problems.append({"label": header[index]["value"], "title": pdoc.get("title") or "", "full": weights.get(str(pid)) or 100})
     warnings = []
     contestants, wanted = [], []
-    who = next((index for index, node in enumerate(header) if node.get("type") == "user"), None)
-    if args.names and who is None:
-        raise HydroError("榜单中没有用户名")
     for row in rows:
         contestant = {"scores": [], "cases": [None] * len(columns)}
-        if args.names:
-            contestant["account"] = str(row[who].get("value") or "")
         for at, (index, _) in enumerate(columns):
             rid, score = entry(row[index])
             if not rid:
@@ -145,10 +148,9 @@ def main():
     ap.add_argument("--user", default=None)
     ap.add_argument("--password", default=None, help="建议改用环境变量 HYDRO_PASSWORD")
     ap.add_argument("--cookie", default=None, help="建议改用环境变量 HYDRO_COOKIE")
-    ap.add_argument("--domain", default="system")
+    ap.add_argument("--domain", default=None, help="域 ID，即网址 /d/ 后面的部分；默认为 --base 中的域或 system")
     ap.add_argument("--contest", required=True, help="比赛网址或 id")
     ap.add_argument("--no-cases", action="store_true", help="只读每题得分，不读逐点结果")
-    ap.add_argument("--names", action="store_true", help="同时写出每个人的用户名")
     ap.add_argument("--out", required=True, help="输出的 JSON 文件")
     args = ap.parse_args()
     try:

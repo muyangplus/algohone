@@ -37,7 +37,7 @@ ZIP_LEVEL = 4
 # spec.json 没有写 memory 时的内存限制，各种题目包、评测与题面都用它。
 DEFAULT_MEMORY = "256m"
 
-# 编译 C++ 解法的缺省选项。只有标准与优化级别可以选，-static 总是加上。
+# 编译 C++ 解法的默认选项。只有标准与优化级别可以选，-static 总是加上。
 DEFAULT_STANDARD, DEFAULT_OPTIMIZE = "c++14", "O2"
 # spec.json 没有写 timeFactors 时，各语言的时限是 C++ 的几倍。C 与 C++ 总是 1 倍，不能修改。
 DEFAULT_TIME_FACTORS = {"java": 2, "kotlin": 2, "python": 2}
@@ -99,7 +99,7 @@ class CompileOptions:
 
 
 def resolve_compile(spec):
-    """spec.json 的 compile.cpp 中的标准与优化级别，没有写的用缺省值。写错时抛出 ValueError。"""
+    """spec.json 的 compile.cpp 中的标准与优化级别，没有写的用默认值。写错时抛出 ValueError。"""
     options = spec.get("compile")
     text = options.get("cpp") if isinstance(options, dict) else options
     if text is None:
@@ -290,7 +290,7 @@ def resolve_mode(spec):
 
 
 def subtask_type(spec, subtask):
-    """subtask 的计分方式：min（全部通过才得分，缺省）| sum | max。"""
+    """subtask 的计分方式：min（全部通过才得分，默认）| sum | max。"""
     average = str(spec.get("judgeCaseMode") or "").lower() == "subtask_average"
     return subtask.get("type") or ("sum" if average else "min")
 
