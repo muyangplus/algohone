@@ -462,7 +462,7 @@ export function BatchDetail(props: JobProps): ReactElement {
             <div className="aho-row">
               <span className="aho-hint">有不该超时的解法超时，可能只是这台电脑较慢。可以一起处理，也可以到各题的「验题」中逐份选择。</span>
               {handle('wide', '全部放宽后重测', '只重跑超时的测试点')}
-              {handle('accept', '全部接受超时', '错解与暴力超时只提醒，标程不变')}
+              {handle('accept', '全部接受超时', '错误解法与暴力解法超时只提醒，标程不变')}
             </div>
           )}
           {running || failed.length === 0 || !['check', 'build', 'contest-build'].includes(job.op) ? null : (

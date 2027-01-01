@@ -63,8 +63,8 @@ export function OverviewTab(props: {
       {state.host !== 'dsh' || state.skillRegistered ? null : (
         <div className="aho-banner is-warn">
           <span>
-            skill 尚未注册：Agent 在对话中可能找不到 <code className="aho-code">algohone</code>。
-            请确认插件已安装并重启 DSH Web。
+            技能尚未注册：agent 在对话中可能找不到 <code className="aho-code">algohone</code>。
+            请确认插件已安装，并重启 DeepSeek Harness。
           </span>
         </div>
       )}

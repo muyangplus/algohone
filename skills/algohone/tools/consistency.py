@@ -280,7 +280,7 @@ def check_limits(prose, spec):
         for value, name in dict.fromkeys(found):
             if abs(float(value) * units[name.lower()] - actual) > 1e-6:
                 warns.append("题面写的%s是 %s%s，spec.json %s %d%s" % (
-                    label, value, name, "是" if key in spec else "没有写，按缺省的", actual, unit))
+                    label, value, name, "是" if key in spec else "没有写，按默认的", actual, unit))
     stated = re.findall(r"-O\d\s+-std=[\w+]+|-std=[\w+]+\s+-O\d", prose)
     try:
         options = resolve_compile(spec)

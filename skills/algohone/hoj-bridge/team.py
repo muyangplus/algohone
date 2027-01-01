@@ -24,7 +24,7 @@ TEAM_ADMIN = 4
 
 
 def add_team_argument(parser):
-    parser.add_argument("--gid", type=team_id, default=None, help="团队 ID，即团队网址 /group/ 后面的数字；缺省为全站")
+    parser.add_argument("--gid", type=team_id, default=None, help="团队 ID，即团队网址 /group/ 后面的数字；默认为全站")
 
 
 def team_id(text):

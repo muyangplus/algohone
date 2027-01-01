@@ -14,7 +14,7 @@ blind_batch.py —— 批量盲审：一次导出多道题的题面，收回报�
     每组 --group 道题放在一个目录中，交给一位审题者。题目次序打乱，目录只用编号，不出现题目目录名。
     各组要说的话写入导出目录的 prompts.md，可以原样交给审题者。编号对应哪道题只显示给出题人。
     已有盲审结果且题面没有改动的跳过；已经导出、还在等报告的也跳过，因为重新导出后旧报告就不能保存。
-    全部重新导出时加 --redo。缺省导出到新建的临时目录，--out 指定的目录须为空，并在题库之外。
+    全部重新导出时加 --redo。默认导出到新建的临时目录，--out 指定的目录须为空，并在题库之外。
 
 收回（save）:
     读取每道题导出目录中的 report.json，检查后保存，可以多次运行，每次只保存新交回的。
@@ -22,7 +22,7 @@ blind_batch.py —— 批量盲审：一次导出多道题的题面，收回报�
 
 汇总（summary）:
     列出估计难度与现有难度、题面问题和没有想出做法的题目。save 结束时也会给出，保存在 <题库>/.aho/blind.md。
-    汇总只用已保存的结果；做法与错解要由 agent 逐题对照标程，见 specs/problem-review.md 的“盲审”。
+    汇总只用已保存的结果；做法与错误解法要由 agent 逐题对照标程，见 specs/problem-review.md 的“盲审”。
 
 退出码: 0 成功，1 有题目不能导出或报告有误。还没有交回报告不算失败。
 """
@@ -252,11 +252,11 @@ def parse_args():
     actions = parser.add_subparsers(dest="action", required=True, metavar="export|save|summary")
     for name, text in (("export", "导出题面，分组交给审题者"), ("save", "保存交回的报告，并给出汇总表"), ("summary", "只给出汇总表")):
         action = actions.add_parser(name, help=text, description=text)
-        action.add_argument("paths", nargs="*", metavar="目录", help="题库目录或题目目录，缺省为 AHO_ROOT 或当前目录")
+        action.add_argument("paths", nargs="*", metavar="目录", help="题库目录或题目目录，默认为 AHO_ROOT 或当前目录")
         action.add_argument("--root", metavar="题库目录", help="汇总表保存在这个目录的 .aho/ 中")
         if name == "export":
-            action.add_argument("--out", metavar="目录", help="导出到哪里，须为空，并在题库之外；缺省新建临时目录")
-            action.add_argument("--group", type=int, default=5, metavar="N", help="每位审题者几道题，缺省 5")
+            action.add_argument("--out", metavar="目录", help="导出到哪里，须为空，并在题库之外；默认新建临时目录")
+            action.add_argument("--group", type=int, default=5, metavar="N", help="每位审题者几道题，默认 5")
             action.add_argument("--redo", action="store_true", help="已有结果和正在等报告的也重新导出，旧报告不能再保存")
         else:
             action.add_argument("--json", metavar="文件", help="把汇总写入 JSON 文件")

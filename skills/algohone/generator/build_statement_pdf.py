@@ -21,7 +21,7 @@ build_statement_pdf.py —— 生成一份“官方风格”的整卷 PDF 题面
 说明：
   - 每题目录需含 spec.json（title/io/time/memory/cases）与 problem.md；
   - 若题面用“故事强化版”存放在单独目录，可用 --story-dir 指向含 <英文名>.md 的目录；
-  - 注意事项、封面样式与缺省的副标题、级别取自模板预设，见 generator/presets.py；没有内容的不出现在卷面上；
+  - 注意事项、封面样式与默认的副标题、级别取自模板预设，见 generator/presets.py；没有内容的不出现在卷面上；
   - 依赖 XeLaTeX（TeX Live）+ Fandol 中文字体，Python 仅用标准库。
 """
 import argparse
@@ -109,7 +109,7 @@ _ATOMS = re.compile(
 
 
 def convert_inline(s, image=None):
-    """image 把图片地址变成 LaTeX 代码；缺省时图片只保留说明文字。"""
+    """image 把图片地址变成 LaTeX 代码；省略时图片只保留说明文字。"""
     atoms = []
 
     def hold(latex):
@@ -458,14 +458,14 @@ def preamble(contest, subtitle, level):
 def main():
     ap = argparse.ArgumentParser(description="生成官方风格整卷 PDF 题面")
     ap.add_argument("--contest", default="LKCP 非专业级软件能力认证")
-    ap.add_argument("--subtitle", default=None, help="缺省用模板预设中的，写成空字符串时不显示")
+    ap.add_argument("--subtitle", default=None, help="默认用模板预设中的，写成空字符串时不显示")
     ap.add_argument("--level", default=None, help="同上")
     ap.add_argument("--time", default="")
     ap.add_argument("--problems", nargs="+", required=True,
                     help="一个或多个题目目录（含 spec.json 与 problem.md）")
     ap.add_argument("--story-dir", default=None,
-                    help="故事强化版题面目录：按 <英文文件名>.md 读取（缺省用各题 problem.md）")
-    ap.add_argument("--preset", default=None, help="封面与注意事项采用的模板预设 id，缺省为正在使用的预设")
+                    help="故事强化版题面目录：按 <英文文件名>.md 读取（默认用各题 problem.md）")
+    ap.add_argument("--preset", default=None, help="封面与注意事项采用的模板预设 id，默认为正在使用的预设")
     ap.add_argument("--out", default="paper.pdf")
     ap.add_argument("--workdir", default=None, help="XeLaTeX 工作目录，会保留 .tex 与日志（默认用临时目录）")
     args = ap.parse_args()

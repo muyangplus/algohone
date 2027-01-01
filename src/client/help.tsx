@@ -23,7 +23,7 @@ export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuid
           <li>检查题目包结构：题面、题解、std、数据、spec.json 是否齐全</li>
           <li>构建 {Object.values(PACKAGE_LABELS).join('、')} 的题目包</li>
           <li>本地评测 std 代码，查看命令输出、退出码与耗时</li>
-          <li>一键验题：运行标程、暴力与全部错解，查看每份解法在哪些测试点上没有通过</li>
+          <li>一键验题：运行标程、暴力解法与全部错误解法，查看每份解法在哪些测试点上没有通过</li>
           <li>校验测试数据的格式与范围，用随机小数据对拍并保存反例</li>
           <li>原题查重前检查文字是否脱敏，由你确认后自己提交；体检本机的编译环境</li>
           <li>用 git 保存题目的版本，查看改动、退回旧版本并推送到远程仓库</li>
@@ -35,7 +35,7 @@ export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuid
         <h2 className="aho-card-title">推荐工作流</h2>
         <ol className="aho-steps">
           <li><strong>编写</strong>：补齐题面、标程、样例与题解，可以发送给 agent，或复制提示词</li>
-          <li><strong>数据</strong>：生成并校验测试数据，与暴力对拍</li>
+          <li><strong>数据</strong>：生成并校验测试数据，与暴力解法对拍</li>
           <li><strong>验题</strong>：运行全部解法，确认数据强度与时限</li>
           <li><strong>发布</strong>：先预演核对，再确认发布，会自动打包；其他 OJ 导出题目包后自己上传</li>
           <li><strong>更新</strong>：发布之后又有改动时，核对线上题目的差异再更新</li>
@@ -53,7 +53,7 @@ export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuid
         <h2 className="aho-card-title">技能</h2>
         <p className="aho-text">
           在对话中提及技能名 <code className="aho-code">algohone</code>，
-          Agent 会按出题流程执行。在「环境」页可以把技能与 MCP 服务接入各个 agent。
+          agent 会按出题流程执行。在「环境」页可以把技能与 MCP 服务接入各个 agent。
         </p>
         <dl className="aho-kv">
           <dt>根目录</dt>

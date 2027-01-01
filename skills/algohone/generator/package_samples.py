@@ -193,10 +193,10 @@ def main():
     ap.add_argument("--problems", nargs="+", required=True,
                     help="一个或多个题目目录（含 spec.json、sample/、data/）")
     ap.add_argument("--big-points", nargs="+", type=int, default=None,
-                    help="大样例对应的隐藏数据点编号列表，例如 --big-points 6 12 18")
+                    help="大样例对应的隐藏测试点编号列表，例如 --big-points 6 12 18")
     ap.add_argument("--big-ranges", nargs="+", default=None,
                     help="每个大样例满足的测试点区间，例如 --big-ranges \"6, 7, 8\" \"12, 13, 14\"")
-    ap.add_argument("--big-point", type=int, default=None, help="兼容旧参数：单大样例数据点编号")
+    ap.add_argument("--big-point", type=int, default=None, help="兼容旧参数：单大样例测试点编号")
     ap.add_argument("--big-range", default=None, help="兼容旧参数：单大样例测试点区间")
     ap.add_argument("--story-dir", default=None, help="故事强化版题面目录（可选）")
     ap.add_argument("--combined", default=None, help="汇总 zip 路径（可选）")

@@ -45,7 +45,7 @@ function LostRecords(props: { readonly lost: string; readonly reason: string | u
       <h3>找不到版本记录</h3>
       <p className="aho-hint aho-warn">{props.reason}</p>
       <label className="aho-field">
-        <span>位置有变化时，填写它现在所在的文件夹</span>
+        <span>位置有变化时，填写它现在所在的目录</span>
         <input className="aho-input" value={path} spellCheck={false} onChange={(event) => setPath(event.target.value)} />
       </label>
       <div className="aho-form-actions">
@@ -341,8 +341,8 @@ function PushSection(props: { readonly git: GitState; readonly disabled: boolean
 }
 
 const PLACES = {
-  records: { label: '只搬版本记录', use: '题目留在原处，历史版本放到另一个文件夹', field: '版本记录保存到', example: '/mnt/d/题库版本', button: '搬到这里' },
-  copy: { label: '原位不动，另存一份', use: '每次保存版本后，自动同步一份到另一个文件夹', field: '另存到', example: '/mnt/d/备份/题库.git', button: '开始另存' },
+  records: { label: '只搬版本记录', use: '题目留在原处，历史版本放到另一个目录', field: '版本记录保存到', example: '/mnt/d/题库版本', button: '搬到这里' },
+  copy: { label: '原位不动，另存一份', use: '每次保存版本后，自动同步一份到另一个目录', field: '另存到', example: '/mnt/d/备份/题库.git', button: '开始另存' },
   all: { label: '整个题库一起搬', use: '题目和历史版本都换到新目录', field: '新的题库目录', example: '/mnt/d/题库', button: '搬到新目录' },
 } as const
 
@@ -373,7 +373,7 @@ function PlaceForm(props: { readonly git: GitState; readonly disabled: boolean; 
         <span>{chosen.field}</span>
         <input className="aho-input" value={path} spellCheck={false} placeholder={`例如 ${chosen.example}`} onChange={(event) => setPath(event.target.value)} />
       </label>
-      {place === 'records' ? <p className="aho-hint">已有的版本先复制并核对，确认完整后才切换。文件夹所在的硬盘没有接上时，看不到历史，也不能保存版本。</p>
+      {place === 'records' ? <p className="aho-hint">已有的版本先复制并核对，确认完整后才切换。目录所在的硬盘没有接上时，看不到历史，也不能保存版本。</p>
         : place === 'copy' ? <p className="aho-hint">包含已保存的全部版本，不含没有保存过的测试数据。不会联网，也不影响推送。</p>
           : <p className="aho-hint aho-warn">搬完要在新目录重新打开面板与 agent，正在进行的对话还指向旧目录。原目录会保留，确认没有问题后由你自己删除。</p>}
       <div className="aho-form-actions">
@@ -389,7 +389,7 @@ function PlaceForm(props: { readonly git: GitState; readonly disabled: boolean; 
 function RemoteNote(props: { readonly check: GitRemoteCheck }): ReactElement {
   const { check } = props
   const content = {
-    new: '会在这个文件夹中创建一个接收推送的仓库。',
+    new: '会在这个目录中创建一个接收推送的仓库。',
     empty: '可以访问，仓库是空的。',
     related: '可以访问，里面已有这个题库的版本。',
     other: '可以访问，但里面有本机没有的内容，直接推送会被拒绝。请换一个空仓库，或让 agent 先合并。',
@@ -427,7 +427,7 @@ function RemoteForm(props: { readonly git: GitState; readonly disabled: boolean;
         />
       </label>
       {check === null
-        ? <p className="aho-hint">请使用<strong>私有</strong>仓库，也可以填本机文件夹的完整路径。登录交给本机的 git，带账号或密码的地址不会保存。</p>
+        ? <p className="aho-hint">请使用<strong>私有</strong>仓库，也可以填本机目录的完整路径。登录交给本机的 git，带账号或密码的地址不会保存。</p>
         : <RemoteNote check={check} />}
       <div className="aho-form-actions">
         {git.remote === undefined ? null : (

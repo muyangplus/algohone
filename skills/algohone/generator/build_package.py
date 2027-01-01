@@ -11,7 +11,7 @@ packages/common/types.ts ProblemConfigFile）逐字段验证。
 
 题目目录结构:
     <题目目录>/
-    ├── spec.json         # 可选：题目配置（见下）。缺省时自动生成
+    ├── spec.json         # 可选：题目配置（见下）。省略时自动生成
     ├── problem.md        # 题面（Markdown，推荐）→ 导入后即成为题目内容
     ├── data/             # 隐藏测试数据 1.in / 1.out ...（必需）
     ├── sample/           # 样例 1.in / 1.out ...（可选；导入为附加文件，题面中的样例写在 problem.md）
@@ -22,7 +22,7 @@ packages/common/types.ts ProblemConfigFile）逐字段验证。
 spec.json 字段:
 {
   "title": "题目名",
-  "pid": "P1000",              # 可选；缺省自动编号
+  "pid": "P1000",              # 可选；默认自动编号
   "tags": ["知识点1"],
   "time": "1000ms",            # 或数字毫秒
   "memory": "256m",
@@ -114,7 +114,7 @@ def build_config_yaml(spec, data_files, subtask_cases, chosen=None, std=None):
         lines.append(f"type: {jtype}")
     lines.append(f"time: {spec_support.parse_time_ms(spec.get('time', '1000ms'))}ms")
     lines.append(f"memory: {spec_support.parse_memory_mb(spec.get('memory', spec_support.DEFAULT_MEMORY))}m")
-    # Hydro 缺省给 Java 与 Kotlin 两倍时限，倍数是 1 时也要写明。
+    # Hydro 默认给 Java 与 Kotlin 两倍时限，倍数是 1 时也要写明。
     lines.append("time_limit_rate:")
     for name, factor in spec_support.resolve_time_factors(spec).items():
         mapped = chosen.ids.get(name, ()) if chosen else ()
@@ -252,7 +252,7 @@ def main():
 
     out_zip = args.out or (os.path.basename(pdir) + ".zip")
     if args.check:
-        print(f"[ok] 数据点 {len(pairs)} 个；将生成: problem.yaml + testdata/config.yaml + data/ + problem.md")
+        print(f"[ok] 测试点 {len(pairs)} 个；将生成: problem.yaml + testdata/config.yaml + data/ + problem.md")
         return
 
     problem_yaml = build_problem_yaml(spec)
@@ -333,7 +333,7 @@ def main():
         extra.append("std")
     if attached:
         extra.append("additional_file")
-    print(f"     布局: problem.yaml + problem.md + testdata/（含 config.yaml，{len(pairs)} 个数据点）"
+    print(f"     布局: problem.yaml + problem.md + testdata/（含 config.yaml，{len(pairs)} 个测试点）"
           + (f" + {' + '.join(extra)}" if extra else ""))
     for note in spec_support.language_notes(spec, "Hydro", rates=spec_support.resolve_time_factors(spec)):
         print(f"[note] {note}")

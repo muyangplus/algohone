@@ -80,7 +80,7 @@ export function createPrompt(path: string, title: string, idea: string): string 
 /** Request for an agent to rewrite the sample explanation after the panel turned the misleading one on or off. */
 export function explanationPrompt(problem: ProblemEntry, misleading: boolean): string {
   return misleading
-    ? `使用 algohone 技能，按误导向样例解释的规范与提示词，重写题目 ${problem.path} 的样例解释。没有自然的错解时不要硬写，告诉我原因。写完后填写 statement.trap，在题解中点明这个陷阱，再重新验题并检查题目。`
+    ? `使用 algohone 技能，按误导向样例解释的规范与提示词，重写题目 ${problem.path} 的样例解释。没有自然的错误解法时不要硬写，告诉我原因。写完后填写 statement.trap，在题解中点明这个陷阱，再重新验题并检查题目。`
     : `使用 algohone 技能，把题目 ${problem.path} 的样例解释改写成普通的解释，不再引向错误做法，并删去题解中关于这个陷阱的说明与 spec.json 的 statement.trap。`
 }
 

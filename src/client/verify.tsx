@@ -18,7 +18,7 @@ import { ProgramSource } from './source.js'
 /** Pause between two reads of a running verification. */
 const POLL_MS = 1_000
 
-const ROLE_LABELS: Readonly<Record<SolutionRole, string>> = { std: '标程', brute: '暴力', wrong: '错解' }
+const ROLE_LABELS: Readonly<Record<SolutionRole, string>> = { std: '标程', brute: '暴力解法', wrong: '错误解法' }
 
 const KIND_LABELS: Readonly<Record<SolutionKind, string>> = { detail: '细节错误', idea: '思路错误', slow: '做法太慢', close: '慢一档' }
 
@@ -75,7 +75,7 @@ export function VerifySection(props: {
         <span className="aho-hint" aria-live="polite">
           {active
             ? job?.status === 'running' && job.steps > 0 ? `第 ${job.step} 份，共 ${job.steps} 份：${job.message}` : '准备评测'
-            : latest === null ? '运行标程、暴力与全部错解，核对每份解法的预期结果。'
+            : latest === null ? '运行标程、暴力解法与全部错误解法，核对每份解法的预期结果。'
               : `${latest.message}${latest.finishedAt === undefined ? '' : `（${localTime(latest.finishedAt)} 的结果）`}`}
         </span>
       </div>
@@ -138,7 +138,7 @@ function JudgingRule(props: { readonly settings: JudgingSettings; readonly disab
           {standardMs !== null
             ? `超过时限算超时，到 ${limitFactor} 倍强制结束。用时按标准环境换算，它运行基准程序用 ${standardMs} ms`
             : `超过时限算超时，到 ${limitFactor} 倍强制结束。${standardOutdated === true ? '基准程序已更换，请重新提交并填写标准环境的用时' : '没有设置标准环境'}`}
-          {onTimeout === 'strict' ? '' : onTimeout === 'wide' ? `。不该超时的解法，时限放宽到 ${wideFactor} 倍` : '。不该超时的错解与暴力超时只提醒'}
+          {onTimeout === 'strict' ? '' : onTimeout === 'wide' ? `。不该超时的解法，时限放宽到 ${wideFactor} 倍` : '。不该超时的错误解法与暴力解法超时只提醒'}
         </span>
         <button type="button" className="aho-btn" aria-expanded={open} disabled={props.disabled} onClick={toggle}>{open ? '取消' : '修改'}</button>
       </div>
@@ -167,7 +167,7 @@ function JudgingRule(props: { readonly settings: JudgingSettings; readonly disab
             </label>
           </div>
           <span className="aho-hint">用时超过时限就算超时。超过时限、但在强制结束之前跑完的可以重测，有一次没有超过时限就算通过。</span>
-          <span className="aho-hint">不该超时的解法，是预期结果中没有 TLE 的解法，例如标程和只会答错的错解。验题后也可以在结果旁为一份解法单独选择。</span>
+          <span className="aho-hint">不该超时的解法，是预期结果中没有 TLE 的解法，例如标程和只会答错的错误解法。验题后也可以在结果旁为一份解法单独选择。</span>
           <span className="aho-hint">标准环境是正式评测的机器。把下面的基准程序提交到 OJ，没有输入，时限设为 10 秒，再填写 OJ 显示的用时（毫秒）。设置后用换算后的用时判断；清空后保存就是清除。</span>
           <ProgramSource name="benchmark.cpp" />
           <div className="aho-row"><button type="submit" className="aho-btn primary" disabled={props.disabled}>保存</button></div>

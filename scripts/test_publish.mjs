@@ -1385,7 +1385,7 @@ test('记住验题与发布的结果，之后有改动时提示重做，核对�
   const compare = () => service.act({ kind: 'oj-compare', dir: 'apple', profileId: 'oj', pid: 'T1' })
   assert.deepEqual(await now(), ['none'])
 
-  // 只留标程，免得等暴力与错解逐点超时。
+  // 只留标程，免得等暴力解法与错误解法逐点超时。
   for (const name of readdirSync(dir)) if (/^(?:brute|wrong)/.test(name)) rmSync(join(dir, name))
   const spec = join(dir, 'spec.json')
   const { solutions, ...config } = JSON.parse(readFileSync(spec, 'utf8'))
@@ -1432,7 +1432,7 @@ test('记住验题与发布的结果，之后有改动时提示重做，核对�
   assert.equal((await now())[0], 'stale')
   writeFileSync(std, source)
   writeFileSync(join(dir, 'wrong_new.cpp'), 'int main() {}\n')
-  assert.equal((await now())[0], 'stale', '新增的错解还没有运行过')
+  assert.equal((await now())[0], 'stale', '新增的错误解法还没有运行过')
   rmSync(join(dir, 'wrong_new.cpp'))
 
   // 面板与脚本对同一份记录得出相同的结论。
@@ -1656,6 +1656,13 @@ test('Hydro：在选定的域中发布、更新与建比赛', async (t) => {
   assert.equal(job.target, '测试站「高一信息班」')
   assert.match(job.message, /\/d\/class1\/p\/T2/)
   assert.deepEqual([[...oj.domains.class1.problems.keys()], oj.problems.size], [['T2'], 0])
+
+  // 读取列表之后权限被收回。
+  const denied = (await publish({ kind: 'publish', dir: 'pear', team: { id: 'class2', name: '' } })).job
+  assert.equal(denied.status, 'failed')
+  assert.match(denied.message, /在域 class2 中没有创建题目的权限/)
+  assert.doesNotMatch(denied.message, /HTTP 403/)
+  assert.match((await publish({ ...plan, team: { id: 'class2', name: '' } })).job.message, /在域 class2 中没有创建比赛的权限/)
 
   // 默认域与这个域分开记录。
   assert.equal((await publish({ kind: 'publish', dir: 'pear' })).job.status, 'ok')

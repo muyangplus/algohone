@@ -6,7 +6,7 @@ make_data.py —— 一键重造数据：用生成器重新生成全部输入，
 用法:
     python make_data.py <题目目录> [--dry-run]     重造输入与答案
     python make_data.py <题目目录> --answers       保留现有输入，只用标程重算答案
-    加 --jobs N 时，最多同时运行 N 个标程，缺省为核数。
+    加 --jobs N 时，最多同时运行 N 个标程，默认为核数。
 
 生成器放在题目的 generator/ 中，按下面的顺序确定：
     1. spec.json 的 generator。可以是一个文件，也可以逐点写明命令：
@@ -308,7 +308,7 @@ class Std:
 
 
 def answer_name(pdir, cases, name):
-    """答案文件名：以 spec.json 为准，否则沿用现有的 .ans，缺省为 .out。"""
+    """答案文件名：以 spec.json 为准，否则沿用现有的 .ans，默认为 .out。"""
     if cases.get(name):
         return cases[name]
     stem = name[:-3]
@@ -424,7 +424,7 @@ def main():
     parser.add_argument("problem_dir")
     parser.add_argument("--answers", action="store_true", help="保留现有输入，只用标程重算答案")
     parser.add_argument("--dry-run", action="store_true", help="只报告哪些测试点会变化，不写入")
-    parser.add_argument("--jobs", type=int, help="最多同时运行几个标程，缺省为核数")
+    parser.add_argument("--jobs", type=int, help="最多同时运行几个标程，默认为核数")
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs 必须大于 0")

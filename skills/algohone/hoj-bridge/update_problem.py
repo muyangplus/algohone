@@ -72,7 +72,7 @@ def main():
     ap = argparse.ArgumentParser(description="核对或更新 HOJ 上已发布的题目")
     add_account_arguments(ap)
     ap.add_argument("--problem-dir", required=True, help="题目目录")
-    ap.add_argument("--problem-id", default=None, help="线上的题目 ID，缺省用 spec.json 的 pid")
+    ap.add_argument("--problem-id", default=None, help="线上的题目 ID，默认用 spec.json 的 pid")
     add_team_argument(ap)
     problem_diff.add_update_arguments(ap)
     args = ap.parse_args()

@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 
 type Command = readonly [program: string, ...args: string[]]
 
-/** WSL 里 Windows 目录的缺省位置。 */
+/** WSL 里 Windows 目录的默认位置。 */
 const WSL_WINDOWS = '/mnt/c/Windows'
 
 /** 是否运行在 WSL 中。 */

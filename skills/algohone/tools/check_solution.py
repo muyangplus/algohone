@@ -5,7 +5,7 @@
     python tools/check_solution.py <题目目录> [更多...] [--write-code] [--template <模板>]
 
 没有问题时输出 OK，否则列出 [error] 并以 1 退出；[warn] 需要自行判断。
-小节以 --template 为准，缺省为正在使用的模板预设中的题解模板，见 generator/presets.py。
+小节以 --template 为准，默认为正在使用的模板预设中的题解模板，见 generator/presets.py。
 有部分分的题可以写「部分分」一节，按题通过的题不需要，与采用哪套预设无关。
 --write-code 先把标程原样写入「参考代码」一节。
 证明是否正确、做法能否通过、例子是否算对都检查不了，要按自查清单人工核对。
@@ -303,8 +303,8 @@ def write_code(pdir):
 def main():
     parser = argparse.ArgumentParser(description="检查题解是否符合写作标准")
     parser.add_argument("problems", nargs="+", metavar="题目目录")
-    parser.add_argument("--template", default=None, help="题解模板，缺省为模板预设中的题解模板")
-    parser.add_argument("--preset", default=None, help="模板预设 id，缺省为正在使用的预设")
+    parser.add_argument("--template", default=None, help="题解模板，默认为模板预设中的题解模板")
+    parser.add_argument("--preset", default=None, help="模板预设 id，默认为正在使用的预设")
     parser.add_argument("--write-code", action="store_true", help="先把标程写入参考代码一节")
     args = parser.parse_args()
     try:

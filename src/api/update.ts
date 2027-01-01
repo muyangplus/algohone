@@ -86,7 +86,7 @@ interface SavedSpeeds {
   readonly rest?: Readonly<Record<string, number>>
 }
 
-/** 一处已安装的内容；`install` 缺省表示只能由用户自己更新。 */
+/** 一处已安装的内容；`install` 默认表示只能由用户自己更新。 */
 interface Target {
   readonly version: string
   readonly command: string

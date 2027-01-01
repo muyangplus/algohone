@@ -233,7 +233,7 @@ class HojClient:
     # ---------- 通用查询 ----------
 
     def get_languages(self, all=None):
-        """语言列表。缺省包含其他 OJ 的语言，all=False 时只返回 HOJ 自己的。"""
+        """语言列表。默认包含其他 OJ 的语言，all=False 时只返回 HOJ 自己的。"""
         return self._request_data("GET", "api/languages", params={"all": None if all is None else str(all).lower()})
 
     def get_tags(self, oj="ME"):
