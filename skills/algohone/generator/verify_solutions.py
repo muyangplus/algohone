@@ -36,8 +36,9 @@ verify_solutions.py —— 一键验题：运行标程、暴力解法与全部�
 只写方式、不写源码时，用于上次验题中有测试点意外超时的全部解法。选择保存在 .aho/timeouts.json，只对这台电脑有效。
 
 为了节省时间：
+    允许超时、也没有写预期得分的暴力解法，用时不影响结论，出现超时以后几个测试点同时运行，结论与逐点运行时相同；
     错误解法出现超时，并且剩下的测试点不论结果怎样都不会让它得分过高时，不再运行剩下的，得分显示为“不超过 N 分”；
-加 --full 时全部运行，超时后多等一会儿，测出实际用时，并提醒哪些错误解法只比时限慢一点。
+加 --full 时逐点全部运行，超时后多等一会儿，测出实际用时，并提醒哪些错误解法只比时限慢一点。
 
 全部符合预期时退出码为 0，有不符合的为 1，没有不符合、但还有待复测的为 3。[warn] 是需要留意的地方，不影响退出码。
 --json 把完整结果写入文件，管理面板用它显示表格。
@@ -100,8 +101,8 @@ class Verification:
     close 列出重测后仍然超时，或者测到只比时限慢一点的测试点。
     """
 
-    def __init__(self, evaluator, solution, full, report=None, choice=None):
-        self.evaluator, self.solution, self.full = evaluator, solution, full
+    def __init__(self, evaluator, solution, full, report=None, choice=None, jobs=None):
+        self.evaluator, self.solution, self.full, self.jobs = evaluator, solution, full, jobs
         self.mode = solution.on_timeout(choice)
         self.names = sorted((name for name, _ in evaluator.pairs), key=natural_key)
         rule = [self.mode, wide_factor() if self.mode == "wide" else None]
@@ -234,7 +235,10 @@ class Verification:
         may_stop = not self.full and ("TLE" in solution.expect or self.mode == "accept") and solution.role != "std" and (solution.role == "wrong" or solution.kind is not None)
         limit = self.limit = round(self.report["timeMs"] * relax)
         results, uncertain, timed_out = {}, set(self.report["pending"]), False
-        for case in machine.run(program, names, relax, wait):
+        cases = machine.run(program, names, relax, wait)
+        if any_time and not self.full and before and not busy_reason([before]):
+            cases = machine.run_untimed(program, names, relax, wait, before, self.jobs)
+        for case in cases:
             results[case.name] = case
             self.record(case)
             uncertain.discard(case.name)
@@ -512,7 +516,7 @@ def main():
                     help="不该超时的解法超时后怎么办：strict、wide、accept 或 default，可以写多次；不写源码时用于上次有测试点意外超时的全部解法")
     ap.add_argument("--no-stress", action="store_true", help="错误解法得分过高时不自动对拍")
     ap.add_argument("--stress-seconds", type=float, default=20, help="每份得分过高的错误解法最多对拍多少秒，默认 20")
-    ap.add_argument("--jobs", type=int, help="编译与对拍的线程数，默认按核心数；评测总是逐份进行")
+    ap.add_argument("--jobs", type=int, help="编译、对拍与运行允许超时的暴力解法时最多用几个线程，默认按核心数；其余的评测总是逐点进行")
     args = ap.parse_args()
     if args.stress_seconds <= 0 or (args.jobs is not None and args.jobs < 1):
         ap.error("--stress-seconds 与 --jobs 必须大于 0")
@@ -538,12 +542,12 @@ def main():
     kept = {report["source"]: report for report in saved["solutions"]} if saved else {}
     with tempfile.TemporaryDirectory(prefix="aho-verify-", ignore_cleanup_errors=True) as folder:
         evaluator = Evaluator(pdir, folder, timing=True)
-        runs = [Verification(evaluator, solution, args.full, kept.get(solution.source), choices.get(solution.source)) for solution in solutions]
+        runs = [Verification(evaluator, solution, args.full, kept.get(solution.source), choices.get(solution.source), args.jobs) for solution in solutions]
         chosen = [run for run in runs if run.todo()]
         if saved:
             print("[retest] 题目没有改动，沿用上次的结果，只重跑 %d 份解法的 %d 个测试点；全部重做时加 --rerun" % (
                 len(chosen), sum(len(run.todo()) for run in chosen)))
-        # 编译可以同时进行；评测逐份进行，避免互相影响计时。
+        # 编译可以同时进行；评测逐份进行，避免互相影响计时。只有用时不影响结论的暴力解法同时运行几个测试点。
         compiled = evaluator.compile_all([run.solution.path(pdir) for run in chosen], args.jobs)
         programs = {}
         speed = evaluator.measure()

@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -777,6 +778,83 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(batch_check.conclude("verify", 1, out, report)["retested"]["cases"], 1)
         self.assertNotIn("三分之一", self.verify({"std/std.cpp": pause % 100000}, count=1, time="1000ms")[0])
 
+    def test_untimed_cases_run_together_with_the_same_verdicts(self):
+        code = """#include <cstdio>
+#include <unistd.h>
+int main() {
+    int a, b;
+    scanf("%d%d", &a, &b);
+    if (a == 2 || a == 3 || a == 6 || a == 9) for (volatile int i = 0;;) i = 1;
+    if (a == 5) usleep(440000);
+    if (a == 7) return 1;
+    printf("%d\\n", a + b + (a == 4));
+}
+"""
+        expected = {1: "AC", 2: "TLE", 3: "TLE", 4: "WA", 5: "TLE", 6: "TLE", 7: "RE", 8: "AC", 9: "TLE"}
+        pdir = self.problem(count=9, files={"brute.cpp": code}, time="400ms", memory="64m")
+        speed = benchmark.Sample(100.0)
+        original, lock = local_judge.Evaluator._run_apart, threading.Lock()
+        for native in ("1", "0"):
+            for jobs, crowd in ((None, (3, 1.0)), (1, None), (None, (1, 1.0))):
+                running, most, apart = [0], [0], []
+
+                def track(evaluator, program, limits, *rest):
+                    with lock:
+                        running[0] += 1
+                        most[0] = max(most[0], running[0])
+                        apart.append((rest[2], limits.timeout))
+                    try:
+                        return original(evaluator, program, limits, *rest)
+                    finally:
+                        with lock:
+                            running[0] -= 1
+
+                with self.subTest(native=native, jobs=jobs, crowd=crowd), tempfile.TemporaryDirectory() as folder, \
+                        unittest.mock.patch.dict(os.environ, AHO_NATIVE=native), \
+                        unittest.mock.patch.object(runner, "_found", []), unittest.mock.patch.object(runner, "_native", []), \
+                        unittest.mock.patch.object(os, "sched_getaffinity", lambda _: set(range(4)), create=True), \
+                        unittest.mock.patch.object(local_judge, "free_memory_mb", lambda: 4096), \
+                        unittest.mock.patch.object(benchmark.Machine, "crowd", lambda *_: crowd), \
+                        unittest.mock.patch.object(local_judge.Evaluator, "_run_apart", track):
+                    evaluator = local_judge.Evaluator(str(pdir), folder, timing=True)
+                    [(program, error)] = evaluator.compile_all([str(pdir / "brute.cpp")])
+                    self.assertIsNone(error)
+                    names = ["%d.in" % i for i in expected]
+                    cases = list(evaluator.run_untimed(program, names, 1, None, speed, jobs))
+                    self.assertEqual([(case.name, case.verdict) for case in cases], [("%d.in" % i, verdict) for i, verdict in expected.items()])
+                    self.assertEqual([case.name for case in cases if case.verdict == "TLE" and case.elapsed_ms is None], ["2.in", "3.in", "6.in", "9.in"])
+                    self.assertTrue(all(case.at_least_ms >= 480 for case in cases if case.verdict == "TLE" and case.elapsed_ms is None))
+                    together = crowd is not None and crowd[0] > 1
+                    self.assertEqual(most[0] > 1, together)
+                    # 答错、运行错误与只慢一点的，再单独运行一次。
+                    self.assertEqual(sorted({name for name, _ in apart if [one for one, _ in apart].count(name) == 2}),
+                                     ["4.in", "5.in", "7.in"] if together else [])
+                    evaluator.machine.build.join()
+
+    def test_untimed_cases_need_cores_and_memory(self):
+        evaluator = local_judge.Evaluator.__new__(local_judge.Evaluator)
+        evaluator._helpers, evaluator.memory_mb = {}, 512
+        workers = lambda count=20, jobs=None, program=languages.Command(["a"]): evaluator._workers(program, count, jobs)
+        for cores, memory, expected in ((16, 65536, 8), (4, 65536, 3), (1, 65536, 1), (16, 3000, 2), (16, 0, 1)):
+            with unittest.mock.patch.object(os, "sched_getaffinity", lambda _: set(range(cores)), create=True), \
+                    unittest.mock.patch.object(local_judge, "free_memory_mb", lambda: memory):
+                self.assertEqual(workers(), expected, (cores, memory))
+                self.assertEqual(workers(jobs=1), 1)
+                self.assertEqual(workers(program=languages.Command(["java"], languages.JAVA, False)), 1)
+                with unittest.mock.patch.dict(evaluator._helpers, interactor=None):
+                    self.assertEqual(workers(), 1)
+
+    def test_crowded_machines_run_fewer_together(self):
+        # 代替基准程序，报告固定的用时：慢 1.1 倍可以接受，慢 4 倍就一直减到 1 份。
+        script = self.root / "bench"
+        machine = benchmark.Machine.__new__(benchmark.Machine)
+        machine.exe = str(script)
+        for wall, expected in ((110, (6, 1.1)), (400, (1, 1.0)), ("bad", (1, 1.0))):
+            script.write_text("#!/bin/sh\necho 1\necho %s 1\n" % wall)
+            script.chmod(0o755)
+            self.assertEqual(machine.crowd(6, benchmark.Sample(100.0)), expected)
+        self.assertEqual(machine.crowd(1, benchmark.Sample(100.0)), (1, 1.0))
+
     def test_verify_caps_scores_by_kind(self):
         right = 'int main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }'
         kinds = lambda kind, **entry: [{"source": "wrong.cpp", "kind": kind, **entry}]
@@ -824,12 +902,16 @@ class PackageTest(unittest.TestCase):
             def __init__(self, times):
                 self.pairs, self.times, self.ran, self.load = [("%d.in" % i, "") for i in range(1, len(times) + 1)], times, [], 1
                 self.retest_rule = {"enabled": True, "times": 10}
-                self.longest = 0
+                self.longest, self.untimed = 0, False
 
             time_of, factor_of = lambda self, _: 1000, lambda self, _: 1
             total = lambda self, verdicts: (10 * sum(verdict == "AC" for verdict in verdicts.values()), [])
             measure = lambda self: self.speed
             retestable, retest = local_judge.Evaluator.retestable, local_judge.Evaluator.retest
+
+            def run_untimed(self, program, names, relax, wait, *_):
+                self.untimed = True
+                return self.run(program, names, relax, wait)
 
             def run(self, _, names, relax, wait=None):
                 limit = 1000 * relax
@@ -874,6 +956,10 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(verify("wrong", late, score=[40, 60], **wrong)[0], ("ok", "不超过 60 分", 9, 0), "写了预期得分时按它判断")
         self.assertEqual(verify("wrong", ["WA"] * 10, kind="idea", expect=["WA"])[0], ("ok", "0 分", 10, 0), "没有超时就全部运行")
         self.assertEqual(verify("brute", late)[0], ("ok", "50 分", 10, 0), "暴力解法要全部运行，才能发现答错")
+        for role, untimed, options in (("brute", True, {}), ("brute", False, {"full": True}), ("brute", False, {"score": [50, 50]}),
+                                       ("brute", False, {"kind": "slow"}), ("std", False, {}), ("wrong", False, wrong)):
+            verify(role, late, **options)
+            self.assertEqual(self.machine.untimed, untimed, "只有用时不影响结论的暴力解法才同时运行测试点：%s %s" % (role, options))
         self.assertEqual(verify("wrong", [10] * 8 + [9000] * 2, **wrong)[0], ("failed", "80 分", 10, 0))
         self.assertEqual(verify("wrong", [10] * 8 + ["RE", 9000], **wrong)[0][0], "failed")
 

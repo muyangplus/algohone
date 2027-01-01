@@ -237,6 +237,25 @@ class HelperBuild(threading.Thread):
         return self.exe
 
 
+# 同时运行的份数最多是多少，再多时内存带宽会成为瓶颈。
+TOGETHER = 8
+# 同时运行时多等到单独运行的几倍才强制结束，用来抵消互相拖慢的部分；另外乘以实测的倍数，见 Machine.crowd。
+TOGETHER_MARGIN = 1.25
+
+
+def free_memory_mb():
+    """现在可以使用的内存；不知道时返回 0。"""
+    try:
+        with open("/proc/meminfo", encoding="ascii") as f:
+            return next((int(line.split()[1]) // 1024 for line in f if line.startswith("MemAvailable:")), 0)
+    except (OSError, ValueError):
+        pass
+    try:
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2 // 1024 // 1024
+    except (AttributeError, OSError, ValueError):
+        return 0
+
+
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_limited.py")
 
 
@@ -736,16 +755,77 @@ class Evaluator:
         self._warm_up(program)
         limits, outputs = self.limits_of(program, relax, wait), dict(self.pairs)
         for in_name in outputs if names is None else names:
-            out_name = outputs[in_name]
-            # 每个测试点用全新的目录，上一份程序或上一个测试点的文件不会留下来。
-            workdir = tempfile.mkdtemp(prefix="case-", dir=self.folder)
+            yield self._run_apart(program, limits, interactor_exe, checker_exe, in_name, outputs[in_name])
+
+    def _run_apart(self, program, limits, interactor_exe, checker_exe, in_name, out_name):
+        """在全新的目录中运行一个测试点，上一份程序或上一个测试点的文件不会留下来。"""
+        workdir = tempfile.mkdtemp(prefix="case-", dir=self.folder)
+        try:
+            case = self._run_case(program, limits, interactor_exe, checker_exe, in_name, out_name, workdir)
+            if case.verdict == "TLE" and case.elapsed_ms is None:
+                case.at_least_ms = limits.timeout * 1000
+            return case
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
+
+    def _workers(self, program, count, jobs):
+        """count 个测试点最多可以同时运行几个；只能逐个运行时返回 1。"""
+        # Windows 上不限制内存，几个失控的程序会耗尽整机内存；交互题与 Java 虚拟机一份就要用几个核心。
+        if os.name == "nt" or "interactor" in self._helpers or not getattr(program, "cap_address_space", True):
+            return 1
+        cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+        return max(1, min(count, TOGETHER, cores - 1, jobs or cores, free_memory_mb() // max(1, 2 * self.memory_mb)))
+
+    def run_untimed(self, program, names, relax, wait, speed, jobs=None):
+        """与 run 相同，用于超时多少都不影响结论的程序。speed 是刚测到的本机速度，jobs 是最多同时运行几个。
+
+        这种程序大部分时间在等超时的测试点结束，所以从第一个被强制结束的测试点以后，几个测试点同时运行。
+        同时运行只会让程序变慢，因此只采信两种结果：没有超时并且正确的，多等一会儿仍没有跑完而被强制结束的。
+        其余的再单独运行一次，所以每个测试点的结论与逐个运行时相同。
+        """
+        names = list(names)
+        cases = self.run(program, names, relax, wait)
+        for index, case in enumerate(cases, 1):
+            yield case
+            if case.verdict == "TLE" and case.elapsed_ms is None:
+                break
+        else:
+            return
+        cases.close()
+        names = names[index:]
+        workers = self._workers(program, len(names), jobs)
+        workers, slower = self.machine.crowd(workers, speed) if workers > 1 and speed else (1, 1.0)
+        found = {}
+        if workers > 1:
+            checker_exe, outputs = self._helper("checker"), dict(self.pairs)
+            factor, extra = wait or stop_at()
+            longer = slower * TOGETHER_MARGIN
+
+            def one(name):
+                # 没有加速内核时，用时写在 limits 的目录中，所以各用一个。
+                folder = tempfile.mkdtemp(prefix="together-", dir=self.folder)
+                limits = self.limits_of(program, relax, (factor * longer, extra))
+                limits.folder = folder
+                try:
+                    return self._run_apart(program, limits, None, checker_exe, name, outputs[name])
+                finally:
+                    shutil.rmtree(folder, ignore_errors=True)
+
+            pool = ThreadPoolExecutor(workers)
             try:
-                case = self._run_case(program, limits, interactor_exe, checker_exe, in_name, out_name, workdir)
-                if case.verdict == "TLE" and case.elapsed_ms is None:
-                    case.at_least_ms = limits.timeout * 1000
-                yield case
+                for case in pool.map(one, names):
+                    killed = case.verdict == "TLE" and case.elapsed_ms is None
+                    if killed:
+                        case.at_least_ms /= longer
+                    if killed or case.verdict == "AC":
+                        found[case.name] = case
             finally:
-                shutil.rmtree(workdir, ignore_errors=True)
+                pool.shutdown(cancel_futures=True)
+        again = [name for name in names if name not in found]
+        if again:
+            found.update((case.name, case) for case in self.run(program, again, relax, wait))
+        for name in names:
+            yield found[name]
 
     def retestable(self, case, limit_ms):
         """这个测试点超时以后是否值得重测：超过了时限，但在强制结束之前跑完了。被强制结束的与 checker 超时的不算。"""

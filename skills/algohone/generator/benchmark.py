@@ -56,6 +56,8 @@ ON_TIMEOUT, WIDE_FACTOR = ("strict", "wide", "accept"), 3
 ORDINARY_MS = 190.0
 # 超过这些倍数就认为机器正忙。
 CPU_GAP, SLOWDOWN, BUSY_CORES = 1.2, 1.4, 0.5
+# 几份程序同时运行时，每份最多可以比单独运行慢几倍；超过时减少同时运行的份数。
+CROWDED = 1.5
 # 记住最近多少次测量，以及至少有多少次才能判断平时的速度。
 HISTORY, ENOUGH = 60, 8
 
@@ -231,6 +233,30 @@ class Machine:
         slowdown, usual = (1.0, None) if ignore else self._compare(wall, reason is None)
         self.samples.append(Sample(wall, slowdown, None if ignore else reason, usual))
         return self.samples[-1]
+
+    def crowd(self, workers, alone):
+        """最多同时运行几份程序才不会互相拖慢太多，返回 (份数, 最慢的一份比单独运行慢几倍)。alone 是刚测到的本机速度。
+
+        超线程、大小核与 CPU 配额都会让核数看起来比实际多，因此直接同时运行几份基准程序来测。测不了时份数是 1。
+        """
+        while workers > 1:
+            running = []
+            try:
+                for _ in range(workers):
+                    running.append(subprocess.Popen([self.exe, str(SAMPLES), str(WARM_UP)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True))
+                walls = [float(process.communicate(timeout=20)[0].splitlines()[1].split()[0]) for process in running]
+            except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+                return 1, 1.0
+            finally:
+                for process in running:
+                    process.kill()      # 已经结束的不受影响
+                    process.stdout.close()
+                    process.wait()
+            slower = max(1.0, max(walls) / alone.wall)
+            if slower <= CROWDED:
+                return workers, slower
+            workers //= 2
+        return 1, 1.0
 
     def _compare(self, wall, idle):
         """返回 (比平时慢几倍，相差不大时为 1；平时的毫秒数，不知道时为 None)。"""
