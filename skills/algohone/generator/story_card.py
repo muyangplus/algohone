@@ -135,7 +135,7 @@ def main():
     ap.add_argument("--characters", nargs="+", default=[], help="角色，格式 名字:身份")
     ap.add_argument("--scene", default=None, help="场景")
     ap.add_argument("--props", nargs="+", default=[], help="道具/无效信息，格式 名称:描述")
-    ap.add_argument("--output", default=None, help="输出故事卡文件（缺省仅打印故事段）")
+    ap.add_argument("--output", default=None, help="输出故事卡文件（默认仅打印故事段）")
     ap.add_argument("--apply", default=None, help="把生成的故事段插入到指定 problem.md")
     args = ap.parse_args()
 

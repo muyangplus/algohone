@@ -210,7 +210,7 @@ def safe_name(name, fallback="file"):
 
 def add_judge_source(draft, role, source, name, text):
     """登记 checker 或 interactor。工作台按 testlib 的约定调用它们，其他写法只保留源码。"""
-    label = "checker" if role == "checker" else "交互程序"
+    label = "checker" if role == "checker" else "interactor"
     target = safe_name(name)
     draft.judge["spj"] = True
     if role == "interactor":

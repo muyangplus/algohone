@@ -69,7 +69,7 @@ def main():
     ap.add_argument("zip_path", nargs="?", help="build_package.py 生成的题目包")
     ap.add_argument("--problem-dir", default=None, help="题目目录（自动打包）")
     add_account_arguments(ap)
-    ap.add_argument("--pid", default=None, help="线上的题目编号，缺省用 spec.json 的 pid")
+    ap.add_argument("--pid", default=None, help="线上的题目编号，默认用 spec.json 的 pid")
     oj_languages.add_argument(ap)
     problem_diff.add_update_arguments(ap)
     args = ap.parse_args()

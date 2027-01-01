@@ -31,11 +31,11 @@ function mapLanguages<T>(value: (key: RelaxedLanguage) => T): Record<RelaxedLang
 
 /** What each text is for, and what to know while editing it. */
 const TEXTS: Readonly<Record<TemplateKind, { readonly use: string; readonly editing: string }>> = {
-  code: { use: '标程、暴力、错解和题解中的 C++ 代码', editing: '保存时按预设的 C++ 标准检查能否编译。' },
+  code: { use: '标程、暴力解法、错误解法和题解中的 C++ 代码', editing: '保存时按预设的 C++ 标准检查能否编译。' },
   editorial: { use: '题解的小节与固定文字', editing: '用 Markdown 书写，{{ }} 中是给 agent 的填写说明。' },
   statement: { use: '题面的固定文字与附加小节', editing: '可以增加小节和固定文字。题目描述、输入格式、输出格式、数据范围这几个名称不能改，打包时按它们拆分题面。' },
-  requirements: { use: 'agent 出题前必须读的要求，优先于内置规范', editing: '例如测试点数量、分档习惯、缺省时限与内存。数据、答案与标程的正确性检查不受它影响。' },
-  misleading: { use: '开启误导向样例解释时，agent 按它写', editing: '每句话属实、不让题意有歧义、错解被数据卡住、题解点明陷阱，这几条由规范与检查保证，改了提示词也有效。' },
+  requirements: { use: 'agent 出题前必须读的要求，优先于内置规范', editing: '例如测试点数量、分档习惯、默认时限与内存。数据、答案与标程的正确性检查不受它影响。' },
+  misleading: { use: '开启误导向样例解释时，agent 按它写', editing: '每句话属实、不让题意有歧义、错误解法被数据卡住、题解点明陷阱，这几条由规范与检查保证，改了提示词也有效。' },
   contest: { use: '发布比赛到 OJ 时填写的说明', editing: '可以使用 {{比赛名称}}、{{题数}}、{{赛制}}、{{开始时间}}、{{结束时间}}、{{时长}}，发布时自动填入，预演时可以看到结果。' },
 }
 
@@ -373,11 +373,11 @@ function CoverEditor(props: EditorProps<PresetCover> & { readonly cover: PresetC
     <div className="aho-preset-editor">
       <div className="aho-fields">
         <label className="aho-field">
-          <span>缺省副标题</span>
+          <span>默认副标题</span>
           <input className="aho-input" value={subtitle} disabled={locked} placeholder="不显示" onChange={(event) => setSubtitle(event.target.value)} />
         </label>
         <label className="aho-field">
-          <span>缺省级别</span>
+          <span>默认级别</span>
           <input className="aho-input" value={level} disabled={locked} placeholder="不显示" onChange={(event) => setLevel(event.target.value)} />
         </label>
       </div>

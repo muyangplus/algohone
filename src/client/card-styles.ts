@@ -1,5 +1,5 @@
 /**
- * 对话内卡片的样式。优先使用客户端提供的主题变量（MCP Apps 规范中的标准名称），缺省值同时适配浅色与深色。
+ * 对话内卡片的样式。优先使用客户端提供的主题变量（MCP Apps 规范中的标准名称），默认值同时适配浅色与深色。
  *
  * @module @muyangplus/algohone/client/card-styles
  */

@@ -86,7 +86,7 @@ def main():
 
     packages = find_packages()
     if not packages:
-        sys.exit("未找到任何参考题包（reference/*/spec.json）")
+        sys.exit("未找到任何参考题目包（reference/*/spec.json）")
 
     try:  # 参考题 data 不入库：校验/打包前先现场重造
         from regenerate_reference import ensure_all
@@ -154,7 +154,7 @@ def main():
 
     if failed:
         sys.exit("存在失败项")
-    print(f"[ok] 全部 {len(packages)} 个参考题包通过")
+    print(f"[ok] 全部 {len(packages)} 个参考题目包通过")
 
 
 if __name__ == "__main__":

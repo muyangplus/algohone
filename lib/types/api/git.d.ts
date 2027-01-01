@@ -48,7 +48,7 @@ export declare class ProblemHistory {
      * 先复制并核对，确认完整后才切换，最后删除原来的一份。记录丢失时改为重新指定位置。
      */
     move(text: string): Promise<string>;
-    /** 每次保存后另存一份到这个文件夹，并立即同步；`text` 为空时停止。 */
+    /** 每次保存后另存一份到这个目录，并立即同步；`text` 为空时停止。 */
     setCopy(text: string): Promise<string>;
     /** 把题目和版本一起复制到新目录。原目录保留，由用户确认后自己删除：可能还有 agent 在里面工作。 */
     relocate(text: string): Promise<string>;

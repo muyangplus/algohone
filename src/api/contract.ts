@@ -833,7 +833,7 @@ export type TimeoutRule = 'strict' | 'wide' | 'accept'
 export const TIMEOUT_RULES: Readonly<Record<TimeoutRule, string>> = {
   strict: '按超时算，不符合预期',
   wide: '放宽时限后再判断',
-  accept: '错解与暴力只提醒',
+  accept: '错误解法与暴力解法只提醒',
 }
 
 /** How local judging decides that a solution is too slow. */

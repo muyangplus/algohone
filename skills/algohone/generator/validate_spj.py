@@ -64,7 +64,7 @@ def run_local(pdir, source, timeout=300):
 def main():
     ap = argparse.ArgumentParser(description="spj/交互题样例验证自动化")
     ap.add_argument("--problem", required=True)
-    ap.add_argument("--source-std", help="标程，相对题目目录，缺省自动查找")
+    ap.add_argument("--source-std", help="标程，相对题目目录，默认自动查找")
     args = ap.parse_args()
 
     pdir = os.path.normpath(args.problem)
@@ -86,7 +86,7 @@ def main():
         sys.exit(1)
     print("[ok] 标程 100/100")
 
-    # 2) 错误程序应被击杀（不能 100）
+    # 2) 错误解法应被击杀（不能 100）
     bad = bad_source(spec, interactive)
     with tempfile.NamedTemporaryFile("w", suffix=".cpp", delete=False, encoding="utf-8") as f:
         f.write(bad)
@@ -94,10 +94,10 @@ def main():
     try:
         score_bad, out_bad = run_local(pdir, bad_path)
         if score_bad == 100:
-            print("[FAIL] 错误程序竟然 100/100，特殊评测未生效")
+            print("[FAIL] 错误解法竟然 100/100，特殊评测未生效")
             print(out_bad[-500:])
             sys.exit(1)
-        print("[ok] 错误程序被击杀：%s/100" % score_bad)
+        print("[ok] 错误解法被击杀：%s/100" % score_bad)
     finally:
         os.unlink(bad_path)
 

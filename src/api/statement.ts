@@ -94,7 +94,7 @@ async function render(text: string, dir: string | undefined): Promise<RenderedMa
     },
   })
   const { escapeHtml } = md.utils
-  // 缺省规则拒绝 `file://`，题面用它引用附件；下面的渲染规则决定哪些真正成为链接。
+  // 默认规则拒绝 `file://`，题面用它引用附件；下面的渲染规则决定哪些真正成为链接。
   const validateLink = md.validateLink.bind(md)
   md.validateLink = (url: string): boolean => /^file:\/\//i.test(url) || validateLink(url)
   md.use(markdownItKatex, { throwOnError: false, trust: template ? ({ command }: { command: string }) => command === '\\htmlClass' : false, strict: 'ignore', maxSize: 50 })

@@ -334,7 +334,7 @@ function stepText(step: Step, problem: ProblemEntry, profiles: readonly OjProfil
   if (step === 'verify') {
     if (problem.verified === 'failed') return ['下一步：处理没有通过的解法', '不符合预期的解法与原因列在「验题」中，修正后重新验题。']
     if (problem.verified === 'pending') return ['下一步：复测', '上次验题时机器正忙，有的测试点不能确定是否超时。空闲后重新验题，只会重跑这些测试点。']
-    return ['下一步：验题', problem.verified === 'stale' ? '上次验题之后有改动，重新运行一次。' : '运行标程、暴力与全部错解，确认数据能区分它们。']
+    return ['下一步：验题', problem.verified === 'stale' ? '上次验题之后有改动，重新运行一次。' : '运行标程、暴力解法与全部错误解法，确认数据能区分它们。']
   }
   const names = publicationsOn(problem, profiles).filter((entry) => step === 'done' || entry.stale)
     .map((entry) => placeName(profiles.find((profile) => profile.id === entry.profileId)!, entry.team)).join('、')

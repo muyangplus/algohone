@@ -6,12 +6,12 @@ review_problem.py —— 题目审查：取得审查要求，保存与查看审�
 用法:
     python review_problem.py <题目目录>                              查看上次的审查结果
     python review_problem.py <题目目录> --plan [--items <项,项>]     输出审查要求、题目现状与报告格式
-    python review_problem.py <题目目录> --plan --items blind [--out <目录>]   盲审：只导出题面，缺省放进新建的临时目录
+    python review_problem.py <题目目录> --plan --items blind [--out <目录>]   盲审：只导出题面，默认放进新建的临时目录
     python review_problem.py <题目目录> --save <报告.json>           保存审查结果，写 - 时从标准输入读取
     以上都可以加 --json <文件>，把审查结果写入文件
 
 审查是可选的，由 agent 或出题人按 specs/problem-review.md 进行，脚本本身不判断题目好坏，也不改动题目。
-可选的项：statement 题面打磨、difficulty 难度评估、mistakes 可能的错解、idea 选题判断、scores 部分分、
+可选的项：statement 题面打磨、difficulty 难度评估、mistakes 可能的错误解法、idea 选题判断、scores 部分分、
 limits 时限与数据范围、blind 盲审。不写 --items 时为前三项。
 
 报告是一个 JSON 对象，只写这次审查的项：
@@ -26,13 +26,13 @@ limits 时限与数据范围、blind 盲审。不写 --items 时为前三项。
     summary     每一项必填
     findings    意见，可以省略。level 为 must（会造成误解或误判）或 should（改了更好），suggestion 可以省略
     difficulty  只用于难度评估，1 到 10 的整数；reasons 必填，expected 是预计得分，可以省略
-    mistakes    只用于可能的错解；layer 为 思路、复杂度 或 实现，source 可以省略
+    mistakes    只用于可能的错误解法；layer 为 思路、复杂度 或 实现，source 可以省略
 
 盲审的报告由看不到标程与难度的审题者填写，格式写在导出目录的 README.md 中。其中的 id 对应最近一次导出，
 没有导出过或 id 不符时不能保存；结果是否过期与导出时的题面比较。
 
 结果保存在题目目录的 .aho/review.json，按项合并：没有审查的项保留上次的结果。之后改动过相关文件会标为过期。
-每种错解是否被数据卡住，从最近一次验题的结果中读取，见 verify_solutions.py。
+每种错误解法是否被数据卡住，从最近一次验题的结果中读取，见 verify_solutions.py。
 
 退出码: 0 成功，1 报告有误或无法读取题目。审查出问题不影响退出码。
 """
@@ -55,11 +55,11 @@ RECORD = "review"
 BLIND = "blind"        # 也是最近一次导出的记录名
 SPEC_FILE = os.path.join(SKILL, "specs", "problem-review.md")
 
-# 项 -> (名称, 说明, 缺省是否选中, 影响结论的文件, spec.json 中影响结论的字段)
+# 项 -> (名称, 说明, 默认是否选中, 影响结论的文件, spec.json 中影响结论的字段)
 ITEMS = {
     "statement": ("题面打磨", "歧义、漏写的约束、做法提示与语句", True, ("problem.md",), ("title", "io", "judge", "statement")),
     "difficulty": ("难度评估", "估计难度系数与预计得分，和现有设置对照", True, ("problem.md", "std/*"), ("difficulty", "tags")),
-    "mistakes": ("可能的错解", "选手容易写出的错误做法，以及数据能否卡住", True, ("problem.md", "std/*"), ()),
+    "mistakes": ("可能的错误解法", "选手容易写出的错误做法，以及数据能否卡住", True, ("problem.md", "std/*"), ()),
     "idea": ("选题判断", "关键的一步、是否拼凑、适合放在什么位置", False, ("problem.md", "std/*"), ()),
     "scores": ("部分分", "每一档对应的做法与区分度", False, ("problem.md",), ("judge", "judgeCaseMode", "cases", "subtasks")),
     "limits": ("时限与数据范围", "时限能否分开正解与次优做法，溢出与空间", False, ("problem.md", "std/*"), ("time", "memory")),
@@ -67,7 +67,7 @@ ITEMS = {
             ("time", "memory", "io", "fileIO", "judge", "statement")),
 }
 LEVELS = {"must": "需要修改", "should": "建议"}
-# 错解的类型 -> 怎样才算被数据卡住，见 data-design.md
+# 错误解法的类型 -> 怎样才算被数据卡住，见 data-design.md
 LAYERS = {"思路": ("WA",), "复杂度": ("TLE", "MLE"), "实现": ("WA",)}
 STATUS = {"killed": "已被卡住", "alive": "仍能得满分", "weak": "没有按预期的方式出错", "unknown": "需要重新验题", "missing": "没有代码"}
 MAX_TEXT = 2000
@@ -181,7 +181,7 @@ class Checker:
                 "source": self.source(entry.get("source"), where + "的 source"),
             } for where, entry in self.objects(value.get("mistakes"), key + ".mistakes")]
             if not result["mistakes"]:
-                self.errors.append("%s.mistakes 至少写一种错解" % key)
+                self.errors.append("%s.mistakes 至少写一种错误解法" % key)
         extra = sorted(set(value) - known)
         if extra:
             self.errors.append("%s 有不认识的字段：%s" % (key, "、".join(extra)))
@@ -450,7 +450,7 @@ def main():
     ap.add_argument("problem_dir")
     ap.add_argument("--plan", action="store_true", help="输出审查要求、题目现状与报告格式")
     ap.add_argument("--items", help="审查哪几项，用逗号分隔：%s" % "、".join(ITEMS))
-    ap.add_argument("--out", metavar="目录", help="盲审时导出题面的目录，须为空，并在题目目录之外；缺省新建临时目录")
+    ap.add_argument("--out", metavar="目录", help="盲审时导出题面的目录，须为空，并在题目目录之外；默认新建临时目录")
     ap.add_argument("--save", metavar="报告.json", help="检查并保存审查结果，- 表示标准输入")
     ap.add_argument("--json", metavar="文件", help="把审查结果写入 JSON 文件，供管理面板读取")
     args = ap.parse_args()

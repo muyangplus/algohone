@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-solutions.py —— 一道题的解法清单：标程、暴力与错解各在哪里，预期得到什么结果。
+solutions.py —— 一道题的解法清单：标程、暴力解法与错误解法各在哪里，预期得到什么结果。
 
 不写配置时按文件名查找：
     std/*      标程，预期全部 AC；std/std.cpp 排在最前，其次是其他语言的 std/std.*
-    brute*     暴力，可以 TLE 或 MLE，不能 WA 或 RE
-    wrong*     错解，至少在一个测试点上 WA、TLE 或 MLE；RE 不算数
+    brute*     暴力解法，可以 TLE 或 MLE，不能 WA 或 RE
+    wrong*     错误解法，至少在一个测试点上 WA、TLE 或 MLE；RE 不算数
 语言按扩展名区分，支持 C++、C、Java、Python 与 Kotlin，见 languages.py。
 
 spec.json 的 solutions 补充或覆盖上面的结果，每项只有 source 必填：
@@ -16,7 +16,7 @@ spec.json 的 solutions 补充或覆盖上面的结果，每项只有 source 必
         {"source": "half.cpp", "role": "brute", "expect": ["AC", "TLE"], "score": [40, 60]}
     ]
 
-    role    std | brute | wrong，缺省按文件名判断，都不符合时为 wrong
+    role    std | brute | wrong，默认按文件名判断，都不符合时为 wrong
     expect  预期的结果，一个或多个。出现预期之外的结果算不符合；
             没有写 AC 时，还必须至少在一个测试点上得到其中一种结果
     score   预期得分，一个数或 [最低, 最高]，不写就不检查
@@ -25,13 +25,13 @@ spec.json 的 solutions 补充或覆盖上面的结果，每项只有 source 必
                 idea    思路错误，不超过 75 分
                 slow    做法太慢，不超过 75 分
                 close   答案正确，只比正解慢一档，不能满分，预期默认为 AC、TLE 或 MLE
-            标程不能写。错解没有写而超过 75 分时，验题会提醒标注
+            标程不能写。错误解法没有写而超过 75 分时，验题会提醒标注
     keep    只用于 close：卡掉它会误伤正解时，写明保留的理由。写了就允许满分，理由显示在验题结果中
 
 用法（供其他脚本使用）:
     from solutions import find_solution, load_solutions, main_std
-    load_solutions(pdir, spec)            全部解法，按标程、暴力、错解排序
-    find_solution(pdir, spec, "brute")    第一份不会答错的暴力，没有时返回 None
+    load_solutions(pdir, spec)            全部解法，按标程、暴力解法、错误解法排序
+    find_solution(pdir, spec, "brute")    第一份不会答错的暴力解法，没有时返回 None
     score_text(report)                    验题报告中一份解法的得分
     main_std(pdir)                        打包与题解使用的标程，std/std.* 中的一份，没有时返回 None
 """
@@ -42,12 +42,12 @@ import os
 import benchmark
 from languages import NAMES, SUFFIXES
 
-ROLES = {"std": "标程", "brute": "暴力", "wrong": "错解"}
+ROLES = {"std": "标程", "brute": "暴力解法", "wrong": "错误解法"}
 VERDICTS = ("AC", "WA", "TLE", "MLE", "RE")
 DEFAULT_EXPECT = {"std": ("AC",), "brute": ("AC", "TLE", "MLE"), "wrong": ("WA", "TLE", "MLE")}
 # 类别: (名称, 最高得分)。detail 能否满分由 expect 检查，因此不另设上限。
 KINDS = {"detail": ("细节错误", None), "idea": ("思路错误", 75), "slow": ("做法太慢", 75), "close": ("慢一档", 99)}
-# 没有写 kind 的错解超过这个分数时，需要标注类别。
+# 没有写 kind 的错误解法超过这个分数时，需要标注类别。
 UNLABELED_LIMIT = 75
 STD_SOURCES = tuple("std/std" + suffix for suffix in SUFFIXES)
 
@@ -62,13 +62,13 @@ class Solution:
     def __init__(self, source, role, expect=None, score=None, kind=None, keep=None):
         self.source, self.role = source, role
         self.declared = expect is not None
-        # 慢一档的解法答案正确，与暴力的预期相同；能否满分由类别的上限检查。
+        # 慢一档的解法答案正确，与暴力解法的预期相同；能否满分由类别的上限检查。
         self.expect = tuple(expect or DEFAULT_EXPECT["brute" if kind == "close" else role])
         self.score, self.kind, self.keep = score, kind, keep
 
     @property
     def limit(self):
-        """不算得分过高的最高分；标程与没有写类别的暴力没有上限，返回 None。"""
+        """不算得分过高的最高分；标程与没有写类别的暴力解法没有上限，返回 None。"""
         if self.role == "std" or (self.role == "brute" and self.kind is None):
             return None
         if self.keep:
@@ -82,7 +82,7 @@ class Solution:
 
         strict  按平常的时限判断，超时就不符合预期
         wide    放宽时限，按真实的对错判断；仍然超时就不符合预期
-        accept  按平常的时限判断，错解与暴力超时只提醒；标程仍不符合预期
+        accept  按平常的时限判断，错误解法与暴力解法超时只提醒；标程仍不符合预期
         """
         if "TLE" in self.expect:
             return "strict"

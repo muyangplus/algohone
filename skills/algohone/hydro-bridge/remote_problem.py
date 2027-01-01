@@ -77,7 +77,7 @@ def judge_settings(text):
         "内存限制": megabytes(config.get("memory", "256m")),
         "评测类型": config.get("type") or "default",
         "checker": "%s（%s）" % (config["checker"], config.get("checker_type") or "default") if config.get("checker") else "",
-        "交互程序": config.get("interactor") or "",
+        "interactor": config.get("interactor") or "",
         "文件读写": config.get("filename") or "",
     }
 
@@ -306,7 +306,7 @@ def update(remote, local, result, delete_extra, scratch):
             for name in batch:
                 archive.write(local.files[DATA][name], name)
         oj.upload_testdata(pid, package)
-    judged = {"时限", "内存限制", "评测类型", "checker", "交互程序", "文件读写", "测试点与分值", "评测配置"}
+    judged = {"时限", "内存限制", "评测类型", "checker", "interactor", "文件读写", "测试点与分值", "评测配置"}
     if any(entry["name"] in judged for entry in changes if entry["area"] in ("设置", "评测", "题面")):
         config = os.path.join(scratch, CONFIG)
         with open(config, "w", encoding="utf-8", newline="\n") as f:

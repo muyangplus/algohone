@@ -226,6 +226,10 @@ test('Hydro：读取计入成绩的提交与逐点结果', async (t) => {
   assert.ok(!oj.requests.some((url) => url.includes('late')))
   const wrong = await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: '春季赛' })
   assert.match(wrong.message, /24 位的比赛 id/)
+  // 只写 id 时到连接的域中查找，其他域的比赛查不到
+  const elsewhere = await service.act({ kind: 'contest-analyze', id: 'spring', profileId: 'oj', contest: 'f'.repeat(24) })
+  assert.match(elsewhere.message, /域 system 中没有这场比赛。比赛在其他域时，请填写完整的比赛网址/)
+  assert.doesNotMatch(elsewhere.message, /HTTP 404/)
 })
 
 test('HOJ：按计分规则选出提交，题目关闭逐点结果时只用得分', async (t) => {

@@ -7,11 +7,11 @@ stress_test.py —— 自动对拍：用随机小数据比较两份程序，保�
     python stress_test.py <题目目录> [--source std/std.cpp] [--reference brute.cpp]
         [--generator generator/gen_small.py] [--rounds 10000] [--seed 1] [--seconds 120] [--jobs 线程数]
 
-    缺省比较标程与暴力。--source 换成错解时，用来寻找能击杀它的数据。
+    默认比较标程与暴力解法。--source 换成错误解法时，用来寻找能击杀它的数据。
 
 小数据生成器（示例见 examples/demo/generator/gen_small.py）：
     - generator/gen_small.py 或 gen_small.cpp，第一个参数是随机种子，向标准输出写一组输入。
-    - 同一种子的结果必须相同；规模要小到暴力能立即算完，并满足题面的全部约束。
+    - 同一种子的结果必须相同；规模要小到暴力解法能立即算完，并满足题面的全部约束。
     - 题目有 validator.cpp 时，每组数据先经过校验，不合法就停止，避免假反例。
 
 反例保存在题目目录的 stress/ 中，不会进入题目包，也不会自动加入 data/：
@@ -19,7 +19,7 @@ stress_test.py —— 自动对拍：用随机小数据比较两份程序，保�
 这些文件写进 stress/.gitignore，不会被 git 提交；自己放进 stress/ 的数据不受影响。
 每次运行先重跑 stress/ 中已有的反例，再生成新数据。找到反例后会继续找一小会儿，保留输入最短的一个。
 
-比较标程与缺省的暴力时，结果保存在题目目录的 .aho/ 中，程序改动后会提示过期，见 check_state.py。
+比较标程与默认的暴力解法时，结果保存在题目目录的 .aho/ 中，程序改动后会提示过期，见 check_state.py。
 
 对拍不检查内存限制，也不代替正式评测的计时。不支持交互题、函数交互题与提交答案题。
 
@@ -50,7 +50,7 @@ from spec_support import (DEFAULT_MEMORY, limit_errors, resolve_compile, resolve
 from validate_data import Validator, find_validator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# 生成器、暴力与 checker 处理小数据的最长时间。
+# 生成器、暴力解法与 checker 处理小数据的最长时间。
 HELPER_SECONDS = 10
 # 找到反例后，为了得到更短的反例再尝试的轮数与秒数。
 EXTRA_ROUNDS, EXTRA_SECONDS = 300, 5
@@ -149,7 +149,7 @@ class Stress:
         judge = resolve_judge(spec)
         jobs = {
             "source": pick_solution(self.pdir, spec, args.source, "std", "std/std.cpp", "被测程序"),
-            "reference": pick_solution(self.pdir, spec, args.reference, "brute", "brute.cpp", "暴力程序"),
+            "reference": pick_solution(self.pdir, spec, args.reference, "brute", "brute.cpp", "暴力解法"),
             "generator": pick(self.pdir, args.generator, ["generator/gen_small.py", "generator/gen_small.cpp"],
                               "小数据生成器"),
         }
@@ -340,7 +340,7 @@ def unsupported(spec):
 
 
 def find_counterexample(pdir, spec, source, reference, seconds, jobs=None, rounds=10000):
-    """为一份错解寻找它与标程输出不同的数据，供一键验题调用。
+    """为一份错误解法寻找它与标程输出不同的数据，供一键验题调用。
 
     返回 {"status": "found" | "none" | "skipped", "message": 说明, "file": 反例}，file 只在找到时有。
     """
@@ -377,13 +377,13 @@ def find_counterexample(pdir, spec, source, reference, seconds, jobs=None, round
 def main():
     parser = argparse.ArgumentParser(description="用随机小数据比较两份程序，保存反例")
     parser.add_argument("problem_dir")
-    parser.add_argument("--source", help="被测程序，相对题目目录，缺省为标程")
-    parser.add_argument("--reference", help="参考程序，缺省为第一份不会答错的暴力")
-    parser.add_argument("--generator", help="小数据生成器，缺省为 generator/gen_small.py 或 gen_small.cpp")
+    parser.add_argument("--source", help="被测程序，相对题目目录，默认为标程")
+    parser.add_argument("--reference", help="参考程序，默认为第一份不会答错的暴力解法")
+    parser.add_argument("--generator", help="小数据生成器，默认为 generator/gen_small.py 或 gen_small.cpp")
     parser.add_argument("--rounds", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=1, help="第一轮的种子，之后逐轮加一")
     parser.add_argument("--seconds", type=float, default=120, help="最长运行时间，不含编译")
-    parser.add_argument("--jobs", type=int, help="同时运行的线程数，缺省为核心数")
+    parser.add_argument("--jobs", type=int, help="同时运行的线程数，默认为核心数")
     args = parser.parse_args()
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs 必须大于 0")

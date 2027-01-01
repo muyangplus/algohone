@@ -78,7 +78,7 @@ npx @muyangplus/algohone install --agent cursor,copilot --project .
 
 加 `--dry-run` 可以先查看将要写入的位置。全部选项见[命令与工具参考](reference.md#algohone-命令)。
 
-也可以在[管理面板](panel.md)的「环境」页点选接入。
+也可以在[管理面板](panel.md)的「环境」页点击「接入」。
 
 验题与对拍可能需要几分钟，超过 agent 等待工具的时间就会中断。接入 Codex 时会把工具时限设为 31 分钟。
 有用户反映 Cursor 约 60 秒就停止等待，并且不能调整，这时请在面板中验题，或让 agent 直接运行 `verify_solutions.py` 与 `stress_test.py`。
