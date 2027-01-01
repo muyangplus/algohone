@@ -241,6 +241,8 @@ python <技能目录>/oj-bridge/publish_problem.py --oj domjudge \
 3. 点击「核对线上题目」，工作台取回线上内容并列出与本地的差异，这一步不改动线上；
 4. 看过差异后点击「确认更新」。更新结束后会再核对一次。
 
+批量发布时，以前发布过、后来在 OJ 上删除的题目按新建处理，使用原来的编号，并对选手隐藏。
+
 也可以运行脚本。各 OJ 的脚本同名，编号参数在 Hydro 是 `--pid`，在其他 OJ 是 `--problem-id`；
 DOMjudge、QDUOJ 与 UOJ 的脚本在 `oj-bridge/`，还要写明 `--oj`：
 

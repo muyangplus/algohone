@@ -227,6 +227,7 @@ Publishes new problems, or updates problems that are already published.
 | `changes`, `warnings` | What an update would change, and warnings. Only in the dry run |
 | `status` | The result: `ok`, `failed`, `same` if there was nothing to publish, `not-run` if it was not executed. Only after execution |
 
+- A problem that was published here and later deleted on the judge is `create` in the dry run. After you confirm, it is created again with its previous ID, except on UOJ, which assigns a new one.
 - New problems are hidden from contestants. AlgoGauge is the exception, where the session decides visibility.
 - If one problem is `blocked`, the whole request cannot be executed. Fix that problem or leave it out.
 - Updates keep extra test data found online. A problem that was never published from here is not overwritten if its ID already exists on the judge. Compare it in the panel first.
@@ -239,7 +240,7 @@ Creates a contest on the judge from a contest plan. The problems must be publish
 | Request | Effect |
 |---|---|
 | `connection`, `contest` | The ids of the connection and the contest plan, required |
-| `start` | The start time, such as `2026-03-01T08:30`, required. For the time zone, see [Create the contest](contests.md#create-the-contest) |
+| `start` | The start time, such as `2026-03-01T08:30`, required. Date and time must be separated by `T`, and dates that do not exist are rejected. For the time zone, see [Create the contest](contests.md#create-the-contest) |
 | `hours` | The length in hours, which may be a decimal, required |
 | `rule` | The contest rule, one of the values listed by `connections`, required |
 | `place` | A HOJ team or a Hydro domain |
@@ -298,10 +299,10 @@ Interfaces marked as needing confirmation take a [dry run and then confirmation]
 | Interface | Request | Effect | Permission |
 |---|---|---|---|
 | `check` | `dir` | Check whether a problem is complete | `run_checks` |
-| `judge` | `dir`, `source?`, `timeLimitMs?` | Judge locally, by default the model solution | `run_checks` |
+| `judge` | `dir`, `source?`, `timeLimitMs?` | Judge locally, by default the model solution. With a token, `source` must be a file in the workbench root | `run_checks` |
 | `verify` | `dir` | Verify the solutions | `run_checks` |
 | `validate` | `dir` | Check every input with the validator | `run_checks` |
-| `stress` | `dir`, `source?`, `rounds?` | Stress testing | `run_checks` |
+| `stress` | `dir`, `source?`, `rounds?` | Stress testing, with the same limit on `source` as `judge` | `run_checks` |
 | `batch-check` | `dirs`, `steps`, `rerun?` | Batch checking. `steps` can have `data`, `validate`, `verify`, `stress`, `check` | `run_checks`. With `data` it overwrites existing data, so it also needs `edit_problems` and confirmation |
 | `speed-check` | | Measure the speed of this computer | `run_checks` |
 | `build` | `dir`, `target` | Build a package. `target` is the same as `--target` of `algohone build` | `build` |

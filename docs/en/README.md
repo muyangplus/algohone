@@ -35,7 +35,7 @@ You can also use the management panel or the command-line scripts without an age
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.7.0 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.10.1 with an example problem.
 
 ## Quick start
 
