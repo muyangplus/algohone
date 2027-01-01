@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
 
@@ -149,7 +150,8 @@ def check_testlib(tmp, flags):
     include = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "testlib")
     if not os.path.isfile(os.path.join(include, "testlib.h")):
         return "error", "缺少内置的 testlib.h", "重新安装工作台"
-    ok, output = build_and_run(tmp, "testlib", TESTLIB, ["-O2", "-std=c++14", *flags, "-I" + include], b"5\n")
+    # 只确认能不能用，不优化可以少等好几秒。
+    ok, output = build_and_run(tmp, "testlib", TESTLIB, ["-O0", "-std=c++14", *flags, "-I" + include], b"5\n")
     if not ok:
         return "error", "不能编译或运行校验程序：" + reason(output), "更新 g++，或重新安装工作台"
     return "ok", "可以编译 checker、interactor 与校验程序", ""
@@ -210,14 +212,17 @@ def examine():
     # 旧版 Python 也要能运行到这里，所以不用 3.10 才有的 ignore_cleanup_errors。
     tmp = tempfile.mkdtemp(prefix="aho-doctor-")
     try:
-        if add("g++", check_gxx(tmp)):
-            static = add("静态编译", check_static(tmp))
-            add("testlib", check_testlib(tmp, ["-static"] if static else []))
-        else:
-            for name in ("静态编译", "testlib"):
-                add(name, ("skip", "g++ 不能用，没有检查", ""))
-        add("解法语言", check_languages(tmp))
-        add("XeLaTeX", check_xelatex(tmp))
+        # 各项互不影响，同时检查；结果仍按固定的次序列出。
+        with ThreadPoolExecutor(5) as pool:
+            gxx, static, languages, latex = (pool.submit(check, tmp) for check in (check_gxx, check_static, check_languages, check_xelatex))
+            testlib = pool.submit(check_testlib, tmp, ["-static"])
+            if add("g++", gxx.result()):
+                add("testlib", testlib.result() if add("静态编译", static.result()) else check_testlib(tmp, []))
+            else:
+                for name in ("静态编译", "testlib"):
+                    add(name, ("skip", "g++ 不能用，没有检查", ""))
+            add("解法语言", languages.result())
+            add("XeLaTeX", latex.result())
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return checks
