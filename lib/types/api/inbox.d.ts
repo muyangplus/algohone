@@ -14,6 +14,7 @@ export declare class Inbox {
     private readonly listenerDir;
     private readonly settings;
     private readonly root;
+    private readonly drafts;
     /**
      * @param homeDir - data directory of the system.
      * @param root - workbench root; only its instructions are visible.
@@ -29,6 +30,7 @@ export declare class Inbox {
         readonly label: string;
         readonly text: string;
         readonly about?: string;
+        readonly problems?: readonly string[];
         readonly to?: string;
         readonly takenBy?: string;
     }): Delivery;

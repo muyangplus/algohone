@@ -9,7 +9,6 @@ In the commands, `apple` is a problem directory. For `<skill-dir>`, see [Where t
 |---|---|---|
 | Hydro | Supported | Panel or script |
 | HOJ | Supported | Panel or script |
-| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
 | AlgoGauge | Supported, native format | Panel or script, or import manually in the AlgoGauge admin site |
 | DOMjudge, QDUOJ, UOJ Community Edition | Supported, with differences | Panel or script, or import manually on the judge's website |
 | HUSTOJ, Luogu, DMOJ | Supported, with differences | Import manually on the judge's website |
@@ -23,7 +22,8 @@ see the [comparison table in the generator notes](../../skills/algohone/generato
 |---|---|
 | Hydro 5.1.5 and 4.19.1, HOJ | Publishing, comparing, updating, and creating contests on locally hosted instances, not on production sites |
 | HOJ teams | Publishing, comparing, updating, and creating contests in a team on a locally hosted instance (April 2024 version). No submissions were judged |
-| AlgoGauge | Packages on a 0.6.0 test instance |
+| Hydro domains | Publishing, comparing, updating, and creating contests with an account that may create problems in one domain only, on a locally hosted 5.1.5 |
+| AlgoGauge | Packages on a 0.6.0 test instance, publishing problems on a locally hosted 0.16.0 |
 | DOMjudge 9.0.3, QDUOJ, UOJ Community Edition | Publishing, comparing, updating, and creating contests on locally hosted instances. QDUOJ and UOJ were images from 2021 and 2019. Not verified on production sites |
 | DMOJ judge 4.1.0 | Packages judged on a locally hosted instance |
 | HUSTOJ, Luogu | Not verified on a real instance |
@@ -240,6 +240,8 @@ After changing the statement, settings, or data, you can update the original pro
 2. For a problem in an HOJ team or another Hydro domain, choose it under Place in (放在) first, or use `--gid` or `--domain` in the script;
 3. Click Compare online problem (核对线上题目). The workbench fetches the online content and lists the differences without changing anything online;
 4. Review the differences and click Confirm update (确认更新). The problem is compared once more afterwards.
+
+When you publish in bulk, a problem that was published before and later deleted on the judge is treated as new. It uses its previous ID and is hidden from contestants.
 
 You can also run a script. The scripts have the same name for every judge, and the ID option is `--pid` for Hydro and `--problem-id` for the others.
 The scripts for DOMjudge, QDUOJ, and UOJ are in `oj-bridge/` and also need `--oj`:

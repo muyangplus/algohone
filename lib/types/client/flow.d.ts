@@ -50,7 +50,7 @@ export declare function outputPrompt(entry: {
 /** Request for an agent to deal with a saved result of a check that did not pass. */
 export declare function checkPrompt(problem: ProblemEntry, what: string, message: string): Instruction;
 /** Request for an agent to go through everything that failed in a batch. */
-export declare function batchPrompt(title: string, failed: readonly BatchItem[]): Instruction;
+export declare function batchPrompt(title: string, failed: readonly BatchItem[], contests: boolean): Instruction;
 /** Request for an agent to turn the findings of an analysis into changes of the problems. Only totals are sent, no names or scores of students. */
 export declare function analysisPrompt(contest: ContestEntry, report: ContestAnalysis): Instruction | undefined;
 /** Request for an agent to draft the text for the duplicate search. */

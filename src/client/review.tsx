@@ -66,7 +66,7 @@ export function ReviewSection(props: {
       )}
       {error === null ? null : <p className="aho-form-error">{error}</p>}
       <div className="aho-review-actions">
-        <SendPrompt label={`审查 ${problem.name}`} about={problem.name} text={reviewPrompt(problem, chosen)} action={reviewed.length === 0 ? '让 agent 审查' : '让 agent 重新审查'} disabled={chosen.length === 0} />
+        <SendPrompt label={`审查 ${problem.name}`} about={problem.name} text={reviewPrompt(problem, chosen)} {...(chosen.some((item) => item.key === 'blind') ? { problems: [] } : {})} action={reviewed.length === 0 ? '让 agent 审查' : '让 agent 重新审查'} disabled={chosen.length === 0} />
         {adoptable.length === 0 ? null : <SendPrompt label={`按审查意见修改 ${problem.name}`} about={problem.name} text={adoptPrompt(problem, adoptable)} action="让 agent 按意见修改" />}
       </div>
       {reviewed.length === 0 ? null : (

@@ -38,7 +38,8 @@
 | `algohone template [<模板> [<文件>\|none]] [--json]` | 查看、设置或恢复正在使用的预设中的一份模板：`code`、`editorial`、`statement`、`requirements`、`misleading`、`contest` |
 | `algohone --help`、`algohone --version` | 查看用法与版本 |
 
-agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode`、`dsh`，多个用逗号分隔。`all` 表示除 `dsh` 以外的全部。
+agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode`、`antigravity`、`qwen`、`kimi`、`devin`、`cline`、`kiro`、`qoder`、`dsh`，多个用逗号分隔。`all` 表示除 `dsh` 以外的全部。
+`devin` 与 `cline` 没有项目级的 MCP 配置，不能与 `--project` 一起使用，`all` 会跳过它们。
 `dsh` 是 DeepSeek Harness，通过它自己的命令安装插件，不支持 `--project`、`--skill-only` 与 `--link`，见[安装与更新](installation.md#deepseek-harness)。
 
 | 选项 | 适用命令 | 作用 |
@@ -75,6 +76,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | 工具 | 作用 |
 |---|---|
 | `algohone_status` | 根目录、版本、题目与进度、比赛计划、OJ 连接 |
+| `algohone_guide` | 读取出题流程与规范，供没有安装技能的软件使用 |
 | `algohone_check` | 检查题目是否完整，题面、配置与数据是否一致，检查结果是否过期，题库中有没有英文名相同的题目 |
 | `algohone_judge` | 本地逐点评测，会编译并运行指定源码 |
 | `algohone_verify` | 一键验题：运行标程、暴力解法与全部错误解法，核对预期结果与得分，为得分过高的错误解法寻找反例 |
@@ -131,6 +133,8 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/scores/` | 0.7.0 与 0.8.0 的多场分析保存的成绩与用户名对照表，含有姓名。当前版本不读取，也不会删除，不需要时可以自己删除 |
 | `~/.algohone/backups/` | 更新已发布的题目之前，备份的线上内容，不会自动清理 |
 | `~/.algohone/inbox/`、`inbox.json` | 从面板[发送给 agent 的指令](panel.md#把指令发送给-agent)与结果，只有当前用户能读取，完成七天后清理；发送前是否确认 |
+| `~/.algohone/models.json`、`model-usage.json` | [模型 API](panel.md#使用模型-api) 的名称、地址与模型，不含密钥；每月的用量 |
+| `~/.algohone/drafts/` | 模型改动的题目副本，写入或丢弃后删除 |
 | `~/.algohone/proposals/` | agent 提交、还没有[确认](panel.md#确认-agent-的建议)的修改建议，只有当前用户能读取 |
 | `~/.algohone/update.json` | 更新设置 |
 | `~/.algohone/api-tokens.json` | [访问令牌](api.md#访问令牌)的名称、权限、有效期与哈希值，不含令牌本身 |
@@ -139,6 +143,8 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/cache/running/` | 正在运行的面板与任务的登记，更新前用来判断是否需要询问或等待 |
 | `~/.algohone/retest.json`、`benchmark.json` | [重测](checking.md#超时后重测)与[判断超时](checking.md#怎样判断超时)的设置，包括标准环境 |
 | `~/.algohone/panel.json`、`guide.json` | 批量操作与知识点大类的显示位置，同时处理的题数；是否看过[引导](panel.md#引导)，最近一次测速的结果 |
+| `~/.algohone/appearance.json` | 面板中代码的[配色](panel.md#查看题目文件) |
+| `~/.algohone/passwords.json` | 哪些登录与模型 API 记住了密码或密钥；在 Windows 上还保存用 DPAPI 加密后的内容，见[记住密码](panel.md#记住密码) |
 | `~/.algohone/cache/` | checker、interactor、校验程序与加速内核的编译缓存、最近一次检查更新的结果，可以随时删除 |
 | `~/.algohone/templates/`、`presets/`、`presets.json` | [模板预设](presets.md#模板预设)：「我的预设」、其他自建的预设、正在使用哪一套 |
 | `~/.algohone/machines.json` | 添加的[参考环境](checking.md#参考环境) |
@@ -164,6 +170,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `generator/review_problem.py` | 取得题目审查的要求，保存与查看结果 |
 | `generator/presets.py` | 查看模板预设与新题可用的知识点 |
 | `generator/local_judge.py` | 本地评测 |
+| `generator/run_once.py` | 用一份输入运行题目中的一份程序，保存或显示输出 |
 | `generator/verify_solutions.py` | 一键验题 |
 | `generator/blind_batch.py` | 批量盲审：导出多道题的题面，保存报告并汇总 |
 | `generator/batch_check.py` | 对整个题库做校验、验题、对拍与题目检查，也可以重造数据，最后给出汇总表 |

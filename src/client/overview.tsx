@@ -6,7 +6,7 @@
 import type { ReactElement } from 'react'
 
 import type { ProblemEntry, WorkbenchState } from '../api/contract.js'
-import { environmentStatus, environmentTone } from './environments.js'
+import { environmentStatus, environmentTone, isConnected } from './environments.js'
 import { missingFiles, nextStep, problemStatus, progressOf, STEP_LINKS } from './flow.js'
 import type { Step } from './flow.js'
 import { Dot, Ring } from './layout.js'
@@ -55,7 +55,8 @@ export function OverviewTab(props: {
     label: stage.label,
     done: progress.filter((entry) => entry[index]?.done).length,
   }))
-  const agents = state.environments.filter((entry) => entry.scope === 'user')
+  const everyAgent = state.environments.filter((entry) => entry.scope === 'user')
+  const agents = everyAgent.filter(isConnected)
   return (
     <div className="aho-stack">
       {!props.bare && !props.quiet && (state.update?.available || state.update?.restart) ? (
@@ -183,6 +184,7 @@ export function OverviewTab(props: {
             <h2 className="aho-card-title">
               agent 环境{props.bare ? null : <button type="button" className="aho-link" onClick={() => props.onNavigate('environments')}>管理</button>}
             </h2>
+            {agents.length === everyAgent.length ? null : <p className="aho-hint">{agents.length === 0 ? `还没有接入，可以接入 ${everyAgent.length} 种` : `另有 ${everyAgent.length - agents.length} 种可以接入`}</p>}
             <ul className="aho-agents">
               {agents.map((entry) => <li key={entry.agent} title={environmentStatus(entry)}><Dot tone={environmentTone(entry)} />{entry.label}<span className="aho-sr">{environmentStatus(entry)}</span></li>)}
             </ul>

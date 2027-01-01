@@ -38,7 +38,8 @@ If it is not installed globally, use `npx @muyangplus/algohone` instead of `algo
 | `algohone template [<template> [<file>\|none]] [--json]` | View, set, or restore a template of the preset in use: `code`, `editorial`, `statement`, `requirements`, `misleading`, `contest` |
 | `algohone --help`, `algohone --version` | Show usage and version |
 
-Agent names are `claude`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, and `dsh`. Separate several with commas. `all` means all of them except `dsh`.
+Agent names are `claude`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, `antigravity`, `qwen`, `kimi`, `devin`, `cline`, `kiro`, `qoder`, and `dsh`. Separate several with commas. `all` means all of them except `dsh`.
+`devin` and `cline` have no project-level MCP configuration, so they cannot be used with `--project`, and `all` skips them.
 `dsh` is DeepSeek Harness. Its plugin is installed with its own command, so `--project`, `--skill-only`, and `--link` are not supported. See [Installation and updating](installation.md#deepseek-harness).
 
 | Option | Commands | Purpose |
@@ -75,6 +76,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | Tool | Purpose |
 |---|---|
 | `algohone_status` | Root, version, problems and progress, contest plans, and judge connections |
+| `algohone_guide` | Read the problem-setting process and rules, for software without the skill |
 | `algohone_check` | Check whether a problem is complete, whether the statement, configuration, and data agree, whether check results are outdated, and whether another problem in the library has the same English name |
 | `algohone_judge` | Judge locally on every test. Compiles and runs the given source |
 | `algohone_verify` | Verify solutions: run the model, brute-force, and all wrong solutions, compare results and scores with what is expected, and look for counterexamples for wrong solutions that score too high |
@@ -131,6 +133,8 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/scores/` | Individual scores and the name table saved by the multi-contest analysis of 0.7.0 and 0.8.0, including names. The current version neither reads nor deletes it. Delete it yourself if you do not need it |
 | `~/.algohone/backups/` | Online content backed up before updating published problems, never cleaned automatically |
 | `~/.algohone/inbox/`, `inbox.json` | [Instructions sent to agents](panel.md#send-instructions-to-an-agent) from the panel and their results, readable only by the current user and removed seven days after they are done, and whether to ask before sending |
+| `~/.algohone/models.json`, `model-usage.json` | Names, addresses, and models of [model APIs](panel.md#use-a-model-api), without keys; usage of each month |
+| `~/.algohone/drafts/` | Copies of problems changed by a model, deleted after writing or discarding |
 | `~/.algohone/proposals/` | Suggested changes from agents that you have not [confirmed](panel.md#confirm-suggestions-from-an-agent) yet, readable only by the current user |
 | `~/.algohone/update.json` | Update settings |
 | `~/.algohone/api-tokens.json` | Names, permissions, expiry, and hashes of [access tokens](api.md#access-tokens), not the tokens themselves |
@@ -139,6 +143,8 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/cache/running/` | Open panels and running tasks, used before an update to decide whether to ask or wait |
 | `~/.algohone/retest.json`, `benchmark.json` | Settings for [retesting](checking.md#retesting-after-a-timeout) and [timeouts](checking.md#how-timeouts-are-decided), including the standard environment |
 | `~/.algohone/panel.json`, `guide.json` | Where batch operations and topic groups are shown, how many problems run at once; whether the [guide](panel.md#guide) was shown, and the latest speed comparison |
+| `~/.algohone/appearance.json` | [Colors](panel.md#view-problem-files) of code in the panel |
+| `~/.algohone/passwords.json` | Which logins and model APIs have a remembered password or key; on Windows also their contents, encrypted with DPAPI, see [Remember password](panel.md#remember-password) |
 | `~/.algohone/cache/` | Compiled checkers, interactors, validators, and acceleration core, and the latest update check. Can be deleted at any time |
 | `~/.algohone/templates/`, `presets/`, `presets.json` | [Template presets](presets.md#template-presets): "My preset", other presets you created, and which one is in use |
 | `~/.algohone/machines.json` | [Reference machines](checking.md#reference-machine) you added |
@@ -164,6 +170,7 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `generator/review_problem.py` | Get the requirements of a problem review, and save and view results |
 | `generator/presets.py` | View template presets and the topics available for new problems |
 | `generator/local_judge.py` | Judge locally |
+| `generator/run_once.py` | Run one program of a problem on one input, and save or show the output |
 | `generator/verify_solutions.py` | Verify solutions |
 | `generator/blind_batch.py` | Batch blind review: export the statements of many problems, save the reports, and summarize |
 | `generator/batch_check.py` | Validate, verify, stress test, and check a whole library, optionally regenerating data, and print a summary table |

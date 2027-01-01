@@ -72,6 +72,35 @@ test('all 接入全部环境：技能、系统副本与各家格式的 MCP 配�
   assert.equal(copy.stdout.trim(), version, '系统副本应能独立运行')
 })
 
+test('新增的 agent：配置位置、工具时限与范围', posix, (t) => {
+  const { home, run, shared, app } = sandbox(t)
+  const added = 'antigravity,qwen,kimi,devin,cline,kiro,qoder'
+  put(join(home, '.qwen/settings.json'), JSON.stringify({ model: { name: 'mine' }, mcpServers: { other: { command: 'x' } } }))
+  const { code, err } = run('install', '--agent', added)
+  assert.equal(code, 0, err)
+  const plain = { command: 'node', args: [join(app, 'lib/cli.js'), 'mcp'] }
+  const server = (file) => json(join(home, file)).mcpServers.algohone
+  assert.deepEqual(server('.gemini/config/mcp_config.json'), { ...plain, timeoutSeconds: 1860 })
+  assert.deepEqual(server('.qwen/settings.json'), { ...plain, timeout: 1_860_000 })
+  assert.deepEqual(server('.kimi-code/mcp.json'), { ...plain, toolTimeoutMs: 1_860_000 })
+  assert.deepEqual(server('.qoder/settings.json'), { ...plain, timeout: 1_860_000 })
+  for (const file of ['.config/devin/mcp_config.json', '.cline/data/settings/cline_mcp_settings.json', '.kiro/settings/mcp.json']) assert.deepEqual(server(file), plain)
+  for (const path of [shared, ...['.gemini/config', '.kiro', '.qoder'].map((name) => join(home, name, 'skills/algohone'))]) assert.ok(existsSync(join(path, 'SKILL.md')), path)
+  assert.doesNotMatch(run('list').out.split('Antigravity')[1].split('DeepSeek Harness')[0], /未安装|来源不明/)
+  assert.equal(run('uninstall', '--agent', added).code, 0)
+  assert.deepEqual(json(join(home, '.qwen/settings.json')), { model: { name: 'mine' }, mcpServers: { other: { command: 'x' } } })
+  assert.ok(!existsSync(shared) && !existsSync(app))
+
+  const project = join(home, 'work')
+  mkdirSync(project)
+  const refused = run('install', '--agent', 'cline', '--project', project)
+  assert.equal(refused.code, 2)
+  assert.match(refused.err, /Cline 没有项目级的 MCP 配置/)
+  assert.equal(run('install', '--agent', 'all', '--project', project).code, 0)
+  assert.equal(json(join(project, '.agents/mcp_config.json')).mcpServers.algohone.command, 'npx')
+  assert.ok(existsSync(join(project, '.kiro/skills/algohone/SKILL.md')) && !existsSync(join(project, '.cline')))
+})
+
 test('题目命令：进度、检查、评测与打包，--json 供其他程序读取', (t) => {
   const { home, run } = sandbox(t)
   cpSync(DEMO, join(home, 'set/demo'), { recursive: true })
@@ -1811,6 +1840,32 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   assert.deepEqual(rest.filter((kind) => !kind.startsWith('git-')), ['oj-languages-save'])
   assert.deepEqual(snapshot(), before, '预演不能改动任何内容')
 
+  // 字段的类型不对是请求有误，不是执行失败。
+  for (const [name, wrong] of [['generate', { dir: 5 }], ['batch-check', { dirs: 'apple', steps: ['data'] }], ['topic-merge', { from: [topic.id], into: topic.id, retag: [1] }], ['topic-merge', { from: [topic.id], into: topic.id, retag: 'apple' }]]) {
+    assert.equal((await call(name, wrong)).error, 'usage', `${name} ${JSON.stringify(wrong)}`)
+  }
+  // 令牌只用于这个根目录，不能借评测运行别处的程序。
+  put(join(home, 'outside.cpp'), 'int main() {}')
+  for (const name of ['judge', 'stress']) {
+    for (const source of [join(home, 'outside.cpp'), '../../outside.cpp']) assert.equal((await call(name, { dir: 'apple', source })).error, 'scope', `${name} ${source}`)
+  }
+  // 文件再多，预演之后的改动也要发现。
+  const many = join(root, 'apple/data/many')
+  mkdirSync(many, { recursive: true })
+  for (let index = 0; index < 2100; index += 1) writeFileSync(join(many, `${index}.in`), '')
+  const early = (await call('generate', requests.generate)).confirm
+  writeFileSync(join(many, '999.in'), '改了')
+  writeFileSync(join(many, '2099.in'), '改了')
+  assert.equal((await call('generate', { ...requests.generate, confirm: early })).error, 'changed')
+  rmSync(many, { recursive: true })
+
+  // 同时改同一道题，两处改动都要留下。
+  const tagged = (title) => service.act({ kind: 'problems-edit', dirs: ['apple'], add: [title], dryRun: false })
+  const original = readFileSync(join(root, 'apple/spec.json'))
+  await Promise.all(['并行甲', '并行乙', '并行丙'].map(tagged))
+  assert.deepEqual(['并行甲', '并行乙', '并行丙'].filter((tag) => !spec().tags.includes(tag)), [])
+  writeFileSync(join(root, 'apple/spec.json'), original)
+
   const request = requests['problems-edit']
   const code = async () => (await call('problems-edit', request)).confirm
   const first = await code()
@@ -2052,9 +2107,13 @@ test('MCP：列出、检查、评测、打包与比赛计划', async (t) => {
   assert.equal(info.serverInfo.version, version)
   const { result } = await client.send('tools/list')
   assert.deepEqual(result.tools.map((tool) => tool.name).sort(), [
-    'algohone_build', 'algohone_check', 'algohone_contest_build', 'algohone_contest_pick', 'algohone_contest_save', 'algohone_contest_solutions', 'algohone_doctor', 'algohone_generate', 'algohone_import', 'algohone_inbox', 'algohone_inbox_done', 'algohone_judge',
+    'algohone_build', 'algohone_check', 'algohone_contest_build', 'algohone_contest_pick', 'algohone_contest_save', 'algohone_contest_solutions', 'algohone_doctor', 'algohone_generate', 'algohone_guide', 'algohone_import', 'algohone_inbox', 'algohone_inbox_done', 'algohone_judge',
     'algohone_oj_test', 'algohone_preset', 'algohone_propose', 'algohone_review', 'algohone_similar', 'algohone_status', 'algohone_stress', 'algohone_validate', 'algohone_verify',
   ])
+  const guide = await client.call('algohone_guide')
+  assert.ok(!guide.isError && guide.text.includes('# 快速上手'), guide.text.slice(0, 200))
+  assert.equal((await client.call('algohone_guide', { file: 'specs/problem-review.md' })).isError, false)
+  for (const file of ['../../package.json', '/etc/hosts', 'specs', 'generator/local_judge.py', 'specs/none.md']) assert.equal((await client.call('algohone_guide', { file })).isError, true, file)
   const status = JSON.parse((await client.call('algohone_status')).text)
   assert.equal(status.root, root)
   assert.deepEqual(status.problems.map((problem) => problem.dir), ['apple'])
@@ -2197,7 +2256,7 @@ test('独立面板：令牌、Host 与来源校验，以及环境接入', async 
   assert.equal((await hit('/', { headers: { cookie, host: `evil.example:${url.port}` } })).status, 403)
   const state = JSON.parse((await hit('/algohone/api/state', { headers: { cookie } })).text).value
   assert.equal(state.host, 'standalone')
-  assert.equal(state.environments.length, 13)
+  assert.equal(state.environments.length, 25)
   const problem = state.problems.find((entry) => entry.badges.hasProblemMd)
   const statement = (headers) => hit(`/algohone/api/statement?dir=${encodeURIComponent(problem.path)}`, { headers })
   assert.equal((await statement({})).status, 403)

@@ -11,10 +11,10 @@ import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
+import { PACKAGE_LABELS, SERIES, TEMPLATE_LABELS, TIMEOUT_RULES, type AgentId, type BuildTarget, type EnvironmentPart, type EnvironmentScope, type PickGroup, type ReleaseNote, type SeriesId, type TemplateKind, type WorkbenchAction } from './api/contract.js'
 import { ApiTokens, isExpired, isReadScope, SCOPES, type ApiToken, type Scope } from './api/access.js'
 import { API_VERSION, callExternalApi } from './api/external.js'
-import { AGENT_IDS, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
+import { AGENT_IDS, agentsIn, compareVersions, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir, packageVersion } from './api/environments.js'
 import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './api/harness.js'
 import { findPython } from './api/command.js'
 import { nextContestId } from './api/pick.js'
@@ -50,7 +50,8 @@ const HELP = `用法：
   algohone series     [<系列>] [--dry-run] [--json]                查看或选择赛事系列，新题与比赛的默认值按它来
   algohone preset     [use|copy|rename|delete <预设> [<名称>]]     查看、切换或管理模板预设
   algohone template   [<模板> [<文件>|none]]                       查看、设置或恢复正在使用的预设中的模板
-  algohone api        <名称> [--root <目录>]                       供其他程序调用的稳定接口，请求写入标准输入，格式见文档「对外接口」
+  algohone api        <名称> [--root <目录>]                       供其他程序调用的稳定接口，请求写入标准输入，
+                                                                  格式见 https://github.com/muyangplus/algohone/blob/main/docs/api.md
   algohone token      [create|revoke <编号>|log] [--json]          管理对外接口的访问令牌，只能在终端中签发
   algohone mcp        [--root <目录>]                              运行 MCP 服务，由 agent 启动
   algohone install    --agent <名称[,名称]|all> [选项]             接入 agent：安装技能并登记 MCP 服务
@@ -71,8 +72,8 @@ const HELP = `用法：
 模板（algohone template）：${Object.entries(TEMPLATE_LABELS).map(([key, label]) => `${key} ${label}`).join('，')}
 
 agent 名称：
-${AGENT_IDS.map((id) => `  ${id.padEnd(10)}${agentLabel(id)}`).join('\n')}
-  ${HARNESS_ID.padEnd(10)}${HARNESS_LABEL}，用 dsh 命令安装插件，需要联网；all 不包含它
+${AGENT_IDS.map((id) => `  ${id.padEnd(13)}${agentLabel(id)}`).join('\n')}
+  ${HARNESS_ID.padEnd(13)}${HARNESS_LABEL}，用 dsh 命令安装插件，需要联网；all 不包含它
 
 接入选项：
   --project <目录>  只对该项目生效；默认对当前用户的所有项目生效
@@ -119,11 +120,12 @@ interface Selected {
   readonly harness: boolean
 }
 
-function parseAgents(values: readonly string[] | undefined): Selected {
+/** `all` 只包含在这个范围内可以接入的 agent。 */
+function parseAgents(values: readonly string[] | undefined, scope: EnvironmentScope): Selected {
   const ids = (values ?? []).flatMap((value) => value.split(',')).map((id) => id.trim().toLowerCase()).filter((id) => id !== '')
   if (ids.length === 0) throw new UsageError('缺少 --agent，可用 algohone --help 查看名称')
   const harness = ids.includes(HARNESS_ID)
-  if (ids.includes('all')) return { agents: AGENT_IDS, harness }
+  if (ids.includes('all')) return { agents: agentsIn(scope), harness }
   const unknown = ids.find((id) => id !== HARNESS_ID && !(AGENT_IDS as readonly string[]).includes(id))
   if (unknown !== undefined) throw new UsageError(`未知的 agent：${unknown}，可选 ${[...AGENT_IDS, HARNESS_ID].join(' / ')} / all`)
   return { agents: [...new Set(ids.filter((id) => id !== HARNESS_ID))] as AgentId[], harness }
@@ -643,7 +645,7 @@ async function main(argv: string[]): Promise<void> {
     case 'preset': return preset(service(), positionals.slice(1), asJson)
     case 'template': return template(service(), positionals[1], positionals[2], asJson)
     case 'install': {
-      const { agents, harness } = parseAgents(values.agent)
+      const { agents, harness } = parseAgents(values.agent, scope)
       if (harness && (scope === 'project' || values['skill-only'] || values.link)) throw new UsageError(`${HARNESS_LABEL} 只能为当前用户安装完整的插件，不支持 --project、--skill-only 与 --link`)
       if (agents.length > 0) {
         print(manager.install(agents, scope, {
@@ -658,7 +660,7 @@ async function main(argv: string[]): Promise<void> {
       return
     }
     case 'uninstall': {
-      const { agents, harness } = parseAgents(values.agent)
+      const { agents, harness } = parseAgents(values.agent, scope)
       if (harness && scope === 'project') throw new UsageError(`${HARNESS_LABEL} 的插件只有用户级安装，不支持 --project`)
       const options = { dryRun: values['dry-run'] === true }
       if (agents.length > 0) print(manager.uninstall(agents, scope, options))
@@ -674,7 +676,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case 'config': return configure(positionals[1], positionals[2])
     case 'list': {
-      for (const id of AGENT_IDS) {
+      for (const id of agentsIn(scope)) {
         const { label, skill, mcp, panel, native } = manager.entry(id, scope)
         console.log(`${label}${native === undefined ? '' : `（已通过插件或扩展安装 v${native}）`}`)
         console.log(`  技能  ${describe(skill)}  ${skill.path}`)

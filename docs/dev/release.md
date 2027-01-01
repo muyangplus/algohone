@@ -17,6 +17,32 @@
 - [ ] `python tools/docs_en.py` 没有列出落后的英文章节。来不及补时不影响发布。
 - [ ] 版本号一致，并且更新日志与[版本记录](../../version-records/README.md)已更新。
 - [ ] 更新日志如实写明没有验证的部分。
+- [ ] 发布正式版时，[说明文档与素材](#更新说明文档与素材)已更新。
+
+## 更新说明文档与素材
+
+每次发布正式版都要做，不需要再次询问。前三步在发布前完成，提交 PR 合并到 `dev`；后两步在发布后完成。
+
+1. 对照这次的更新日志核对说明文档，包括首页的功能介绍与英文章节，再运行 `python tools/ci_quality.py` 与 `python tools/docs_en.py`。
+2. 重新截图。界面没有变化的图片会保持原样。有新功能值得介绍时，在 `tools/screenshots.mjs` 的 `SCREENS` 与
+   [截图说明](../images/README.md)的表格中各加一项。
+
+   ```bash
+   npm run build:all
+   node tools/screenshots.mjs           # 截图放在 dist/screenshots，逐张检查
+   node tools/screenshots.mjs --apply   # 放入 docs/images，更新图注中的版本
+   ```
+
+3. `package.json`、`.claude-plugin/` 中的两个文件与 `gemini-extension.json` 的 `description` 与首页的功能介绍一致。
+4. 核对 GitHub 仓库的 About：描述与 `package.json` 的 `description` 相同，标签符合现有功能，最多 20 个。
+   需要仓库管理员登录的 `gh`，云端会话没有这个权限：
+
+   ```bash
+   gh repo view muyangplus/algohone --json description,repositoryTopics,homepageUrl
+   gh repo edit muyangplus/algohone --description "<描述>" --add-topic <标签> --remove-topic <标签>
+   ```
+
+5. 整理素材，交给项目主页更新。素材包括图标、截图的地址与说明，由 `node tools/screenshots.mjs --list` 列出，再加上功能介绍与版本号。
 
 ## 发布测试版
 
@@ -41,6 +67,7 @@ gh workflow run release.yml --ref dev -f channel=beta
 4. 确认 npm 正式版、GitHub Release 与标签 `v<版本>` 已生成，并且 Release 带有 `algohone-update.tgz` 与 `algohone-<版本>.tgz` 两个附件，
    说明是该版本的更新日志。npm 发布后通常要几分钟才能查到新版本。
 5. 在 `dev` 的 [VERSION.md](../../version-records/VERSION.md) 中更新最近一次发布，并把该版本的状态改为已发布。
+6. 完成[说明文档与素材](#更新说明文档与素材)的后两步。
 
 标签已经存在时，流程会拒绝再次发布同一个版本。
 

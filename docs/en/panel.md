@@ -19,6 +19,13 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
 
 ## Tabs
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/overview-dark.png">
+  <img src="../images/overview-light.png" alt="Overview with progress, next steps, contests, and judge connections">
+</picture>
+
+The Overview tab (总览, 0.11.0).
+
 | Tab | Purpose |
 |---|---|
 | Overview (总览) | Overall progress, problems that need attention, and the status of contests, judge connections, and agent environments |
@@ -27,7 +34,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
 | Contests (比赛) | Save contest plans, [pick problems by criteria](contests.md#pick-problems-by-criteria), build deliverables, export editorials, create contests, and run the [post-contest analysis](contests.md#post-contest-analysis) |
 | Templates (模板) | Switch, copy, and edit [template presets](presets.md), and manage topics, their groups, and difficulty |
 | Versions (版本) | [Save problem versions](#save-problem-versions) with git and push them to a remote repository |
-| Environments (环境) | Connect the skill and MCP server to each agent, install the plugin for DeepSeek Harness, or update and uninstall them, and check the compilers on your computer |
+| Environments (环境) | Connect the skill and MCP server to each agent, install the plugin for DeepSeek Harness, or update and uninstall them, add [model APIs](#use-a-model-api), and check the compilers on your computer |
 | Updates (更新) | Check for and install new versions, read the changelog, and set automatic updates, the source, and the mirror |
 | Help (帮助) | [Restart the guide](#guide), requirements, and which command each button corresponds to |
 
@@ -55,12 +62,13 @@ If you already have problems, contests, or judge connections, the guide does not
 Each row of the problem list shows the English name, Chinese title, difficulty, and topics of a problem. The title comes from `title` in `spec.json`. Topics that do not fit are shown as a number such as `+2`. Hover over it to see their names.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/beta-problems-dark.png">
-  <img src="../images/beta-problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/problems-dark.png">
+  <img src="../images/problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
 </picture>
 
-Problem list and details (0.8.0).
+Problem list and details (0.11.0).
 
+- Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
 - Click Filter (筛选) to show difficulty levels and topic groups, each with its number of problems. After you choose a group, you can choose topics in it.
 - If the open problem does not match, it stays on the right with a notice above it. Click Show all problems (显示全部题目) to clear all conditions.
@@ -72,11 +80,11 @@ Problem list and details (0.8.0).
 In the Problems (题目) tab, click New problem (新建题目), fill in the form, and click New problem (新建题目) in the form. This step does not use AI.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/beta-new-problem-dark.png">
-  <img src="../images/beta-new-problem-light.png" alt="Form for creating a problem">
+  <source media="(prefers-color-scheme: dark)" srcset="../images/new-problem-dark.png">
+  <img src="../images/new-problem-light.png" alt="Form for creating a problem">
 </picture>
 
-Creating a problem (0.8.0).
+Creating a problem (0.11.0).
 
 - The directory is relative to the workspace root and ends with the English name, for example `graph/last-metro`. Missing parent directories are created, up to four levels. An existing directory is never overwritten.
   The form warns about repeated names as you type. The same directory cannot be used. A name that a problem in another directory already has is allowed, but the two problems cannot be in the same contest.
@@ -108,6 +116,7 @@ The panel can put instructions, such as completing files or reviewing a problem,
 - If several agents are receiving, choose one in the confirmation window. With the confirmation off, DeepSeek Harness uses the most recent conversation, and otherwise the first agent to fetch the instruction gets it.
 - Instructions are kept on this computer in `~/.algohone/inbox/`, not in the problem directory, and are removed seven days after they are done.
 - If you cannot send, use Copy prompt (复制提示词) next to it and paste the text into the conversation.
+- Without an agent, you can send to a [model API](#use-a-model-api).
 
 ### What you can hand to an agent
 
@@ -124,6 +133,41 @@ The panel can put instructions, such as completing files or reviewing a problem,
 | Post-contest analysis | It found something | Suggests changes to the problems. Only the findings are sent, without names or scores of contestants |
 
 Except for completing missing files and drafting the search text, every instruction asks the agent to list the planned changes first and to wait for your approval in the conversation.
+
+### Use a model API
+
+Without any agent, you can enter your own model API and let the model write problems, change them, and write editorials. The provider charges you for the usage.
+
+1. Click Add model API (添加模型 API) in the Environments tab (环境), choose a provider, enter the API key and the model, then click Save and test (保存并测试).
+2. Use the same buttons as for sending to an agent, and choose the model as the receiver.
+3. Progress and usage are shown in the list of instructions in the Overview tab. You can stop it at any time.
+4. When it is done, click Review changes (核对改动), read the differences of each file, tick the ones you want, and write them to the problem.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/model-api-dark.png">
+  <img src="../images/model-api-light.png" alt="Reviewing the changes of a model: the changed file with its differences, and the results of the checks below">
+</picture>
+
+Reviewing an editorial written by a model (0.11.0). The model in the picture is simulated.
+
+| Provider | Notes |
+|---|---|
+| DeepSeek, Kimi, Zhipu (智谱) | Only the key is needed |
+| Qwen (通义千问) | The key must belong to the same region as the address |
+| OpenAI | Newer models cannot reason while using tools through this interface, so results may be worse than in Codex |
+| Gemini | In mainland China a proxy is needed. Set it in the Updates tab (更新) |
+| Ollama | Runs on this computer without a key. The model must support tool calls, with a context length of at least 64,000 |
+| Other (其他) | Compatible with the OpenAI Chat Completions interface, with tool calls. Except on this computer, the address must start with `https://` |
+
+What the model can and cannot do:
+
+- Sending passes the statement, programs, and other files of the problem, and the writing rules, to the provider. Do not use it for problems that must stay private.
+- The model works on copies of the problems. It can only read and write files of these problems and run checks, judging, verification, stress tests, and data generation. It cannot run other commands or publish problems.
+- Programs it writes are compiled and run on this computer without isolation.
+- The problem does not change before you confirm. Files that you edited after the model started cannot be written, so copy the parts you need yourself. Changes that did not pass the checks can still be written if you decide so.
+- Each instruction makes at most 200 requests and uses at most 20 million tokens. Beyond that it stops, and what was finished can still be reviewed. Three run at once and the others wait.
+- Keys are kept like [remembered passwords](#remember-password): encrypted by the operating system if you tick the box, otherwise only in memory. After changing the website of the address, enter the key again.
+- Closing the panel stops running instructions.
 
 ### Confirm suggestions from an agent
 
@@ -171,6 +215,13 @@ The buttons next to the title are always available: [check the problem](checking
 
 Tick the boxes in front of the titles in the Problems (题目) list, and a bar with operations appears at the bottom. Hold Shift and click to select a range. Select all (全选) only selects the problems that match the current filter.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/batch-dark.png">
+  <img src="../images/batch-light.png" alt="Three problems selected in the list, with the batch bar at the bottom">
+</picture>
+
+The batch bar after selecting problems (0.11.0).
+
 | Operation | Description |
 |---|---|
 | Check (检查) | Validate data, verify solutions, stress test, and check problems. You can choose only some of these. It is the same as [batch checking](checking.md#batch-checking) on the command line |
@@ -181,7 +232,7 @@ Tick the boxes in front of the titles in the Problems (题目) list, and a bar w
 | More (更多) | Save versions, regenerate data, and choose where batch operations are shown |
 
 - Under More (更多) you can show batch operations on the right instead. Both layouts offer the same operations, and the panel remembers your choice.
-- Batch checking and regenerating data use all processor cores by default. To keep using the computer meanwhile, choose a smaller number in 「最多同时处理」 (problems at once). Solutions are always verified one problem at a time, so that is not affected.
+- Batch checking and regenerating data use all processor cores by default. To keep using the computer meanwhile, choose a smaller number in 「最多同时处理」 (problems at once). Solutions are always verified one problem at a time, and the number only limits the [tests of a brute-force solution that run at the same time](checking.md#tests-run-at-the-same-time).
 - A batch runs in the background, one problem after another, and only one batch runs at a time. You can switch to other tabs or stop it at any time. Finished results are kept.
 - When a problem fails, the batch goes on with the next one, and at the end the failed problems are listed first with the reasons. Publishing stops after three failures in a row.
 - Regenerating data rewrites `data/`, and updating overwrites online problems. Both list the problems first and only run after you confirm. Problems cannot be deleted in batches.
@@ -265,7 +316,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
   <img src="../images/publish-preview-light.png" alt="Publish step of a problem, with a dry run, publishing, and package export">
 </picture>
 
-Publishing a problem (0.7.0) with an example connection.
+Publishing a problem (0.11.0) with an example connection.
 
 Write a Hydro domain other than the default in the address, for example `https://hydro.example.com/d/<domain>`.
 

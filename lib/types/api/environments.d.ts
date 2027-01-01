@@ -12,6 +12,8 @@ export declare class EnvironmentError extends Error {
     constructor(message: string);
 }
 export declare const AGENT_IDS: readonly AgentId[];
+/** 可以在这个范围内接入的 agent。 */
+export declare function agentsIn(scope: EnvironmentScope): readonly AgentId[];
 /** agent 的显示名。 */
 export declare function agentLabel(id: AgentId): string;
 export interface EnvironmentManagerOptions {

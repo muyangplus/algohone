@@ -19,7 +19,7 @@ import type {
   GitDiff,
   GitState,
   GitVersion,
-  InboxState,
+  InboxState, ModelDraft,
   PanelUpdate,
   PresetDetail,
   ProblemFiles,
@@ -201,6 +201,11 @@ export function fetchPublishJob(): Promise<ApiResult<PublishJob | null>> {
 /** Read the instructions sent to agents and who is waiting for one. */
 export function fetchInbox(): Promise<ApiResult<InboxState>> {
   return request<InboxState>('/inbox', { method: 'GET' }, STATE_TIMEOUT_MS)
+}
+
+/** Read what a model changed for one instruction. */
+export function fetchDraft(id: string): Promise<ApiResult<ModelDraft>> {
+  return request<ModelDraft>(`/draft?id=${encodeURIComponent(id)}`, { method: 'GET' }, STATE_TIMEOUT_MS)
 }
 
 /** Read the running or most recent operation on many problems. */

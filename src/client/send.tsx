@@ -3,15 +3,20 @@
  * confirmation, and what became of the instruction. The conversation itself,
  * with its answers and permission prompts, stays in the agent.
  *
+ * A model that the panel calls itself works on copies, so its changes are
+ * confirmed here as well, see `drafts.tsx`.
+ *
  * @module @muyangplus/algohone/client/send
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { InboxItem, InboxState, PanelHost, WorkbenchAction, WorkbenchState } from '../api/contract.js'
+import { MODEL_PROBLEMS, needsKey } from '../api/contract.js'
+import type { InboxItem, InboxState, ModelEntry, ModelUsage, PanelHost, WorkbenchAction, WorkbenchState } from '../api/contract.js'
 import { fetchInbox, runAction } from './api.js'
 import { conversationsOf, sendToConversation } from './conversations.js'
 import type { Conversation } from './conversations.js'
+import { DraftDialog } from './drafts.js'
 import { SendIcon, TerminalIcon } from './icons.js'
 import { Dot } from './layout.js'
 import type { Tone } from './layout.js'
@@ -31,10 +36,17 @@ export interface Instruction {
   readonly text: string
   /** Name of the problem it belongs to. */
   readonly about?: string
+  /** Names of the problems it concerns; `about` when omitted. Models cannot do the ones without any. */
+  readonly problems?: readonly string[]
 }
 
-/** Where an instruction can go: a conversation of the host, or an agent that waits for one. */
-type Target = { readonly key: string; readonly label: string } & ({ readonly conversation: Conversation } | { readonly agent: string })
+const problemsOf = ({ about, problems }: Instruction): readonly string[] => problems ?? (about === undefined ? [] : [about])
+
+/** Whether a model can be used, as far as is known without asking it. */
+export const isUsable = (model: ModelEntry): boolean => model.key !== 'none' || !needsKey(model.provider)
+
+/** Where an instruction can go: a conversation of the host, an agent that waits for one, or a model. */
+type Target = { readonly key: string; readonly label: string } & ({ readonly conversation: Conversation } | { readonly agent: string } | { readonly model: ModelEntry })
 
 interface Sender {
   readonly host: PanelHost
@@ -43,17 +55,25 @@ interface Sender {
   readonly error: string | null
   /** Asks first, unless the user turned that off. */
   readonly send: (instruction: Instruction) => void
-  readonly change: (action: Extract<WorkbenchAction, { kind: 'inbox-send' | 'inbox-remove' | 'inbox-confirm' }>) => Promise<void>
+  readonly change: (action: Extract<WorkbenchAction, { kind: 'inbox-send' | 'inbox-remove' | 'inbox-confirm' | 'model-stop' | 'draft-apply' | 'draft-dismiss' }>) => Promise<string | null>
+  /** Some model can take an instruction. */
+  readonly hasModel: boolean
+  /** Show what a model changed. */
+  readonly review: (item: InboxItem) => void
 }
 
 const SenderContext = createContext<Sender | null>(null)
 
-function targetsOf(root: string, inbox: InboxState): Target[] {
+function targetsOf(root: string, inbox: InboxState, models: readonly ModelEntry[], instruction: Instruction): Target[] {
+  const count = problemsOf(instruction).length
   return [
     ...conversationsOf(root).map((conversation) => ({ key: `conversation:${conversation.id}`, label: `对话「${conversation.title}」`, conversation })),
     ...inbox.listeners.map((agent) => ({ key: `agent:${agent}`, label: agent, agent })),
+    ...(count === 0 || count > MODEL_PROBLEMS ? [] : models.filter(isUsable).map((model) => ({ key: `model:${model.id}`, label: `模型 API：${model.name}（${model.model}）`, model }))),
   ]
 }
+
+const NO_MODELS: readonly ModelEntry[] = []
 
 /** Holds the instructions of the workbench and shows the confirmation. */
 export function SendProvider(props: {
@@ -65,6 +85,8 @@ export function SendProvider(props: {
   const { state, onFinished } = props
   const [inbox, setInbox] = useState<InboxState>({ confirm: true, listeners: [], items: [] })
   const [pending, setPending] = useState<Instruction | null>(null)
+  const [reviewed, review] = useState<InboxItem | null>(null)
+  const models = state?.models ?? NO_MODELS
   const [error, setError] = useState<string | null>(null)
   const root = state?.root ?? ''
   const host = state?.host ?? 'standalone'
@@ -97,12 +119,19 @@ export function SendProvider(props: {
 
   const change = useCallback<Sender['change']>(async (action) => {
     const result = await runAction(action)
-    if (result.ok && result.value.inbox !== undefined) accept(result.value.inbox)
-    setError(result.ok ? result.value.ok ? null : result.value.message : result.error)
+    const inbox = result.ok ? result.value.inbox ?? result.value.state?.inbox : undefined
+    if (inbox !== undefined) accept(inbox)
+    const failure = result.ok ? result.value.ok ? null : result.value.message : result.error
+    setError(failure)
+    return failure
   }, [accept])
 
-  const deliver = useCallback(async (instruction: Instruction, target: Target | undefined): Promise<void> => {
-    if (target === undefined || 'agent' in target) return change({ kind: 'inbox-send', ...instruction, ...(target === undefined ? {} : { to: target.agent }) })
+  const deliver = useCallback(async (given: Instruction, target: Target | undefined): Promise<void> => {
+    const instruction = { ...given, problems: problemsOf(given) }
+    if (target === undefined || !('conversation' in target)) {
+      await change({ kind: 'inbox-send', ...instruction, ...(target === undefined ? {} : 'agent' in target ? { to: target.agent } : { model: target.model.id }) })
+      return
+    }
     const result = await runAction({ kind: 'inbox-send', ...instruction, to: 'DeepSeek Harness', direct: true })
     const sent = result.ok ? result.value : undefined
     if (sent?.delivery === undefined || sent.id === undefined) return setError(result.ok ? result.value.message : result.error)
@@ -118,27 +147,29 @@ export function SendProvider(props: {
 
   const { confirm } = inbox
   const send = useCallback((instruction: Instruction): void => {
-    if (confirm) {
+    const targets = targetsOf(root, inbox, models, instruction)
+    // A model costs money, so it is never used without asking.
+    if (confirm || targets[0] !== undefined && 'model' in targets[0]) {
       setPending(instruction)
       return
     }
     // With several agents waiting, the first one that asks gets it.
-    const targets = targetsOf(root, inbox)
     void deliver(instruction, targets.find((target) => 'conversation' in target))
-  }, [confirm, inbox, root, deliver])
+  }, [confirm, inbox, root, models, deliver])
 
-  const sender = useMemo<Sender>(() => ({ host, root, inbox, error, send, change }), [host, root, inbox, error, send, change])
+  const sender = useMemo<Sender>(() => ({ host, root, inbox, error, send, change, review, hasModel: models.some(isUsable) }), [host, root, inbox, error, send, change, models])
   return (
     <SenderContext.Provider value={sender}>
       {props.children}
+      {reviewed === null ? null : <DraftDialog item={reviewed} change={change} onWritten={onFinished} onClose={() => review(null)} />}
       {pending === null ? null : (
         <SendDialog
           instruction={pending}
-          targets={targetsOf(root, inbox)}
+          targets={targetsOf(root, inbox, models, pending)}
           onClose={() => setPending(null)}
           onSend={(target, always) => {
             setPending(null)
-            void (always ? change({ kind: 'inbox-confirm', confirm: false }) : Promise.resolve()).then(() => deliver(pending, target))
+            void (always ? change({ kind: 'inbox-confirm', confirm: false }) : Promise.resolve(null)).then(() => deliver(pending, target))
           }}
         />
       )}
@@ -168,6 +199,7 @@ function SendDialog(props: {
   readonly onClose: () => void
 }): ReactElement {
   const { instruction, targets } = props
+  const count = problemsOf(instruction).length
   const dialog = useRef<HTMLDialogElement>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [always, setAlways] = useState(false)
@@ -176,7 +208,7 @@ function SendDialog(props: {
   const target = targets.find((entry) => entry.key === chosen) ?? targets[0]
   return (
     <dialog ref={dialog} className="aho-dialog" aria-labelledby="aho-send-title" onClose={props.onClose}>
-      <h2 id="aho-send-title">发送给 agent</h2>
+      <h2 id="aho-send-title">{targets.some((entry) => 'model' in entry) ? '发送给 agent 或模型' : '发送给 agent'}</h2>
       <p className="aho-hint">{instruction.label}</p>
       {/* Focusable, so that a long instruction can be scrolled with the keyboard. */}
       <div className="aho-instruction" tabIndex={0} role="group" aria-label="指令全文">{instruction.text}</div>
@@ -188,16 +220,22 @@ function SendDialog(props: {
           </select>
         </label>
       )}
-      <p className="aho-hint">回复和权限确认都在 agent 的对话里，面板只显示状态。</p>
+      {target !== undefined && 'model' in target ? (
+        <p className="aho-hint">
+          会把{count === 1 ? '这道题' : `这 ${count} 道题`}的题面、程序等文件与出题规范发给 {new URL(target.model.base).host}，费用由它收取。模型在题目的副本里工作，会在这台电脑上编译和运行它写的程序；完成后由你核对改动，确认了才写入题目。
+        </p>
+      ) : <p className="aho-hint">回复和权限确认都在 agent 的对话里，面板只显示状态。</p>}
       {copied === false ? <p className="aho-warn" role="status">浏览器不允许自动复制，请选中上面的文字复制。</p> : null}
-      <label className="aho-check">
-        <input type="checkbox" checked={always} onChange={(event) => setAlways(event.target.checked)} />
-        以后跳过确认，直接发送
-      </label>
+      {target !== undefined && 'model' in target ? null : (
+        <label className="aho-check">
+          <input type="checkbox" checked={always} onChange={(event) => setAlways(event.target.checked)} />
+          以后跳过确认，直接发送
+        </label>
+      )}
       <div className="aho-form-actions">
         <button type="button" className="aho-btn ghost" onClick={() => dialog.current?.close()}>取消</button>
         <button type="button" className="aho-btn" onClick={() => void copyText(instruction.text).then(setCopied)}><TerminalIcon size={13} />{copied === true ? '已复制' : '只复制'}</button>
-        <button type="button" className="aho-btn primary" autoFocus onClick={() => props.onSend(target, always)}><SendIcon size={13} />发送</button>
+        <button type="button" className="aho-btn primary" autoFocus onClick={() => props.onSend(target, always && !(target !== undefined && 'model' in target))}><SendIcon size={13} />发送</button>
       </div>
     </dialog>
   )
@@ -210,7 +248,7 @@ export function SendPrompt(props: Instruction & {
   readonly primary?: boolean
   readonly disabled?: boolean
 }): ReactElement {
-  const { label, text, about, disabled } = props
+  const { label, text, about, problems, disabled } = props
   const { send } = useSender()
   // The text that was copied, so that the button changes back once the instruction does.
   const [copied, setCopied] = useState<{ readonly text: string; readonly ok: boolean } | null>(null)
@@ -218,7 +256,7 @@ export function SendPrompt(props: Instruction & {
   return (
     <>
       <span className="aho-send">
-        <button type="button" className={props.primary === true ? 'aho-btn primary' : 'aho-btn'} title={text} disabled={disabled} onClick={() => send({ label, text, ...(about === undefined ? {} : { about }) })}>
+        <button type="button" className={props.primary === true ? 'aho-btn primary' : 'aho-btn'} title={text} disabled={disabled} onClick={() => send({ label, text, ...(about === undefined ? {} : { about }), ...(problems === undefined ? {} : { problems }) })}>
           <SendIcon size={13} />{props.action ?? '发送给 agent'}
         </button>
         <button type="button" className="aho-btn" title={text} disabled={disabled} onClick={() => void copyText(text).then((ok) => setCopied({ text, ok }))}>
@@ -230,17 +268,26 @@ export function SendPrompt(props: Instruction & {
   )
 }
 
+/** Tokens in the unit people read them in. */
+export function usageText({ input, output }: ModelUsage): string {
+  const short = (count: number): string => (count < 10_000 ? String(count) : `${Number((count / 10_000).toFixed(count < 1_000_000 ? 1 : 0))} 万`)
+  return `输入 ${short(input)}、输出 ${short(output)} token`
+}
+
 const TONES: Readonly<Record<InboxItem['status'], Tone>> = { waiting: 'off', running: 'warn', done: 'ok', failed: 'warn' }
 
-function statusText({ status, agent }: InboxItem): string {
+function statusText({ status, agent, run }: InboxItem): string {
   if (status === 'waiting') return agent === undefined ? '待取走' : `等 ${agent} 取走`
   const who = agent ?? 'agent'
+  if (run !== undefined && status === 'running') return `${who}：${run.step || '进行中'}`
   return status === 'running' ? `${who} 进行中` : status === 'done' ? `${who} 已完成` : `${who} 没有完成`
 }
 
 function InboxRow(props: { readonly item: InboxItem }): ReactElement {
   const { item } = props
-  const { change, send } = useSender()
+  const { change, send, review } = useSender()
+  const { run } = item
+  const busy = item.status === 'running'
   return (
     <li className="aho-inbox-item">
       <div className="aho-row">
@@ -248,20 +295,23 @@ function InboxRow(props: { readonly item: InboxItem }): ReactElement {
         <strong title={item.text}>{item.label}</strong>
         <span className="aho-hint" role="status">{statusText(item)}，{formatTime(item.finishedAt ?? item.sentAt)}</span>
         <span className="aho-inbox-actions">
-          {item.status === 'failed' || item.status === 'running' ? (
-            <button type="button" className="aho-link" onClick={() => send({ label: item.label, text: item.text, ...(item.about === undefined ? {} : { about: item.about }) })}>再次发送</button>
+          {run !== undefined && !busy && run.changes > 0 ? <button type="button" className="aho-btn small primary" onClick={() => review(item)}>核对 {run.changes} 个文件</button> : null}
+          {run !== undefined && busy ? <button type="button" className="aho-link" title="已经改好的部分会留下，可以核对" onClick={() => void change({ kind: 'model-stop', id: item.id })}>停止</button> : null}
+          {item.status === 'failed' || busy && run === undefined ? (
+            <button type="button" className="aho-link" onClick={() => send({ label: item.label, text: item.text, ...(item.about === undefined ? {} : { about: item.about }), ...(item.problems === undefined ? {} : { problems: item.problems }) })}>再次发送</button>
           ) : null}
-          <button
+          {run !== undefined && (busy || run.changes > 0) ? null : <button
             type="button"
             className="aho-link"
             title={item.status === 'running' ? '只移除这里的记录，不会让 agent 停下' : undefined}
             onClick={() => void change({ kind: 'inbox-remove', id: item.id })}
           >
             {item.status === 'waiting' ? '撤回' : '移除'}
-          </button>
+          </button>}
         </span>
       </div>
       {item.summary === undefined ? null : <p className="aho-inbox-summary">{item.summary}</p>}
+      {run === undefined || run.input + run.output === 0 ? null : <p className="aho-inbox-summary">{usageText(run)}</p>}
     </li>
   )
 }
@@ -285,12 +335,12 @@ const LISTED = 5
 
 /** Overview card: who is listening, the latest instructions, and the setting. */
 export function InboxCard(): ReactElement {
-  const { inbox, error, change } = useSender()
+  const { inbox, error, change, hasModel } = useSender()
   return (
     <section className="aho-card">
-      <h2 className="aho-card-title">发给 agent 的指令</h2>
+      <h2 className="aho-card-title">{hasModel ? '发给 agent 与模型的指令' : '发给 agent 的指令'}</h2>
       {error === null ? null : <p className="aho-form-error" role="alert">{error}</p>}
-      {inbox.listeners.length > 0 ? <p><Dot tone="ok" /> {inbox.listeners.join('、')} 正在接收</p> : <StartHint />}
+      {inbox.listeners.length > 0 ? <p><Dot tone="ok" /> {inbox.listeners.join('、')} 正在接收</p> : hasModel ? <p className="aho-hint">没有 agent 在接收，指令可以交给模型 API。</p> : <StartHint />}
       {inbox.items.length === 0 ? null : <ul className="aho-inbox">{inbox.items.slice(0, LISTED).map((item) => <InboxRow key={item.id} item={item} />)}</ul>}
       <label className="aho-check">
         <input type="checkbox" checked={inbox.confirm} onChange={(event) => void change({ kind: 'inbox-confirm', confirm: event.target.checked })} />

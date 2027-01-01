@@ -1,6 +1,6 @@
 {
   "name": "@muyangplus/algohone",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "算砚 AlgoHone：算法竞赛出题工作台。和 AI agent 一起出题、验题、组卷，打包并发布到 Hydro、HOJ、DOMjudge 等 OJ。",
   "license": "Apache-2.0",
   "type": "module",
@@ -135,7 +135,7 @@
     "check": "node scripts/check.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "verify": "node scripts/verify_plugin.mjs",
-    "test:system": "node --test scripts/test_system.mjs scripts/test_publish.mjs scripts/test_update.mjs scripts/test_rename.mjs scripts/test_analysis.mjs scripts/test_git.mjs scripts/test_batch.mjs",
+    "test:system": "node --test scripts/test_system.mjs scripts/test_publish.mjs scripts/test_update.mjs scripts/test_rename.mjs scripts/test_analysis.mjs scripts/test_git.mjs scripts/test_batch.mjs scripts/test_models.mjs",
     "verify:boot": "node scripts/verify_boot.mjs"
   }
 }

@@ -1,4 +1,6 @@
-<p align="center"><img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标"></p>
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标">
 
 # 算砚 AlgoHone
 
@@ -14,6 +16,8 @@
 
 **简体中文** | [English](docs/en/README.md)
 
+</div>
+
 算砚 AlgoHone，算法竞赛出题工作台：帮助你和 AI agent 一起完成从选知识点到发布题目的整个出题流程。
 
 - **出题**：锁定知识点，设计测试点与分数表，编写题面、标程、数据与题解。
@@ -22,17 +26,19 @@
 - **打包**：生成 Hydro、HOJ、[算衡 AlgoGauge](https://github.com/muyangplus/algogauge)（原名 SyncOJ）、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 的题目包。
 - **发布**：把题目发布到你自己的 Hydro、HOJ、算衡、DOMjudge、QDUOJ 或 UOJ。除算衡外，还可以核对并更新线上的题目、创建比赛。
 - **办比赛**：按难度与知识点组卷，生成整卷 PDF、样例包与 Lemon 数据，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛，分析比赛的成绩。
-- **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent，用模板预设统一出题习惯，用 git 保存每道题的版本。
+- **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent 或自己的模型 API，用模板预设统一出题习惯，用 git 保存每道题的版本。
+- **对接**：本机的其他程序可以通过[对外接口](docs/api.md)选题、发布题目与创建比赛，用访问令牌限定权限，也可以把面板嵌入自己的页面。
 
-可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot 与 OpenCode，
-也可以脱离 agent，单独使用管理面板或命令行脚本。
+可用于 DeepSeek Harness、Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、OpenCode、
+Antigravity、Qwen Code、Kimi Code、Devin Desktop、Cline、Kiro、Qoder CLI 与其他支持 MCP 的软件，
+也可以不装 agent，在面板中填写兼容 OpenAI 接口的[模型 API](docs/panel.md#使用模型-api)，或单独使用管理面板与命令行脚本。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/verify-counterexample-dark.png">
   <img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/verify-counterexample-light.png" alt="一键验题的结果：一份错误解法得了满分，并列出找到的反例">
 </picture>
 
-一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.7.0，图中是示例题。
+一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.11.0，图中是示例题。
 
 ## 快速开始
 
@@ -44,6 +50,7 @@
 | Claude Code | `/plugin marketplace add muyangplus/algohone`，再 `/plugin install algohone@algohone` |
 | Gemini CLI | `gemini extensions install https://github.com/muyangplus/algohone` |
 | Codex、Cursor、GitHub Copilot、OpenCode | `npx @muyangplus/algohone install --agent codex`，把 `codex` 换成 `cursor`、`copilot` 或 `opencode` |
+| 其他 agent | 见[安装与更新](docs/installation.md#各环境提供的功能) |
 
 **2. 出题**，在存放题目的目录里打开 agent 会话，直接描述需求：
 
@@ -96,7 +103,7 @@ npx @muyangplus/algohone panel
 - 算衡可以用访问令牌在面板内发布，需要算衡 0.7.0 或更高版本；更早的版本请在它的后台导入题目包。
 - DOMjudge、QDUOJ 与 UOJ 社区版可以在面板内发布、核对、更新题目与创建比赛，不能读取成绩，也只在本地搭建的实例上验证过。
 - HUSTOJ、洛谷与 DMOJ 只生成题目包，需要自己导入。HUSTOJ 与洛谷没有在真实实例上验收。
-- Cursor、Windows 与 macOS 没有实测。
+- Cursor、Antigravity、Devin、Cline、Kiro、Windows 与 macOS 没有实测，模型 API 只用模拟的服务测过。
 
 各 OJ 验证过的版本见[验证情况](docs/publishing.md#验证情况)。首次发布到正式站点前，请先用一道对选手隐藏的题目试验，并到网页上核对。
 

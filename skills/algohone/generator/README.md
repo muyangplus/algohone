@@ -21,6 +21,9 @@ python generator/verify_oj_package.py P01-luogu.zip --target luogu
 # 本地评测（C++ 按 spec.json 的 compile.cpp 编译，其他语言见 languages.py），不写 --source 时评测标程
 python generator/local_judge.py examples/demo
 
+# 用一份输入运行一份程序，不写 --source 时运行标程，不写 --output 时显示输出
+python generator/run_once.py examples/demo --input sample/1.in
+
 # 一键验题：运行标程、暴力解法与全部错误解法，核对 spec.json 中的预期结果
 python generator/verify_solutions.py examples/demo
 
@@ -301,7 +304,8 @@ python generator/batch_check.py <题目目录> <题目目录> --steps stress --r
 ```
 
 - 步骤总是按 `data`、`validate`、`verify`、`stress`、`check` 的次序，一步做完全部题目再做下一步。`data` 会改写 `data/`，不在默认的步骤中。
-- `--jobs` 是最多同时处理的题数。验题要测用时，总是逐题进行，期间不运行别的检查。
+- `--jobs` 是最多同时处理的题数。验题要测用时，总是逐题进行，期间不运行别的检查；
+  它只限制同时编译几份程序，以及允许超时的暴力解法同时运行几个测试点。
 - 每做完一题就保存。中断后再运行同一条命令，已经通过、之后没有改动的跳过，没有通过的重做；`--rerun` 全部重做。
 - `--failed` 只重跑上次没有通过、无法运行或待复测的，上次通过的一律沿用，更新工具后也不重做；之后改动过的在表中注明，不算“全部通过”。
 - 验题时有不该超时的解法超时，做完后在汇总中列出。`--on-timeout wide` 或 `accept` 对它们一起选择，与 `--steps verify --failed` 一起用时只处理没有通过的。
@@ -325,7 +329,9 @@ python generator/verify_solutions.py examples/demo --stress-seconds 60  # 每份
 - 得分过高的错误解法在最后单独列出。思路或细节有错的，自动拿它与标程对拍，反例存入 `stress/`；太慢的做法答案正确，不对拍。
 - 交互题会试一次选手程序立即退出，interactor 崩溃、5 秒内没有结束、判为通过或报告 `_fail` 时算失败。
 - 填写了 `answer` 时核对[答案上界](#答案上界answer_boundpy)，没有通过时算失败。
-- `--jobs` 限制编译与对拍的线程数。评测总是逐份进行，不受影响。
+- 允许超时、也没有写预期得分的暴力解法，出现超时以后几个测试点同时运行，结论与逐点运行时相同。其余解法总是逐点运行。
+  Windows、交互题、Java 与 Kotlin 解法，以及加 `--full` 时，都逐点运行。
+- `--jobs` 限制编译、对拍与同时运行测试点的线程数。
 - 错误解法出现超时，并且剩下的测试点不会让它得分过高时，跳过剩下的，因此看不到它们可能出现的其他结果。
   `--full` 运行全部测试点，并在超时后多等一会儿，测出实际用时。
 - 超时的测试点，通过与否会决定这份解法是否符合预期时才重测，因此太慢的错误解法不会靠重测通过。

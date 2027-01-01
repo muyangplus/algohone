@@ -69,16 +69,34 @@ export class EnvironmentError extends Error {
 
 type McpFormat = 'mcpServers' | 'copilot' | 'opencode' | 'codex-toml' | 'claude-cli'
 
+interface McpPlace {
+  readonly file: string
+  readonly format: McpFormat
+  /** 除启动命令外还要写入的设置，例如放宽工具调用的时限。 */
+  readonly extra?: Readonly<Record<string, number>>
+}
+
 interface AgentSpec {
   readonly label: string
-  readonly skills: string
-  readonly mcp: Readonly<Record<EnvironmentScope, { readonly file: string; readonly format: McpFormat }>>
+  /** 两个范围不同时分别写明。 */
+  readonly skills: string | Readonly<Record<EnvironmentScope, string>>
+  /** agent 没有项目级 MCP 配置时省略 `project`。 */
+  readonly mcp: { readonly user: McpPlace; readonly project?: McpPlace }
   /** 面板插件的目录；agent 没有可用的面板接口，或某个范围不支持时省略。 */
   readonly panel?: Readonly<Partial<Record<EnvironmentScope, string>>>
 }
 
 /** 多数 agent 共同扫描的目录；共用一份副本，避免同名技能重复出现。 */
 const SHARED_SKILLS = '.agents/skills'
+
+/** 验题最长需要 30 分钟，时限较短或没有写明的 agent 按这个值放宽，单位毫秒。 */
+const TOOL_TIMEOUT_MS = CODEX_TOOL_TIMEOUT_SEC * 1000
+
+/** 两个范围的配置写法相同，只是起点不同。 */
+const bothScopes = (place: McpPlace): AgentSpec['mcp'] => ({ user: place, project: place })
+
+/** Devin Desktop 的用户级配置在 Windows 上不在主目录下的 `.config`。 */
+const DEVIN_CONFIG = process.platform === 'win32' ? 'AppData/Roaming/devin' : '.config/devin'
 
 /** 各 agent 的技能目录与 MCP 配置位置，相对用户主目录或项目根目录。 */
 const AGENTS: Readonly<Record<AgentId, AgentSpec>> = {
@@ -135,9 +153,53 @@ const AGENTS: Readonly<Record<AgentId, AgentSpec>> = {
     // OpenCode 2 自动加载这里的插件目录；1.x 只认单个文件，会忽略它。
     panel: { user: '.config/opencode/plugins/algohone', project: '.opencode/plugins/algohone' },
   },
+  antigravity: {
+    label: 'Antigravity',
+    // 桌面应用、IDE 与命令行都读取的用户级目录只有这一个。
+    skills: { user: '.gemini/config/skills', project: SHARED_SKILLS },
+    mcp: {
+      user: { file: '.gemini/config/mcp_config.json', format: 'mcpServers', extra: { timeoutSeconds: CODEX_TOOL_TIMEOUT_SEC } },
+      project: { file: '.agents/mcp_config.json', format: 'mcpServers', extra: { timeoutSeconds: CODEX_TOOL_TIMEOUT_SEC } },
+    },
+  },
+  qwen: {
+    label: 'Qwen Code',
+    skills: SHARED_SKILLS,
+    mcp: bothScopes({ file: '.qwen/settings.json', format: 'mcpServers', extra: { timeout: TOOL_TIMEOUT_MS } }),
+  },
+  kimi: {
+    label: 'Kimi Code',
+    skills: SHARED_SKILLS,
+    mcp: bothScopes({ file: '.kimi-code/mcp.json', format: 'mcpServers', extra: { toolTimeoutMs: TOOL_TIMEOUT_MS } }),
+  },
+  devin: {
+    label: 'Devin（Windsurf）',
+    skills: SHARED_SKILLS,
+    mcp: { user: { file: `${DEVIN_CONFIG}/mcp_config.json`, format: 'mcpServers' } },
+  },
+  cline: {
+    label: 'Cline',
+    skills: SHARED_SKILLS,
+    mcp: { user: { file: '.cline/data/settings/cline_mcp_settings.json', format: 'mcpServers' } },
+  },
+  kiro: {
+    label: 'Kiro',
+    skills: '.kiro/skills',
+    mcp: bothScopes({ file: '.kiro/settings/mcp.json', format: 'mcpServers' }),
+  },
+  qoder: {
+    label: 'Qoder CLI',
+    skills: '.qoder/skills',
+    mcp: bothScopes({ file: '.qoder/settings.json', format: 'mcpServers', extra: { timeout: TOOL_TIMEOUT_MS } }),
+  },
 }
 
 export const AGENT_IDS = Object.keys(AGENTS) as readonly AgentId[]
+
+/** 可以在这个范围内接入的 agent。 */
+export function agentsIn(scope: EnvironmentScope): readonly AgentId[] {
+  return AGENT_IDS.filter((id) => AGENTS[id].mcp[scope] !== undefined)
+}
 
 /** agent 的显示名。 */
 export function agentLabel(id: AgentId): string {
@@ -292,12 +354,12 @@ function launchOf(value: unknown): Launch | undefined {
   return { command: parts[0]!, args: parts.slice(1) }
 }
 
-function jsonConfig(file: string, format: 'mcpServers' | 'copilot' | 'opencode', owns: Owns): McpConfig {
+function jsonConfig(file: string, format: 'mcpServers' | 'copilot' | 'opencode', owns: Owns, extra: McpPlace['extra'] = {}): McpConfig {
   const key = format === 'opencode' ? 'mcp' : 'mcpServers'
   const entryOf = ({ command, args }: Launch): JsonObject => {
     if (format === 'opencode') return { type: 'local', command: [command, ...args], enabled: true }
     if (format === 'copilot') return { type: 'local', command, args, tools: ['*'] }
-    return { command, args }
+    return { command, args, ...extra }
   }
   const load = (): { document: JsonObject; servers: JsonObject; indent: string } => {
     const text = readText(file)
@@ -441,7 +503,7 @@ export class EnvironmentManager {
   /** 两个范围内全部 agent 的接入状态；项目就是用户主目录时只返回用户级。 */
   list(): AgentEntry[] {
     const scopes: readonly EnvironmentScope[] = this.projectDir === this.userDir ? ['user'] : ['user', 'project']
-    return scopes.flatMap((scope) => AGENT_IDS.map((agent) => this.entry(agent, scope)))
+    return scopes.flatMap((scope) => agentsIn(scope).map((agent) => this.entry(agent, scope)))
   }
 
   /** 单个环境的接入状态。 */
@@ -530,7 +592,7 @@ export class EnvironmentManager {
       this.installApp()
       lines.push(`系统 → ${this.appDir}`)
     }
-    for (const agent of AGENT_IDS) {
+    for (const agent of agentsIn(scope)) {
       const target = this.target(agent, scope)
       if (!done.has(target.skillPath) && this.skillStatus(target).state === 'outdated') {
         this.writeSkill(target.skillPath, isLegacyLink(legacyPath(target.skillPath)))
@@ -565,7 +627,7 @@ export class EnvironmentManager {
    */
   uninstall(agents: readonly AgentId[], scope: EnvironmentScope, options: { readonly dryRun?: boolean } = {}): string[] {
     const selected = agents.map((agent) => this.target(agent, scope))
-    const others = AGENT_IDS.filter((agent) => !agents.includes(agent)).map((agent) => this.target(agent, scope))
+    const others = agentsIn(scope).filter((agent) => !agents.includes(agent)).map((agent) => this.target(agent, scope))
     const touched = new Set(selected.flatMap((target) => [target.skillPath, target.mcpPath]))
     const isOurs = (part: EnvironmentPart): boolean => part.state === 'current' || part.state === 'outdated'
     // 先算完再删，避免删除过程影响“是否仍在使用”的判断。
@@ -627,16 +689,19 @@ export class EnvironmentManager {
   private target(agent: AgentId, scope: EnvironmentScope): Target {
     const base = scope === 'user' ? this.userDir : this.projectDir
     const spec = AGENTS[agent]
-    const { file, format } = spec.mcp[scope]
+    const place = spec.mcp[scope]
+    if (place === undefined) throw new EnvironmentError(`${spec.label} 没有项目级的 MCP 配置，只能为当前用户接入`)
+    const { file, format, extra } = place
+    const skills = typeof spec.skills === 'string' ? spec.skills : spec.skills[scope]
     const panel = spec.panel?.[scope]
     let mcpPath = join(base, ...file.split('/'))
     // OpenCode 同时支持 .json 与 .jsonc，沿用用户已有的那一个。
     if (format === 'opencode' && !existsSync(mcpPath) && existsSync(`${mcpPath}c`)) mcpPath += 'c'
     const copies = [this.appDir, PACKAGE_ROOT].map((root) => join(root, 'lib', 'cli.js'))
     const owns: Owns = (launch) => launch !== undefined && (isOwnLaunch(launch) || copies.includes(launch.args[0] ?? ''))
-    const config = format === 'codex-toml' ? codexConfig(mcpPath) : format === 'claude-cli' ? claudeConfig(mcpPath, owns) : jsonConfig(mcpPath, format, owns)
+    const config = format === 'codex-toml' ? codexConfig(mcpPath) : format === 'claude-cli' ? claudeConfig(mcpPath, owns) : jsonConfig(mcpPath, format, owns, extra)
     return {
-      agent, scope, skillPath: join(base, ...spec.skills.split('/'), SKILL_NAME), mcpPath, config,
+      agent, scope, skillPath: join(base, ...skills.split('/'), SKILL_NAME), mcpPath, config,
       ...(panel === undefined ? {} : { panelPath: join(base, ...panel.split('/')) }),
     }
   }

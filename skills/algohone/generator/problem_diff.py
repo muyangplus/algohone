@@ -184,6 +184,11 @@ def digest_files(files):
     return digest.hexdigest()
 
 
+def missing(pid):
+    """线上没有这道题时先输出这一行，再报错。面板据此认出线上已经删除的题目，不从报错的文字判断。"""
+    print("[missing] 线上没有题目 %s" % pid, flush=True)
+
+
 def fingerprint(*parts):
     """确认更新时用来判断线上与本地是否和看到差异时一样。"""
     text = json.dumps(parts, ensure_ascii=False, sort_keys=True, default=str)

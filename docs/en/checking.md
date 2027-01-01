@@ -128,7 +128,7 @@ python <skill-dir>/generator/verify_solutions.py apple
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying in the panel (0.7.0): a wrong solution got full marks, and a counterexample was found.
+Verifying in the panel (0.11.0): a wrong solution got full marks, and a counterexample was found.
 
 Solutions are found by file name. For the languages you can use, see [Solution languages](#solution-languages):
 
@@ -184,6 +184,11 @@ This requires a small-data generator, `generator/gen_small.py`. A solution that 
 Once a wrong solution has exceeded the time limit and the remaining tests cannot make its score too high, the remaining tests are skipped and the score is shown as "不超过 N 分" (at most N points).
 A test that times out is [stopped](#how-timeouts-are-decided) at 1.2 times the limit, without measuring its actual time.
 To run everything and measure actual times, pass `--full` to `verify_solutions.py`. You then also get a reminder if a wrong solution is less than 30% over that limit.
+
+### Tests run at the same time
+
+Tests normally run one by one, so that times are reliable. For a brute-force solution that may time out and has no expected score, the tests after the first timeout run at the same time. This does not affect the conclusions; tests close to the time limit may pass or time out from run to run even when run one by one.
+At most 8 run at once, and one core is left for other programs. The model solution and wrong solutions, Java and Kotlin solutions, interactive problems, runs on Windows, and runs with `--full` still go one by one.
 
 ### Retesting after a timeout
 
@@ -342,7 +347,7 @@ python <skill-dir>/generator/batch_check.py  # without the algohone command
 | `--root <library>` | Where to look for duplicate names and save the summary |
 | `--json <file>` | Write the full results to a file |
 
-- **Timing**: solutions are always verified one problem at a time with nothing else running, so times are as reliable as when verifying a single problem. `--jobs` does not speed up verification.
+- **Timing**: solutions are always verified one problem at a time with nothing else running, so times are as reliable as when verifying a single problem. `--jobs` only limits how many [tests run at the same time](#tests-run-at-the-same-time).
 - **Retests**: tests left over because [the computer was busy](#when-the-computer-is-busy) are retested once after all problems are verified. If it is still busy, run the same command again when it is idle, and only these tests run.
 - **Interrupt and resume**: press Ctrl+C to interrupt, then run the same command again. Problems that passed and have not changed reuse their results, and those that failed run again.
   If you change a few problems and run it later, only those run again. After updating the tool, everything runs again.
@@ -376,9 +381,9 @@ You can ask the agent to review a problem against a standard and suggest changes
 | Time limit and data ranges (时限与数据范围) | Whether the limit separates the intended solution from slightly worse ones, and whether anything overflows |
 | Blind review (盲审) | An independent reviewer gets only the statement, and the report is then compared with the current difficulty, tags, and model solution, see [Blind review](#blind-review) |
 
-1. In the problem details, open Verify (验题) and find Problem review (题目审查). Tick the items, copy the prompt, and paste it to the agent. You can also just say "review the difficulty and wrong solutions of this problem".
+1. In the problem details, open Verify (验题) and find Problem review (题目审查). Tick the items and click Let the agent review (让 agent 审查) to [send the instruction](panel.md#send-instructions-to-an-agent), or use Copy prompt (复制提示词) and paste it into the conversation. You can also just say "review the difficulty and wrong solutions of this problem".
 2. The agent saves the result, and you see it after refreshing the panel.
-3. To make changes, tell the agent which suggestions to adopt, or use Copy edit prompt (复制修改提示词). The agent does not change the problem without your consent.
+3. To make changes, tell the agent which suggestions to adopt, or click Let the agent apply them (让 agent 按意见修改). The agent does not change the problem without your consent.
 
 Whether each wrong solution is caught comes from the latest [verification](#verify-solutions). Mistakes not yet written as code are shown as "no code" (没有代码), and as "verify again" (需要重新验题) when the verification is outdated.
 When the statement, model solution, or related configuration changes, the affected results are marked as outdated. Difficulty is an estimate. After a contest, compare it with the actual scores in the [post-contest analysis](contests.md#post-contest-analysis).
@@ -387,7 +392,7 @@ When the statement, model solution, or related configuration changes, the affect
 
 People and agents who wrote the model solution already know the approach, so they tend to underestimate the difficulty and overlook ambiguities. A blind review gives only the statement to a reviewer who has never seen the problem:
 
-1. Tick Blind review (盲审) in Problem review and copy the prompt, or tell the agent "do a blind review of this problem".
+1. Tick only Blind review (盲审) in Problem review and click Let the agent review (让 agent 审查), or tell the agent "do a blind review of this problem".
 2. The agent exports the statement to a temporary directory outside the problem directory. It contains only the statement, samples, images and attachments used in the statement, the time and memory limits, and instructions for the reviewer.
    Difficulty, tags, the model solution, the editorial, and the test data are left out, and comments in the statement are removed.
 3. The reviewer solves the problem independently and writes down the approach, the difficulty, issues in the statement, and possible wrong solutions. The reviewer can be a subagent without the current conversation, a new session, or a person who has not seen the problem.
@@ -438,7 +443,7 @@ The summary compares only difficulty and tags. Whether an approach is correct an
 
 Before publishing, you can look for similar public problems on duplicate-search websites. The statement is not public yet, so you submit only an abstract description, and you submit it yourself. The workbench sends nothing to these websites.
 
-1. In the problem details, open Duplicate search (原题查重) and describe the problem in one to three sentences, or ask the agent to. State only what is given, what is asked, and the key constraints.
+1. In the problem details, open Duplicate search (原题查重) and describe the problem in one to three sentences, or click Let the agent draft it (让 agent 起草). State only what is given, what is asked, and the key constraints.
 2. Click the button that checks whether the text is safe to share (检查是否脱敏). It cannot be submitted if it contains the title, problem ID, file names, or links, or shares 12 or more consecutive characters with the statement.
    Any remaining background story cannot be detected, so read it through yourself.
 3. Tick the box to agree to make the text public, and click the website you want. The panel copies the text and opens the website, where you paste and search. Tick the box again for each website.

@@ -11,6 +11,8 @@ export interface SplitItem {
     readonly meta?: ReactNode;
     /** Second line. */
     readonly extra?: ReactNode;
+    /** Starts a group of this name. */
+    readonly heading?: string | undefined;
 }
 /** Ticked entries of a list, for operations on several of them. */
 export interface Ticks {

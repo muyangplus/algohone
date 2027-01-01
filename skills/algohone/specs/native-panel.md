@@ -72,6 +72,7 @@
 | `presets` | 对象 | `current` 是正在使用的预设，`list` 是全部预设：`id`、`name`、`builtin`、`base`、`changed`（修改过的项目）、`rules`、`cover`、`levels`。完整内容用 §3.11 读取 |
 | `host` | `dsh` / `standalone` | 面板由谁提供 |
 | `environments` | EnvironmentEntry[] | 各 agent 在各范围内的 `skill` 与 `mcp` 状态；`panel` 是内置面板的状态，只有支持它的环境才有；`native` 是通过 agent 自带插件或扩展安装的版本。`agent` 为 `dsh` 的一项是 DeepSeek Harness，只有插件状态 `plugin`、所在的 `profile` 与手动安装的命令 `command` |
+| `models` | ModelEntry[] | 模型 API：`id`、`provider`、`name`、`base`、`model`，密钥状态 `key`（`none`、`memory` 或 `remembered`，不含密钥本身），最近一次测试 `checked`，本月用量 `usage` |
 | `update` | PanelUpdate | 更新设置 `settings`、最新版本 `latest`、更新日志 `notes`、是否等待重启 `restart`、最近一次更新 `last`、是否该弹窗询问 `ask`、正在运行的任务 `tasks`、面板能否自己重启 `restartable` 等，只读本地记录，不联网。单独读取用 `GET /update` |
 | `retest` | 对象 | 超时后的重测设置：`enabled`、`times` |
 | `judging` | 对象 | 判断超时的设置：`limitFactor`，`onTimeout`（不该超时的解法超时后怎么办，`strict`、`wide` 或 `accept`），`wideFactor`（`wide` 时放宽到的倍数），`standardMs`（没有标准环境时为 `null`），`standardOutdated`（以前填写的用时来自旧版基准程序，需要重新填写时为 `true`） |
@@ -109,6 +110,11 @@
 状态快照中的 `proposals` 是 agent 提交、等待确认的修改建议：`id`、`kind`、`agent`、`note`、`at` 与 `items`，每条有 `key`、`title`、`before`、`after`、`details`（一起改动的其他内容）、`reason` 与 `data`。
 数据在系统数据目录的 `proposals/` 中，目录权限为 0700，文件为 0600。确认前不改动任何题目。
 
+### GET /algohone/api/draft?id=<指令编号>
+
+模型 API 对一条指令做完后的改动：`changes` 是各个文件的增减与差异，`conflict` 表示使用者同时改过它，不能写入；`checks` 是副本中的检查结果。
+副本放在系统数据目录的 `drafts/` 中，`draft-apply` 之前不改动题目。
+
 ### 3.7 POST /algohone/api/action
 
 请求体是一个动作对象，用 `kind` 判别：
@@ -128,7 +134,11 @@
 | `doctor` | 无 | 实际运行出题需要的程序，列出不能用的项与修复方法 | `python tools/doctor.py` |
 | `statement-save` | `dir`、`hide`、`misleading` | 选择题面显示哪些部分、样例解释是否误导向，写进 `spec.json` 的 `statement`，不改 `problem.md` | 无 |
 | `preset-use`、`preset-delete` | `id` | 切换正在使用的预设；删除自建的预设，用过它的比赛改为跟随正在使用的预设 | `algohone preset use/delete <预设>` |
-| `inbox-send` | `label`、`text`，可选 `about`、`to`、`direct` | 把指令放进队列等 agent 取走；`direct` 表示面板自己送进宿主的对话 | 无 |
+| `inbox-send` | `label`、`text`，可选 `about`、`to`、`direct`、`model`、`problems` | 把指令放进队列等 agent 取走；`direct` 表示面板自己送进宿主的对话；`model` 是模型 API 的 `id`，此时必须给出 `problems`（题目名列表），由模型在副本中处理 | 无 |
+| `model-save`、`model-delete`、`model-test` | `profile`、`key`、`remember`；`id` | 保存、移除与测试模型 API。测试会发送一次很短的请求 | 无 |
+| `model-list` | `base`，可选 `id`、`key` | 读取服务商的模型列表，返回 `models` | 无 |
+| `model-stop` | `id` | 停止一条由模型处理的指令，已经改好的部分仍可核对 | 无 |
+| `draft-apply`、`draft-dismiss` | `id`，`files`（`problem` 与 `path`） | 把勾选的改动写入题目；全部丢弃 | 无 |
 | `inbox-remove`、`inbox-confirm` | `id`；`confirm` | 撤回指令或移除记录；发送前是否确认 | 无 |
 | `proposal-apply` | `id`、`items`（每条的 `key`、`before`、`after`、`details`，取自用户看到的内容） | 写入确认过的建议；内容与用户看到的不同时，那一条不写入 | 无 |
 | `proposal-edit`、`proposal-dismiss` | `id`；`key` 与 `data`；`keys`（省略时为全部） | 修改一条建议，不写入；不采纳 | 无 |

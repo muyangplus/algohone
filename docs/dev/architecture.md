@@ -58,6 +58,7 @@ flowchart LR
 | `src/api/flow.ts`、`src/client/flow.ts` | 验题结果是否过期、发布到过哪里，以及面板的「下一步」 |
 | `src/api/create.ts`、`filter.ts`、`batch.ts` | 新建题目、题目列表的搜索与筛选、批量操作 |
 | `src/api/inbox.ts` | 面板发送给 agent 的指令，用数据目录中的文件在各进程之间传递 |
+| `src/api/models.ts`、`model-client.ts`、`model-tools.ts`、`drafts.ts` | 模型 API：保存接口与用量、运行对话，兼容 OpenAI 的请求，模型可用的工具，题目副本的差异与写入。界面在 `src/client/models.tsx` 与 `drafts.tsx` |
 | `src/api/proposals.ts`、`src/client/proposals.tsx` | agent 提交的修改建议：保存、核对与确认。增加一种建议时，在前者写格式，在 `service.ts` 写检查与写入，在后者写标题与修改表单 |
 | `src/api/presets.ts`、`pick.ts` | 模板预设与知识点，按条件选题 |
 | `src/api/judging.ts`、`retest.ts` | 判断超时与重测的设置，与 `generator/` 中的脚本读同一份文件 |
@@ -69,7 +70,7 @@ flowchart LR
 | `src/opencode/` | OpenCode 终端界面的面板插件，通过 `algohone` 命令取得数据，不引用其他模块 |
 | `skills/algohone/` | 技能、规范、模板、知识库与 Python 脚本 |
 | `scripts/` | 构建、验收与发布脚本 |
-| `tools/` | 代码质量检查与打包测试 |
+| `tools/` | 代码质量检查、打包测试、发布与截图脚本 |
 | `.claude-plugin/`、`gemini-extension.json` | Claude Code 与 Gemini CLI 的清单 |
 | `cordis.patch.yml` | DeepSeek Harness 的插件注册 |
 

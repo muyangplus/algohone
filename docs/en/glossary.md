@@ -14,6 +14,7 @@ This page explains names used throughout the documentation and the panel. The Ch
 | Blind review (盲审) | A reviewer who has never seen the problem gets only the statement, solves and evaluates it independently, and the result is compared afterwards, see [Checking and judging](checking.md#blind-review) |
 | Attachment (附件) | A file for contestants to download, stored in `additional_file/` |
 | Large sample (大样例) | A larger sample that is not shown in the statement but provided as an attachment |
+| Model API (模型 API) | The interface of a model provider, which the panel can use directly without an agent, see [Use a model API](panel.md#use-a-model-api) |
 | Reference problem (参考题) | A complete problem that the agent consults as a model. Eight are built in, and you can [add your own](authoring.md#custom-knowledge-base-and-reference-problems) |
 | Knowledge base (知识库) | Topic cards organized by level, used to decide what a problem covers and whether it goes beyond the level |
 

@@ -7,7 +7,7 @@
     {
       "name": "algohone",
       "source": "./",
-      "description": "算砚 AlgoHone，算法竞赛出题工作台：知识点锁定、测试点与分数表设计、数据构造、本地评测，打包并发布 Hydro/HOJ 题目，也可打包算衡（原名 SyncOJ）、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge、DMOJ 题目。"
+      "description": "算砚 AlgoHone，算法竞赛出题工作台：知识点锁定、测试点与分数表设计、数据构造、本地评测，打包并发布到 Hydro、HOJ、算衡（原名 SyncOJ）、DOMjudge、QDUOJ 与 UOJ，也可以打包 HUSTOJ、洛谷与 DMOJ 题目。"
     }
   ]
 }

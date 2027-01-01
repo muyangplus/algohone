@@ -8,6 +8,8 @@ export declare function signInHint(kind: OjKind, mode: SignInMode, remember: boo
 export declare const RememberBlocked: import("react").Context<RememberProblem | null>;
 /** Choice to have the operating system keep the password. */
 export declare function RememberCheck(props: {
+    readonly what?: string;
+    readonly label?: string;
     readonly checked: boolean;
     readonly onChange: (checked: boolean) => void;
 }): ReactElement;
