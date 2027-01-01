@@ -1,12 +1,13 @@
 # 对外接口
 
-本文说明其他程序怎样调用算砚：选题、读取题目资料、发布题目、创建比赛，以及把面板嵌入自己的页面。只在算砚中出题时不需要阅读。
+本文说明其他程序怎样调用算砚：选题、读取题目资料、发布题目、创建比赛，使用面板的其他功能，用访问令牌限制权限，以及把面板嵌入自己的页面。只在算砚中出题时不需要阅读。
 
 ## 兼容承诺
 
 - 本文写到的命令、字段、取值、环境变量与地址保持稳定。以后可以增加新的接口、字段与取值，不会改名、删除或改变含义。
 - 不得不做不兼容的改动时，回答中的 `api` 加一，并在更新日志中写明。现在是 `1`。
 - 调用方应忽略不认识的字段。`message` 与 `output` 只给人看，内容可能随时修改，不要用程序解析。
+- `result` 与 `preview` 直接取自面板，其中的结构可能随版本变化，不在承诺内。适合显示给使用者，程序读取时要容许缺少字段。
 - 面板自己的 HTTP 接口、`algohone` 其他命令的输出、`spec.json` 以外的题目文件位置没有这个承诺。
 
 ## 调用方式
@@ -29,21 +30,62 @@ echo '{"problems": ["apple"]}' | algohone api problems --root <工作台根目�
 | `changed` | 确认码无效，或内容在预演之后有变化。没有执行，回答中是新的预演 | 1 |
 | `needs-accept` | 还有事项要在 `accept` 中写明。没有执行，回答中是新的预演 | 1 |
 | `failed` | 执行失败，可能已经完成一部分，以各题的 `status` 与 `message` 为准 | 1 |
+| `token` | [访问令牌](#访问令牌)不正确或已撤销 | 1 |
+| `token-expired` | 访问令牌已过期 | 1 |
+| `forbidden` | 访问令牌没有这项权限 | 1 |
+| `scope` | 超出访问令牌的范围，例如换了工作台根目录 | 1 |
 
 旧版本没有 `api` 命令，会以退出码 2 结束，标准输出为空。可以先调用 `info` 判断能否使用。
 
 ## 先预演再确认
 
-`publish` 与 `create-contest` 会写到 OJ，都分两步：
+`publish` 与 `create-contest` 会写到 OJ，都分两步。[面板的其他功能](#面板的其他功能)中标明要确认的也是如此：
 
 1. 不写 `confirm` 时只预演。回答中 `stage` 为 `preview`，`confirm` 是确认码；
 2. 把预演展示给使用者，得到同意后，用同样的请求加上 `confirm` 再调用一次。执行后 `stage` 为 `done`。
 
 调用方必须让使用者看到预演并亲自确认，不能自动把确认码传回来。
 
-- 确认码一小时内有效，只能用一次。超时或中断后重试不会重复发布，请重新预演，并先到 OJ 上核对。
+- 确认码一小时内有效，只能用一次，并且只对同一个接口、同样的请求与同一枚令牌有效。超时或中断后重试不会重复发布，请重新预演，并先到 OJ 上核对。
 - 请求、本地题目或线上内容与预演时不同时，不会执行，而是返回新的预演。
 - 不能执行或不需要执行时，`confirm` 为 `null`。
+
+## 访问令牌
+
+把接口交给其他程序或 agent 使用时，可以给它一枚访问令牌，限定它能做什么。没有设置令牌时不限制，也不记录。
+
+```bash
+algohone token create --root <工作台根目录>
+```
+
+1. 自己在终端中运行上面的命令，依次填写名称、权限与有效期。令牌只能这样签发，其他程序不能代办，已有的令牌也不能用来签发新的。
+2. 令牌只显示一次，算砚只保存它的哈希值。把它交给调用方，放进环境变量 `AHO_API_TOKEN`，不要写进项目文件、日志或命令参数。
+3. 用 `algohone token` 查看已签发的令牌，用 `algohone token revoke <编号>` 立即撤销，用 `algohone token log` 查看最近的调用。
+
+| 权限 | 允许做什么 |
+|---|---|
+| `read_problems` | 读取题目列表、检查结果、知识点、比赛计划、连接、设置与版本记录，不含题面与代码全文 |
+| `read_content` | 读取题面、题解、代码与改动的全文 |
+| `edit_problems` | 新建、导入题目，修改难度、标签与题面设置，保存审查结果 |
+| `run_checks` | 检查、评测、验题、对拍与测速 |
+| `build` | 生成题目包、比赛材料与盲审题面 |
+| `manage_contests` | 新建、修改与删除比赛计划 |
+| `publish` | 核对、发布与更新 OJ 上的题目 |
+| `create_contest` | 在 OJ 上创建比赛 |
+| `read_scores` | 取得比赛成绩并分析 |
+| `manage_settings` | 修改模板预设、知识点、赛事系列与评测设置 |
+| `manage_git` | 保存、恢复与推送题目版本，更换保存位置 |
+| `propose` | 提交修改建议，由使用者在面板中决定是否采用 |
+
+- 每枚令牌只能用于签发时的工作台根目录。有效期默认 30 天，允许写入时默认 7 天，也可以不过期。
+- 以后增加的权限不会自动加给已有的令牌。
+- 设置了 `AHO_API_TOKEN` 但它无效或为空时，所有接口都拒绝执行，不会当作没有令牌。
+- 有令牌时，发布等操作仍然要[先预演再确认](#先预演再确认)。
+- 每次使用令牌的调用都会记录时间、令牌名称、接口、对象与结果，被拒绝的也记录。不记录令牌、密码与代码。
+- 同时允许 `edit_problems` 与 `run_checks` 时，拿到令牌的程序可以改题目中的程序并运行它。
+
+令牌用来防止误操作并留下记录，防不住这台电脑上的恶意程序：能用你的账号运行程序的，本来就能直接读写这些文件。
+它也只限制 `algohone api`，不限制 `algohone` 的其他命令。
 
 ## 登录
 
@@ -75,7 +117,21 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 
 ## `info`
 
-返回算砚的版本 `version`、工作台根目录 `root` 与可用的接口名称 `operations`。
+返回算砚的版本 `version`、工作台根目录 `root` 与可用的接口名称 `operations`。有令牌时，`operations` 只列出它能用的。
+`token` 是正在使用的访问令牌：`id`、`name`、`scopes`、`root` 与 `expiresAt`，不过期时 `expiresAt` 为 `null`。没有设置令牌时 `token` 为 `null`。这个接口不需要权限。
+
+## 各接口要求的权限
+
+| 接口 | 权限 |
+|---|---|
+| `topics`、`contests`、`connections`、`places` | `read_problems` |
+| `problems` | `read_problems`，`content` 为 `true` 时还要 `read_content` |
+| `pick` | `read_problems`，写了 `save` 时还要 `manage_contests` |
+| `publish` | `publish` |
+| `create-contest` | `create_contest` |
+| `propose` | `propose` |
+
+其他接口的权限写在[面板的其他功能](#面板的其他功能)中。
 
 ## `problems`
 
@@ -197,6 +253,130 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 - SyncOJ 不能创建场次，请在它的后台新建。
 - 比赛创建后是否对选手可见，以及加题中途失败时怎样处理，见[创建比赛](contests.md#创建比赛)。
 
+## `pick`
+
+与命令 `algohone pick` 相同，条件写成 JSON，适合用令牌调用。
+
+| 请求 | 作用 |
+|---|---|
+| `groups` | 各组条件，必填：题数 `count`，难度 `min` 与 `max` 或等级名称 `level`，知识点 `tags` 满足任意一个即可 |
+| `repeat` | 写 `true` 时允许选用其他比赛计划中已有的题 |
+| `save` | 比赛标题，选够后保存为新的比赛计划 |
+
+回答与[按条件选题](#按条件选题)的表格相同。没有选够时 `error` 为 `failed`，不保存。
+
+## `propose`
+
+提交修改建议，使用者在面板中[确认](panel.md#确认-agent-的建议)后才写入。请求写 `kind`、`items` 与可选的 `note`，写法与 MCP 工具 `algohone_propose` 相同。
+回答中 `kept` 是保存的条数，`same` 是与现状相同而略去的条数。
+
+## 面板的其他功能
+
+面板的大部分功能也可以调用，接口名称与字段见下面各表。题目写相对工作台根目录的路径，`?` 表示可以省略。
+回答中有 `output`，新建或改动一项时还有它的 `id`，其余内容在 `result` 中。执行会等到结束才返回，验题与批量检查可能需要几十分钟。
+标明要确认的接口[先预演再确认](#先预演再确认)，会受影响的内容在 `preview` 中。
+
+### 读取
+
+| 接口 | 请求 | 作用 | 权限 |
+|---|---|---|---|
+| `checks` | `dir` | 一道题上次各项检查的结果，以及之后有没有改动 | `read_problems` |
+| `settings` | | 模板预设的列表、重测、判断超时、参考环境与批量检查的设置 | `read_problems` |
+| `preset` | `id?` | 一个模板预设的设置与模板全文，默认是正在使用的 | `read_problems` |
+| `git` | | 保存版本的仓库，以及各题没有保存的改动 | `read_problems` |
+| `git-versions` | `dir` | 一道题保存过的版本 | `read_problems` |
+| `git-diff` | `dir`、`version?` | 一个版本改了什么，默认是没有保存的改动 | `read_content` |
+| `similar` | `dir` | 查重文字与查重网站，不联网 | `read_content` |
+| `review` | `dir`、`items?`、`report?` | 上次的审查结果；写 `items` 时返回审查要求，写 `report` 时保存审查结果 | `read_content`，保存时还要 `edit_problems` |
+| `doctor` | | 环境体检 | `read_problems` |
+| `oj-test` | `connection` | OJ 地址能不能连上，不登录 | `read_problems` |
+| `contest-analysis` | `id` | 一个比赛计划上次的赛后分析 | `read_scores` |
+| `contest-analyze` | `id`，以及 `table` 或 `connection`、`contest`、`login?` | 分析成绩表，或从 OJ 取得成绩再分析。`table` 写 `name` 与 Base64 编码的 `data`，`contest` 写 OJ 上比赛的编号或地址 | `read_scores` |
+
+### 检查与打包
+
+| 接口 | 请求 | 作用 | 权限 |
+|---|---|---|---|
+| `check` | `dir` | 检查题目是否齐全 | `run_checks` |
+| `judge` | `dir`、`source?`、`timeLimitMs?` | 本地评测，默认评测标程 | `run_checks` |
+| `verify` | `dir` | 验题 | `run_checks` |
+| `validate` | `dir` | 用校验程序检查全部输入 | `run_checks` |
+| `stress` | `dir`、`source?`、`rounds?` | 对拍 | `run_checks` |
+| `batch-check` | `dirs`、`steps`、`rerun?` | 批量检查。`steps` 可以写 `data`、`validate`、`verify`、`stress`、`check` | `run_checks`，含 `data` 时还要 `edit_problems` |
+| `speed-check` | | 测量这台电脑的速度 | `run_checks` |
+| `build` | `dir`、`target` | 打包，`target` 与 `algohone build` 的 `--target` 相同 | `build` |
+| `batch-build` | `dirs`、`target` | 给多道题打包 | `build` |
+| `contest-build` | `id` | 构建整场比赛 | `build` |
+| `batch-contest-build` | `ids` | 构建多场比赛 | `build` |
+| `contest-solutions` | `id` | 导出一场比赛的题解合集 | `build` |
+| `blind-export` | `dirs` | 导出盲审题面 | `build` |
+
+### 题目与比赛计划
+
+| 接口 | 请求 | 作用 | 权限 | 确认 |
+|---|---|---|---|---|
+| `problem-create` | `dir`、`title`、`type`、`difficulty?`、`tags`、`timeMs`、`memoryMb` | 新建题目，`type` 为 `traditional`、`spj` 或 `interactive` | `edit_problems` | |
+| `import` | `file` | 导入题目包。有令牌时只能导入工作台根目录中的文件 | `edit_problems` | |
+| `problems-edit` | `dirs`、`difficulty?`、`add?`、`remove?` | 修改难度，添加或去掉标签 | `edit_problems` | 要 |
+| `statement-save` | `dir`、`hide`、`misleading` | 题面不显示的部分，样例解释是否误导 | `edit_problems` | |
+| `tag-settle` | `tag`、`change` | 处理清单中没有的标签 | `edit_problems`、`manage_settings` | 要 |
+| `generate` | `dir`、`answersOnly?` | 重造数据，或只重算答案 | `edit_problems`、`run_checks` | 要 |
+| `contest-save` | `id`、`title`、`problems`、`preset?`、`subtitle?`、`level?`、`time?` | 新建比赛计划，`id` 已经存在时修改它 | `manage_contests` | |
+| `contest-delete` | `id` | 删除比赛计划，OJ 上的比赛不变 | `manage_contests` | 要 |
+| `oj-compare` | `connection`、`dir`、`pid?`、`place?`、`login?` | 比较线上与本地的题目 | `publish` | |
+| `oj-next-ids` | `connection`、`dirs`、`place?`、`login?` | 新题目将使用的编号 | `publish` | |
+
+### 设置
+
+都要求 `manage_settings`。`topic-save` 与 `topic-merge` 写了 `retag` 时会修改题目的标签，还要 `edit_problems`。
+
+| 接口 | 请求 | 作用 | 确认 |
+|---|---|---|---|
+| `preset-use` | `id` | 切换模板预设 | |
+| `preset-copy` | `id`、`name` | 复制模板预设 | |
+| `preset-rename` | `id`、`name` | 改名 | |
+| `preset-delete` | `id` | 删除模板预设 | 要 |
+| `preset-save` | `id`、`item`、`value` | 修改一项，`value` 为 `null` 时恢复默认。`item` 可以写 `rules`、`parts`、`cover`、`levels` 或模板的名称 | 要 |
+| `topic-save` | `preset`、`topic?`、`name`、`aliases`、`difficulty`、`included?`、`group?`、`retag?` | 添加知识点，写 `topic` 时修改它 | 要 |
+| `topic-merge` | `from`、`into`、`retag?` | 把几个知识点并入另一个 | 要 |
+| `topics-include` | `preset`、`topics`、`included` | 新题能否使用这些知识点 | |
+| `topic-delete` | `topic` | 删除自己添加的知识点 | 要 |
+| `topic-group-save` | `group?`、`name`、`color` | 添加或修改知识点大类 | |
+| `topic-group-delete` | `group` | 删除大类，其中的知识点还在 | 要 |
+| `topic-group-reset` | | 恢复默认的大类 | 要 |
+| `series-use` | `series` | 选择赛事系列 | 要 |
+| `retest-save` | `settings` | 自动重测的设置 | |
+| `judging-save` | `settings` | 判断超时的设置 | |
+| `machine-use` | `id` | 选择参考环境，`null` 表示跟随赛事系列 | |
+| `machine-add` | `name`、`result` | 添加别人的测速结果 | |
+| `machine-remove` | `id` | 删除参考环境 | 要 |
+| `oj-languages` | `connection`、`login?` | 读取 OJ 支持的语言，写进连接的语言映射 | |
+| `oj-languages-save` | `connection`、`choice`、`login?` | 修改语言映射，`null` 表示停用 | 要 |
+
+### 题目版本
+
+都要求 `manage_git`，作用见[保存题目的版本](panel.md#保存题目的版本)。
+
+| 接口 | 请求 | 作用 | 确认 |
+|---|---|---|---|
+| `git-init` | | 启用版本 | |
+| `git-save` | `dir?`、`dirs?`、`message?`、`data?`、`ignored?` | 保存版本，默认保存全部有改动的题目 | |
+| `git-restore` | `dir`、`version` | 恢复一道题的旧版本，现在的内容会先保存 | 要 |
+| `git-push` | | 推送到远程仓库 | 要 |
+| `git-remote` | `url` | 更换远程仓库，空字符串表示停用 | 要 |
+| `git-move` | `path` | 更换版本记录的保存位置 | 要 |
+| `git-copy` | `path` | 另存一份版本记录，空字符串表示停止 | 要 |
+| `git-relocate` | `path` | 把题目与版本复制到新的工作台根目录 | 要 |
+
+### 不开放的功能
+
+- 添加、修改与删除 OJ 连接：改了地址，记住的密码就可能发到别处。
+- 登录、保存与清除密码：只用一次的登录写在请求的 `login` 中。
+- 签发、撤销与查看访问令牌。
+- 接入与断开 agent、更新程序。
+- 在面板中采用或放弃修改建议，给 agent 发送指令。
+- 只影响面板显示的设置。
+
 ## 嵌入面板
 
 本机的其他程序可以把独立面板放进自己网页的 `iframe`。默认不允许嵌入，要由启动面板的程序指定：
@@ -276,5 +456,6 @@ window.addEventListener('message', (event) => {
 
 ## 验证情况
 
+- 访问令牌在 Linux 上测试过，没有在 Windows 与 macOS 上测试。
 - 发布与创建比赛用模拟的 Hydro 与 SyncOJ 测试过，HOJ、DOMjudge、QDUOJ 与 UOJ 与面板使用同一套脚本，没有通过对外接口单独测试。
 - 嵌入在 Linux 的 Chromium 中实测过。没有在 Firefox、Safari、Windows 与 macOS 上测试。

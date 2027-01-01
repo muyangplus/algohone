@@ -2079,6 +2079,13 @@ test('对外接口：预演给出确认码，只能用一次，内容有变化�
   assert.deepEqual(problem.publications.map(({ connection, oj: kind, pid, place }) => [connection, kind, pid, place]), [['oj', 'hydro', 'P1001', null]])
   assert.ok(![...savedTexts(home), JSON.stringify([first, changed, done])].some((text) => text.includes(SECRET)), '密码不写入文件与回答')
 
+  // 面板的核对与编号也能调用，同样不改动线上。
+  const compared = await call('oj-compare', { connection: 'oj', dir: 'apple', pid: 'P1001', login })
+  assert.deepEqual([compared.ok, compared.result.comparison.same], [true, true], JSON.stringify(compared))
+  assert.ok((await call('oj-next-ids', { connection: 'oj', dirs: ['apple'], login })).result.nextIds.items.length === 1)
+  assert.equal((await call('oj-compare', { connection: 'oj', dir: 'apple' })).error, 'login')
+  assert.equal((await call('oj-test', { connection: 'oj' })).ok, true)
+
   // 线上在预演之后被别人改了。
   writeFileSync(join(home, 'ws/apple/problem.md'), `${readFileSync(join(home, 'ws/apple/problem.md'), 'utf8')}\n再改。\n`)
   const update = await publish()
