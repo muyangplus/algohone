@@ -1,7 +1,7 @@
 /**
  * MCP 服务（stdio）：把系统主体的操作提供给 agent。
  *
- * 工具与管理面板共用 {@link WorkbenchService}，因此题目、比赛与 OJ 档案是同一份数据，
+ * 工具与管理面板共用 {@link WorkbenchService}，因此题目、比赛与 OJ 连接是同一份数据，
  * 路径限制也相同。出题流程与规范由 `algohone` 技能提供，这里只提供操作。
  *
  * @module @muyangplus/algohone/mcp
@@ -122,7 +122,7 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
   const contestId = z.string().min(1).describe('比赛计划 id')
 
   server.registerTool('algohone_status', {
-    description: '查看工作台：根目录、系统版本、题目及其出题进度条、比赛计划、OJ 连接档案。写新题前先看 preset 的计分与读写方式，读取 requirements 与 statementTemplate；写题解前读取 editorialTemplate；返回 codeTemplate 时，写解法前读取它，以它为骨架。出题每完成一个阶段后调用，向用户展示进度。返回 update 时把它转告用户。',
+    description: '查看工作台：根目录、系统版本、题目及其出题进度条、比赛计划、OJ 连接。写新题前先看 preset 的计分与读写方式，读取 requirements 与 statementTemplate；写题解前读取 editorialTemplate；返回 codeTemplate 时，写解法前读取它，以它为骨架。出题每完成一个阶段后调用，向用户展示进度。返回 update 时把它转告用户。',
     _meta: CARD,
     annotations: { readOnlyHint: true },
   }, () => guard(async () => {
@@ -287,8 +287,8 @@ export async function runMcpServer(options: McpOptions): Promise<void> {
   }, (input) => act({ kind: 'contest-solutions', id: input.id }))
 
   server.registerTool('algohone_oj_test', {
-    description: '测试 OJ 连接档案的地址是否可达，不发送凭据。',
-    inputSchema: { id: z.string().min(1).describe('连接档案 id，见 algohone_status') },
+    description: '测试 OJ 连接的地址是否可达，不发送凭据。',
+    inputSchema: { id: z.string().min(1).describe('连接 id，见 algohone_status') },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, (input) => act({ kind: 'oj-test', id: input.id }))
 

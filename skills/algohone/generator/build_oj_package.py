@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-build_oj_package.py —— 生成 SyncOJ / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 的题目包。
+build_oj_package.py —— 生成算衡 / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 的题目包。
 
 用法:
     python build_oj_package.py <题目目录> --target <OJ> [--out <输出.zip>] [--check]
     python build_oj_package.py <题目目录>... --target syncoj --out <输出.zip>
 
 题目目录结构与 Hydro、HOJ 打包器一致。各 OJ 的支持范围见 README.md。
-SyncOJ 的一个包可以放多道题，按给出的顺序写入。
+算衡的一个包可以放多道题，按给出的顺序写入。
 [note] 是导入后需要手动处理的事项；目标 OJ 不能正确评测的题目会报错，不生成文件。
 """
 
@@ -34,7 +34,7 @@ def main():
         if not os.path.isdir(problem_dir):
             sys.exit("[error] 题目目录不存在: %s" % problem_dir)
     if len(args.problem_dir) > 1 and (args.target != "syncoj" or not (args.out or args.check)):
-        sys.exit("[error] 多道题只能合并为 SyncOJ 题目包，并且要用 --out 指定文件名")
+        sys.exit("[error] 多道题只能合并为算衡题目包，并且要用 --out 指定文件名")
     try:
         if args.target == "syncoj":
             problems, content = oj_targets.build_syncoj_contest(args.problem_dir)

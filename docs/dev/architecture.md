@@ -17,10 +17,10 @@ flowchart LR
   plugin --> service
   skill --> scripts[Python 脚本]
   service --> scripts
-  scripts --> oj[(Hydro / HOJ / SyncOJ / DOMjudge / QDUOJ / UOJ)]
+  scripts --> oj[(Hydro / HOJ / 算衡 / DOMjudge / QDUOJ / UOJ)]
 ```
 
-- `WorkbenchService` 负责扫描题目、限制路径、保存比赛计划与 OJ 档案，并以固定参数调用 Python 脚本。
+- `WorkbenchService` 负责扫描题目、限制路径、保存比赛计划与 OJ 连接，并以固定参数调用 Python 脚本。
 - 出题、打包、评测与发布的逻辑都在 Python 脚本中。面板与 MCP 不重复实现，结果与手工运行一致。
 - `generator/native_core.cpp` 只负责启动程序、限制时间与内存、比较大输出，由 `runner.py` 编译和调用。判定规则留在 Python 中，
   没有内核时用 `run_limited.py` 完成同样的工作；改动其中一个时，另一个也要改，由 `tools/test_oj_packages.py` 核对两者一致。
@@ -36,6 +36,11 @@ flowchart LR
 | `src/client/card.ts`、`card-styles.ts` | 对话内卡片，在客户端的沙盒中运行，直接实现 MCP Apps 的 postMessage 协议 |
 | `src/card-report.ts` | 从工具的文本结果中取出卡片要显示的内容 |
 | `src/server.ts` | 独立面板的本机 HTTP 服务与访问控制 |
+| `src/api/external.ts` | 对外接口 `algohone api`：逐个字段转换，预演与确认码 |
+| `src/api/actions.ts` | 面板的每个动作怎样对外开放：权限、字段、是否确认，或不开放的原因 |
+| `src/api/access.ts` | 访问令牌的签发、核对、撤销与调用记录 |
+| `src/client/embed.ts` | 与嵌入面板的网页收发消息：位置、标题与配色 |
+| `src/client/link.ts` | 读取面板地址中要打开的页面 |
 | `src/api/contract.ts` | 面板与宿主共用的接口类型 |
 | `src/api/service.ts`、`routes.ts` | 系统主体与 HTTP 路由 |
 | `src/api/command.ts` | 运行内置脚本：查找 Python、取回输出与超时处理 |
@@ -90,7 +95,11 @@ flowchart LR
 - `lib/client.js` 只能引用 DeepSeek Harness 网页端已提供的模块，清单见 `tsdown.config.ts` 中的 `CLIENT_EXTERNALS`。
 - 仓库根目录不能有 `bin/` 目录，否则 claude.ai 会拒绝安装插件。命令入口是 `lib/cli.js`。
 - 除 Claude Code 外，各 agent 共用 `.agents/skills/`，避免出现多份同名技能。
-- 发布题目只能由用户在面板中确认，或明确要求执行脚本。MCP 服务不提供发布工具。
+- 发布题目只能由用户在面板或调用 `algohone api` 的程序中看过预演再确认，或明确要求执行脚本。MCP 服务不提供发布工具。
+- `algohone api`、`algohone pick --json`、`AHO_EMBED_ORIGIN` 与面板地址中的参数是对外接口，按 [docs/api.md](../api.md) 的承诺保持兼容。改 `WorkbenchService` 时不能让它们的字段跟着变。
+- 新增面板动作时要在 `src/api/actions.ts` 写明归哪项权限、要不要确认，或为什么不开放，并写进 `docs/api.md`，否则编译或测试不通过。已有的权限名称不能改。
+- 访问令牌不能签发令牌，也不能接触保存的密码、OJ 连接的地址与调用记录。
+- 面板默认不能被嵌入，只接受 `AHO_EMBED_ORIGIN` 给出的本机来源，不能放宽到其他地址。
 - 更新一律经 npm 命令进行，不自行下载或解压。后台更新不能向 MCP 的标准输出写内容。
 - 从 git 检出目录运行时不自动更新。
 - 更新会替换程序文件，已经启动的进程仍是旧程序。面板打开时（`src/api/running.ts` 中的登记）后台不能直接安装，由面板询问并在更新后重启；有任务运行时不安装。

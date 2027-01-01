@@ -49,7 +49,7 @@ export function AnalysisSection(props: {
   readonly run: RunAction
 }): ReactElement {
   const { contest } = props
-  // SyncOJ tokens cannot read scores; its exported table works.
+  // AlgoGauge tokens cannot read scores; its exported table works.
   const profiles = props.state.oj.profiles.filter((profile) => profile.kind !== 'syncoj')
   const [profileId, setProfileId] = useState('')
   const [target, setTarget] = useState('')
@@ -130,7 +130,7 @@ export function AnalysisSection(props: {
       <p className="aho-hint" aria-live="polite">
         {active ? job?.status === 'running' ? job.message : '准备分析'
           : !configured ? '此连接还没有登录，请先在「OJ」页登录。'
-            : profile === undefined ? '每行一名选手，每题一列得分。Hydro、HOJ、SyncOJ 导出的 OI 成绩表可以直接使用。'
+            : profile === undefined ? '每行一名选手，每题一列得分。Hydro、HOJ、算衡导出的 OI 成绩表可以直接使用。'
               : profile.kind === 'uoj' ? '读取每题得分与逐点结果，不修改 OJ 上的内容。要先在 UOJ 公布成绩；每人每题一次请求，人多时需要几分钟。'
                 : profile.kind === 'domjudge' ? '读取每题是否通过与逐点结果，不修改 OJ 上的内容。通过算满分，没有通过算 0 分。'
                   : '读取每题得分与逐点结果，不修改 OJ 上的内容。每人每题一次请求，人多时需要几分钟。'}

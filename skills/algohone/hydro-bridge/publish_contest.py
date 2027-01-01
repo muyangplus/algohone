@@ -22,6 +22,7 @@ publish_contest.py —— 在 Hydro 上创建比赛，并加入已经发布的�
 """
 
 import argparse
+import json
 import re
 import sys
 from datetime import datetime
@@ -81,6 +82,7 @@ def publish(args, start):
         sys.exit(f"[error] 比赛已创建，但题目与预期不一致，请到网页核对: {url}")
     if args.assign and sorted(contest.get("assign") or []) != sorted(args.assign):
         sys.exit(f"[error] 比赛已创建，但没有限定用户组，域内所有人都能看到，请立即到网页处理: {url}")
+    print("[contest] " + json.dumps({"id": str(tid), "url": url}))
     print(f"[ok] 已创建比赛: {url}")
     print("[next] 请到网页核对时间、题目顺序与参赛权限")
 

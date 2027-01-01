@@ -122,9 +122,9 @@ Enter the names of user groups (用户组) in the domain under Only for user gro
 
 DOMjudge can limit a contest to chosen teams or team categories on its website. Its API cannot, so set this yourself after creating the contest. QDUOJ and the community edition of UOJ have no classes or teams. QDUOJ can set a contest password on its website.
 
-### SyncOJ sessions
+### AlgoGauge sessions
 
-SyncOJ calls a contest a session (场次). Its access tokens can only list sessions and import problems, so create the session in its admin site first, and then [publish the problems to it](publishing.md#publish-to-syncoj).
+AlgoGauge calls a contest a session (场次). Its access tokens can only list sessions and import problems, so create the session in its admin site first, and then [publish the problems to it](publishing.md#publish-to-algogauge).
 For adding contestants, managing teams, and more options, see [Manage contests and teams](publishing.md#manage-contests-and-teams).
 
 ## Post-contest analysis
@@ -139,7 +139,7 @@ The result shows the mean, median, standard deviation, score distribution, and d
 | DOMjudge | Accepted or not per problem and result per test | A sheet with one contestant per row and one score column per problem |
 | QDUOJ | Score per problem and result per test, if the contest is visible to contestants | Same as above |
 | UOJ | Score per problem and result per test, after the results are published | Same as above |
-| SyncOJ | Not supported, access tokens cannot read results | CSV exported from the results (成绩) page, score per problem only |
+| AlgoGauge | Not supported, access tokens cannot read results | CSV exported from the results (成绩) page, score per problem only |
 | Others | Not supported | CSV or xlsx in the format below |
 
 To read results directly, the credential needs permission to view results and all submissions. In ACM contests, an accepted problem counts as full score and any other as 0.

@@ -1,4 +1,8 @@
+<p align="center"><img src="../images/icon.svg" width="72" alt="AlgoHone icon"></p>
+
 # AlgoHone
+
+[Project page (Chinese)](https://www.muyangplus.top/projects/algohone) | [npm](https://www.npmjs.com/package/@muyangplus/algohone)
 
 [![npm](https://img.shields.io/npm/v/%40muyangplus%2Falgohone)](https://www.npmjs.com/package/@muyangplus/algohone)
 [![GitHub Release](https://img.shields.io/github/v/release/muyangplus/algohone)](https://github.com/muyangplus/algohone/releases)
@@ -6,7 +10,7 @@
 [![License](https://img.shields.io/github/license/muyangplus/algohone)](https://github.com/muyangplus/algohone/blob/main/LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
-[简体中文](../../README.md) | **English** | [Project page (Chinese)](https://www.muyangplus.top/projects/algohone/)
+[简体中文](../../README.md) | **English**
 
 AlgoHone (算砚) is a workbench for competitive programming problem setters. It helps you and an AI agent
 take a problem all the way from choosing a topic to publishing it on a judge.
@@ -14,8 +18,8 @@ take a problem all the way from choosing a topic to publishing it on a judge.
 - **Set problems**: fix the topic, design the tests and score table, and write the statement, model solution, data, and editorial.
 - **Verify**: judge locally, stress test, validate the data, and use wrong solutions to measure how strong the data is. testlib checkers and interactive problems are supported.
 - **Import**: turn an existing Hydro, HOJ, or Polygon package into a problem directory that you can edit, judge, and package again.
-- **Package**: build packages for Hydro, HOJ, SyncOJ, HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ.
-- **Publish**: publish problems to your own Hydro, HOJ, SyncOJ, DOMjudge, QDUOJ, or UOJ. On all of them except SyncOJ, you can also compare and update published problems and create contests.
+- **Package**: build packages for Hydro, HOJ, [AlgoGauge](https://github.com/muyangplus/algogauge) (算衡, formerly SyncOJ), HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ.
+- **Publish**: publish problems to your own Hydro, HOJ, AlgoGauge, DOMjudge, QDUOJ, or UOJ. On all of them except AlgoGauge, you can also compare and update published problems and create contests.
 - **Run contests**: pick problems by difficulty and topic, generate the contest PDF, sample archives, and Lemon data, create the contest on Hydro, HOJ, DOMjudge, QDUOJ, or UOJ, and analyze one or more contests to build the next one around weak topics.
 - **Manage**: create, filter, and batch-process problems in the panel, send instructions to the agent you are using, keep your problem-setting habits in template presets, and save versions of each problem with git.
 
@@ -81,6 +85,7 @@ To learn the workflow first, follow the [tutorial](getting-started.md) with the 
 | [Packaging and publishing](publishing.md) | What is supported on nine judges, and how to publish, compare, and update problems |
 | [Management panel](panel.md) | The nine tabs, the compact panels inside agents, and security limits |
 | [Command and tool reference](reference.md) | The `algohone` command, MCP tools, environment variables, data locations, and scripts |
+| [External interface](api.md) | How other programs pick problems, read problem data, publish, create contests, and embed the panel |
 | [`spec.json` fields](spec.md) | All common fields of the problem configuration file |
 | [Glossary](glossary.md) | Names used throughout the documentation and the panel |
 | [FAQ](faq.md) | Common errors in installation, judging, packaging, and publishing |
@@ -102,7 +107,7 @@ The following are available only in Chinese:
 ## Known limitations
 
 - Publishing, comparing, updating, and creating contests on Hydro and HOJ have been verified only on locally hosted instances, not on production sites.
-- Publishing to SyncOJ from the panel uses an access token and requires SyncOJ 0.7.0 or later. With earlier versions, import the package in its admin site.
+- Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. With earlier versions, import the package in its admin site.
 - On DOMjudge, QDUOJ, and UOJ Community Edition, the panel can publish, compare, and update problems and create contests, but cannot read results. This too was verified only on locally hosted instances.
 - For HUSTOJ, Luogu, and DMOJ, only packages are generated and you import them yourself. HUSTOJ and Luogu packages have not been tested on a real instance.
 - Cursor, Windows, and macOS have not been tested.

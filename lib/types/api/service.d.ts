@@ -278,6 +278,15 @@ export declare class WorkbenchService {
     private ojSignIn;
     /** Sign in with a password. `login` is what to keep: the password for DOMjudge, a cookie or token for the others. */
     private exchange;
+    /** Sign in for the life of this process only. Unlike `oj-sign-in`, a remembered password stays as it is. */
+    signInOnce(id: string, login: {
+        readonly password: string;
+    } | {
+        readonly token: string;
+    }): Promise<{
+        readonly ok: boolean;
+        readonly message: string;
+    }>;
     private keepLogin;
     /** Delete the passwords in an unencrypted keyring, including those of connections that are gone. */
     private clearExposed;
@@ -309,16 +318,16 @@ export declare class WorkbenchService {
     private ojUpdate;
     /** List the teams the account can publish to, so that the panel can offer them. */
     private ojTeams;
-    /** List the contests of a SyncOJ server, so that the panel can offer them. */
+    /** List the contests of an AlgoGauge server, so that the panel can offer them. */
     private syncojContests;
     /**
-     * Import problems into a SyncOJ contest. The dry run uploads the
-     * package for SyncOJ to review, which leaves the contest unchanged. The script
+     * Import problems into an AlgoGauge contest. The dry run uploads the
+     * package for AlgoGauge to review, which leaves the contest unchanged. The script
      * reviews again before writing, and stops at an overwrite or a running contest
      * that the request does not accept.
      */
     private syncojPublish;
-    /** Find one SyncOJ connection by id. */
+    /** Find one AlgoGauge connection by id. */
     private requireSyncoj;
     /** Start the one background job allowed at a time. */
     private startJob;

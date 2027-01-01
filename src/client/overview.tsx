@@ -24,6 +24,10 @@ export function OverviewTab(props: {
   readonly busy: string | null
   readonly run: RunAction
   readonly onNavigate: (tab: TabKey) => void
+  /** The panel shows no header, so nothing here leads to the pages about the workbench itself. */
+  readonly bare: boolean
+  /** Leave out the offers of an update and of the guide. */
+  readonly quiet: boolean
   readonly onCreate: () => void
   readonly onGuide: () => void
   readonly onGuideDone: () => void
@@ -54,7 +58,7 @@ export function OverviewTab(props: {
   const agents = state.environments.filter((entry) => entry.scope === 'user')
   return (
     <div className="aho-stack">
-      {state.update?.available || state.update?.restart ? (
+      {!props.bare && !props.quiet && (state.update?.available || state.update?.restart) ? (
         <div className="aho-banner">
           <span>{state.update.restart ? `已更新到 v${state.version}，重新启动后生效。` : `有新版本 v${state.update.latest}。`}</span>
           <button type="button" className="aho-btn" onClick={() => props.onNavigate('update')}>查看更新日志</button>
@@ -68,7 +72,7 @@ export function OverviewTab(props: {
           </span>
         </div>
       )}
-      {state.guide.status !== 'news' ? null : (
+      {props.quiet || state.guide.status !== 'news' ? null : (
         <div className="aho-banner">
           <span>可以比对这台电脑与内置标准环境的速度，看看标程会不会因为电脑较慢而超时。</span>
           <button type="button" className="aho-btn" onClick={props.onGuide}>打开引导</button>
@@ -105,7 +109,7 @@ export function OverviewTab(props: {
             <h2 className="aho-card-title">
               比赛<button type="button" className="aho-link" onClick={() => props.onNavigate('contests')}>管理</button>
             </h2>
-            {state.contests.length === 0 ? <p className="aho-hint">还没有比赛方案。可以把若干题目组合起来，一键构建整场。</p> : (
+            {state.contests.length === 0 ? <p className="aho-hint">还没有比赛计划。可以把若干题目组合起来，一键构建整场。</p> : (
               <ul className="aho-rows">
                 {state.contests.map((contest) => (
                   <li key={contest.id}>
@@ -177,7 +181,7 @@ export function OverviewTab(props: {
           </section>
           <section className="aho-card">
             <h2 className="aho-card-title">
-              agent 环境<button type="button" className="aho-link" onClick={() => props.onNavigate('environments')}>管理</button>
+              agent 环境{props.bare ? null : <button type="button" className="aho-link" onClick={() => props.onNavigate('environments')}>管理</button>}
             </h2>
             <ul className="aho-agents">
               {agents.map((entry) => <li key={entry.agent} title={environmentStatus(entry)}><Dot tone={environmentTone(entry)} />{entry.label}<span className="aho-sr">{environmentStatus(entry)}</span></li>)}

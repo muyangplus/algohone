@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_oj_packages.py —— Hydro / HOJ / LemonLime 与 SyncOJ / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 打包测试（标准库 + g++）。
+test_oj_packages.py —— Hydro / HOJ / LemonLime 与算衡 / HUSTOJ / QDUOJ / 洛谷 / UOJ / DOMjudge / DMOJ 打包测试（标准库 + g++）。
 
 除了检查包内配置，还按各 OJ 的调用约定真实编译并运行转换后的 checker 与 interactor。
 """
@@ -281,7 +281,7 @@ class PackageTest(unittest.TestCase):
             run = subprocess.run([program, self.root / "in", self.root / "ans", self.root], input=reply, capture_output=True)
             self.assertEqual((run.returncode, run.stdout), (code, b"5\n"), run.stderr)
 
-    # ---------- SyncOJ 原生格式 ----------
+    # ---------- 算衡原生格式 ----------
 
     def syncoj(self, pdir):
         """返回 (清单版本, 题目, 数据包配置, 数据包文件, 提示)。"""
@@ -325,7 +325,7 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual((version, entry["problem_type"], config["type"]), (2, kind, kind))
                 self.assertIn("0.5.0", notes)
                 if kind != "interactive":
-                    self.refuse(pdir, "uoj", "SyncOJ")
+                    self.refuse(pdir, "uoj", "算衡")
         self.assertIsNone(entry["time_limit_ms"])
         version, entry, _, _, _ = self.syncoj(self.problem(judge={"compare": "strict"}))
         self.assertEqual((version, entry["compare_mode"]), (2, "strict"))
@@ -1322,7 +1322,7 @@ class PackageTest(unittest.TestCase):
         problem = self.hoj(pdir)["problem"]
         self.assertIn("EXTRA-BEFORE", problem["description"])
         self.assertIn("EXTRA-AFTER", problem["hint"])
-        # SyncOJ、洛谷、UOJ 与 DMOJ 的包不含题面。
+        # 算衡、洛谷、UOJ 与 DMOJ 的包不含题面。
         for target in ("hustoj", "qduoj", "domjudge"):
             with self.subTest(target):
                 content = b"".join(self.build(pdir, target)[0].values()).decode("utf-8", "replace")

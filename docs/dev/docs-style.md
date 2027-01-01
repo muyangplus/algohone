@@ -12,7 +12,7 @@
 | `README.md` | 第一次接触项目的人 | 用途、快速开始、运行环境、文档入口、已知限制 |
 | `docs/` | 使用者 | 按任务划分的使用说明 |
 | `docs/en/` | 使用者 | 英文版：首页与 `docs/` 中的使用说明，见[英文文档](#英文文档) |
-| `docs/images/` | 所有人 | 界面截图，说明与截图要求见其中的 `README.md` |
+| `docs/images/` | 所有人 | 项目图标与界面截图，说明与截图要求见其中的 `README.md` |
 | `DEVELOPMENT.md` | 开发者 | 日常开发：准备、验收、提交与版本规则 |
 | `docs/dev/` | 开发者 | 架构、发布流程、经验记录、本规范 |
 | `version-records/` | 所有人 | 版本号、更新日志、路线图 |
@@ -37,7 +37,7 @@
 
 ## 怎么写
 
-- 每份文档只有一个一级标题，标题下用一两句话说明本文讲什么，以「本文」或「本目录」开头。
+- 每份文档只有一个一级标题，标题下用一两句话说明本文讲什么，以「本文」或「本目录」开头。仓库首页的标题上方可以放居中的项目图标。
 - 标题逐级增加，不跳级。
 - 只写当前版本的行为。改动经过写进更新日志，不写进使用说明。
 - 没有验证过的内容要明确说明，不写成已经可用。
@@ -62,6 +62,8 @@
 | interactor | 交互器、交互程序 |
 | 测试点 | 数据点、测试用例 |
 | 目录 | 文件夹 |
+| 比赛计划 | 比赛方案 |
+| OJ 连接 | OJ 档案 |
 | 点击 | 点选、单击 |
 | 连接测试 | 测试连接 |
 | agent、技能 | Agent、skill |
@@ -102,6 +104,7 @@
 | 模板预设与知识点 | `docs/presets.md` |
 | 新的名称 | `docs/glossary.md` |
 | 安装方式、支持的 agent | `README.md`、`docs/installation.md` |
+| 对外接口、嵌入面板 | `docs/api.md` |
 | 面板界面或接口 | `docs/panel.md`、`docs/images/` 中的截图、`skills/algohone/specs/native-panel.md` |
 | 支持的 OJ 或打包行为 | `docs/publishing.md`、`skills/algohone/generator/README.md` |
 | 运行环境要求 | `README.md`、`version-records/VERSION.md` |

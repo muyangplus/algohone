@@ -69,7 +69,7 @@ function ContestBar(props: { readonly picked: readonly ContestEntry[]; readonly 
       {!asked ? null : (
         <div className="aho-dock-window">
           <h3>删除 {picked.length} 场比赛？</h3>
-          <p className="aho-hint aho-warn">会删除方案与赛后分析，不能撤回。题目与 OJ 上的比赛不受影响。</p>
+          <p className="aho-hint aho-warn">会删除比赛计划与赛后分析，不能撤回。题目与 OJ 上的比赛不受影响。</p>
           <p>{picked.map((contest) => contest.title).join('、')}</p>
           <div className="aho-row">
             <button type="button" className="aho-btn danger is-confirm" disabled={disabled} onClick={() => void remove()}>确认删除 {picked.length} 场</button>
@@ -237,15 +237,18 @@ export function ContestsTab(props: {
   readonly state: WorkbenchState
   readonly busy: string | null
   readonly run: RunAction
+  /** Id of the contest on screen; `null` shows the first one. */
+  readonly contestId: string | null
+  readonly onContest: (id: string | null) => void
   readonly onConnect: () => void
   readonly onOpenProblem: (name: string) => void
 }): ReactElement {
+  const { contestId, onContest: setContestId } = props
   const contests = props.state.contests ?? []
   const problems = props.state.problems ?? []
   const { profiles } = props.state.oj
   const [draft, setDraft] = useState<ContestDraft | null>(null)
   const [editing, setEditing] = useState(false)
-  const [contestId, setContestId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const ticks = useTicks()
@@ -311,7 +314,7 @@ export function ContestsTab(props: {
     setFormError(null)
     void props.run(
       `contest-save:${id}`,
-      `保存比赛方案 ${title}`,
+      `保存比赛计划 ${title}`,
       { kind: 'contest-save', contest: { ...draft, id, title } },
     ).then((ok) => {
       if (!ok) return
@@ -329,7 +332,7 @@ export function ContestsTab(props: {
   const draftPreset = presetOf(props.state, draft?.preset)
   const form = draft === null ? null : (
         <section className="aho-form">
-          <h2 className="aho-card-title">{editing ? '编辑比赛方案' : '新建比赛方案'}</h2>
+          <h2 className="aho-card-title">{editing ? '编辑比赛计划' : '新建比赛计划'}</h2>
           <div className="aho-form-grid">
             <label className="aho-field">
               <span>比赛 id</span>
@@ -423,7 +426,7 @@ export function ContestsTab(props: {
           <div className="aho-form-actions">
             <button type="button" className="aho-btn ghost" onClick={() => setDraft(null)}>取消</button>
             <button type="button" className="aho-btn primary" disabled={disabled} onClick={submit}>
-              保存方案
+              保存计划
             </button>
           </div>
         </section>
@@ -433,8 +436,8 @@ export function ContestsTab(props: {
     return (
       <div className="aho-page">
         <div className="aho-placeholder">
-          <h2>还没有比赛方案</h2>
-          <p>把若干题目组合成一个方案，之后可以一键重新构建。</p>
+          <h2>还没有比赛计划</h2>
+          <p>把若干题目组合成一个计划，之后可以一键重新构建。</p>
           <button type="button" className="aho-btn primary" onClick={openNew} disabled={disabled}>
             <PlusIcon size={13} />新建比赛
           </button>

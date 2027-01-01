@@ -24,6 +24,8 @@ If it is not installed globally, use `npx @muyangplus/algohone` instead of `algo
 | `algohone build <problem> [--target <judge>] [--json]` | Package a problem, for Hydro and HOJ by default |
 | `algohone import <package> [--root <directory>] [--json]` | [Import](authoring.md#import-existing-problems) a Hydro, HOJ, or Polygon package, creating a new directory for each problem |
 | `algohone pick <criterion>… [--repeat] [--save <contest-title>] [--root <directory>] [--json]` | [Pick problems by criteria](contests.md#pick-problems-by-criteria), and optionally save them as a contest plan |
+| `algohone api <name> [--root <directory>]` | The stable interface for other programs, with JSON requests and answers, see [External interface](api.md) |
+| `algohone token [create\|revoke <id>\|log] [--root <directory>] [--json]` | List, issue, and revoke [access tokens](api.md#access-tokens) of the external interface, and show the call log. Tokens can only be issued in a terminal |
 | `algohone similar <problem> [--json]` | Check whether the text for duplicate search is safe to share, and list the websites. Works offline, see [Duplicate search](checking.md#duplicate-search) |
 | `algohone review <problem> [--json]` | Show the latest review result, see [Problem review](checking.md#problem-review) |
 | `algohone inbox wait [--agent <name>] [--timeout <seconds>] [--json]` | Wait for an [instruction from the panel](panel.md#send-instructions-to-an-agent), print it, and exit. Waits up to 110 minutes by default |
@@ -107,13 +109,15 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `AHO_PYTHON` | Python interpreter used by `algohone` |
 | `AHO_SOLUTION_PYTHON` | Interpreter that runs Python solutions, `pypy3` preferred by default, see [Solution languages](checking.md#solution-languages) |
 | `AHO_HOME` | System data directory, `~/.algohone` by default. An existing data directory from an old version is still used |
+| `AHO_API_TOKEN` | An [access token](api.md#access-tokens) of the external interface. When set, `algohone api` can only do what the token allows |
+| `AHO_EMBED_ORIGIN` | The local web page that may [embed the panel](api.md#embed-the-panel), written as `http://127.0.0.1:<port>`. Embedding is not allowed by default |
 | `AHO_NO_UPDATE` | Set to 1 to turn off background checks and automatic updates |
 | `AHO_IGNORE_BUSY` | Set to 1 to ignore whether [the computer is busy](checking.md#when-the-computer-is-busy) and not to convert times to the standard environment |
 | `AHO_NATIVE` | Set to 0 to turn off the C++ acceleration core. Judging and stress testing give the same results, only more slowly |
 | `HYDRO_PASSWORD`, `HYDRO_COOKIE` | Credentials for publishing to Hydro |
 | `HOJ_PASSWORD`, `HOJ_TOKEN` | Credentials for publishing to HOJ |
-| `SYNCOJ_TOKEN` | Access token for publishing to SyncOJ |
-| `SYNCOJ_PASSWORD` | Password of a SyncOJ administrator, only used by the panel to issue an access token |
+| `SYNCOJ_TOKEN` | Access token for publishing to AlgoGauge |
+| `SYNCOJ_PASSWORD` | Password of an AlgoGauge administrator, only used by the panel to issue an access token |
 | `DOMJUDGE_PASSWORD`, `QDUOJ_PASSWORD`, `UOJ_PASSWORD` | Passwords for publishing to DOMjudge, QDUOJ, and UOJ |
 | `DOMJUDGE_COOKIE`, `QDUOJ_COOKIE`, `UOJ_COOKIE` | The same, with the cookie from a browser login |
 
@@ -129,6 +133,9 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/inbox/`, `inbox.json` | [Instructions sent to agents](panel.md#send-instructions-to-an-agent) from the panel and their results, readable only by the current user and removed seven days after they are done, and whether to ask before sending |
 | `~/.algohone/proposals/` | Suggested changes from agents that you have not [confirmed](panel.md#confirm-suggestions-from-an-agent) yet, readable only by the current user |
 | `~/.algohone/update.json` | Update settings |
+| `~/.algohone/api-tokens.json` | Names, permissions, expiry, and hashes of [access tokens](api.md#access-tokens), not the tokens themselves |
+| `~/.algohone/api-calls.jsonl` | The log of calls made with access tokens. Over 2 MB a new file is started and the previous one is kept |
+| `~/.algohone/cache/confirm/` | Confirmation codes of the [external interface](api.md#dry-run-then-confirm), valid for one hour |
 | `~/.algohone/cache/running/` | Open panels and running tasks, used before an update to decide whether to ask or wait |
 | `~/.algohone/retest.json`, `benchmark.json` | Settings for [retesting](checking.md#retesting-after-a-timeout) and [timeouts](checking.md#how-timeouts-are-decided), including the standard environment |
 | `~/.algohone/panel.json`, `guide.json` | Where batch operations and topic groups are shown, how many problems run at once; whether the [guide](panel.md#guide) was shown, and the latest speed comparison |
@@ -171,7 +178,7 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `generator/blind_review.py` | Check for phrases that lack context |
 | `generator/build_package.py`, `verify_package.py` | Hydro packages |
 | `generator/build_hoj_package.py`, `verify_hoj_package.py` | HOJ packages |
-| `generator/build_oj_package.py`, `verify_oj_package.py` | SyncOJ, HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ packages |
+| `generator/build_oj_package.py`, `verify_oj_package.py` | AlgoGauge, HUSTOJ, QDUOJ, Luogu, UOJ, DOMjudge, and DMOJ packages |
 | `generator/import_package.py` | Import Hydro, HOJ, and Polygon packages |
 | `generator/package_samples.py` | Package the full samples and update the references in the statement |
 | `generator/build_statement_pdf.py` | Contest PDF, needs XeLaTeX |
@@ -184,10 +191,10 @@ The scripts are in the [skill directory](installation.md#where-the-skill-directo
 | `hydro-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_contest.py` | Manage Hydro |
 | `hydro-bridge/fetch_results.py`, `hoj-bridge/fetch_results.py`, `oj-bridge/fetch_results.py` | Fetch contest results and results per test |
 | `hoj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py`, `manage_hoj.py` | Manage HOJ. All except `list_languages.py` and `manage_hoj.py` take `--gid` for a [team](publishing.md#publish-to-a-team) |
-| `syncoj-bridge/publish_problem.py` | Publish to a SyncOJ session |
+| `syncoj-bridge/publish_problem.py` | Publish to an AlgoGauge session |
 | `oj-bridge/publish_problem.py`, `update_problem.py`, `list_ids.py`, `list_languages.py`, `publish_contest.py` | Manage DOMjudge, QDUOJ, and UOJ |
 
 For options and examples, see the [generator notes](../../skills/algohone/generator/README.md),
 [Hydro integration](../../skills/algohone/hydro-bridge/README.md), [HOJ integration](../../skills/algohone/hoj-bridge/README.md),
-[SyncOJ integration](../../skills/algohone/syncoj-bridge/README.md), and
+[AlgoGauge integration](../../skills/algohone/syncoj-bridge/README.md), and
 [DOMjudge, QDUOJ, and UOJ integration](../../skills/algohone/oj-bridge/README.md) (all in Chinese).

@@ -205,7 +205,7 @@ def docs_check():
 
 # 使用说明与源码中容易混用的词，与 docs/dev/docs-style.md 的「用词」一致。
 WORDING = {"帐号": "账号", "登陆": "登录", "题包": "题目包", "缺省": "默认", "错解": "错误解法", "校验器": "校验程序", "交互器": "interactor",
-           "交互程序": "interactor", "数据点": "测试点", "文件夹": "目录", "如何": "怎样"}
+           "交互程序": "interactor", "数据点": "测试点", "文件夹": "目录", "比赛方案": "比赛计划", "OJ 档案": "OJ 连接", "如何": "怎样"}
 
 
 def format_problems(page, text):
@@ -225,7 +225,8 @@ def format_problems(page, text):
         found.append("应当以唯一的一级标题开头")
     if any(after > before + 1 for before, after in zip(levels, levels[1:])):
         found.append("标题跳级")
-    lead = [line for line in text.splitlines()[1:] if line.strip()]
+    # 仓库首页的一级标题上方可以放图标，说明从标题之后算起。
+    lead = [line for line in re.split(r"^# .*$", text, maxsplit=1, flags=re.M)[-1].splitlines() if line.strip()]
     if not lead or lead[0].startswith(("#", "|", "- ")):
         found.append("一级标题下缺少说明")
     # 规范本身要列出不使用的词；给 agent 看的规范不检查，各目录的 README 由 wording_check 检查。

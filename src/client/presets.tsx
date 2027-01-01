@@ -385,7 +385,7 @@ function CoverEditor(props: EditorProps<PresetCover> & { readonly cover: PresetC
         <span>注意事项，每行一条</span>
         <textarea className="aho-input aho-textarea" rows={11} readOnly={props.readOnly} disabled={props.disabled} value={notes} onChange={(event) => setNotes(event.target.value)} />
       </label>
-      <span className="aho-hint">特殊符号会原样显示。每场比赛可以在比赛方案中另写副标题、级别与考试时间。</span>
+      <span className="aho-hint">特殊符号会原样显示。每场比赛可以在比赛计划中另写副标题、级别与考试时间。</span>
       {props.readOnly ? null : (
         <EditorButtons
           disabled={props.disabled}

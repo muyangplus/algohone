@@ -1,6 +1,10 @@
+<p align="center"><img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/icon.svg" width="72" alt="算砚的图标"></p>
+
 # 算砚 AlgoHone
 
 *A workbench for competitive programming problem setters*
+
+[项目主页](https://www.muyangplus.top/projects/algohone) | [npm](https://www.npmjs.com/package/@muyangplus/algohone)
 
 [![npm](https://img.shields.io/npm/v/%40muyangplus%2Falgohone)](https://www.npmjs.com/package/@muyangplus/algohone)
 [![GitHub Release](https://img.shields.io/github/v/release/muyangplus/algohone)](https://github.com/muyangplus/algohone/releases)
@@ -8,15 +12,15 @@
 [![License](https://img.shields.io/github/license/muyangplus/algohone)](https://github.com/muyangplus/algohone/blob/main/LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/muyangplus/algohone)](https://github.com/muyangplus/algohone/stargazers)
 
-**简体中文** | [English](docs/en/README.md) | [项目主页](https://www.muyangplus.top/projects/algohone/)
+**简体中文** | [English](docs/en/README.md)
 
 算砚 AlgoHone，算法竞赛出题工作台：帮助你和 AI agent 一起完成从选知识点到发布题目的整个出题流程。
 
 - **出题**：锁定知识点，设计测试点与分数表，编写题面、标程、数据与题解。
 - **检验**：本地评测、随机对拍、校验数据，并用错误解法检验数据强度。支持 testlib checker 与交互题。
 - **导入**：把已有的 Hydro、HOJ 或 Polygon 题目包转成题目目录，继续修改、评测和重新打包。
-- **打包**：生成 Hydro、HOJ、SyncOJ、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 的题目包。
-- **发布**：把题目发布到你自己的 Hydro、HOJ、SyncOJ、DOMjudge、QDUOJ 或 UOJ。除 SyncOJ 外，还可以核对并更新线上的题目、创建比赛。
+- **打包**：生成 Hydro、HOJ、[算衡 AlgoGauge](https://github.com/muyangplus/algogauge)（原名 SyncOJ）、HUSTOJ、QDUOJ、洛谷、UOJ、DOMjudge 与 DMOJ 的题目包。
+- **发布**：把题目发布到你自己的 Hydro、HOJ、算衡、DOMjudge、QDUOJ 或 UOJ。除算衡外，还可以核对并更新线上的题目、创建比赛。
 - **办比赛**：按难度与知识点组卷，生成整卷 PDF、样例包与 Lemon 数据，在 Hydro、HOJ、DOMjudge、QDUOJ 与 UOJ 上创建比赛，分析比赛的成绩。
 - **管理**：在面板中新建、筛选和批量处理题目，把指令发送给正在使用的 agent，用模板预设统一出题习惯，用 git 保存每道题的版本。
 
@@ -79,6 +83,7 @@ npx @muyangplus/algohone panel
 | [打包与发布](docs/publishing.md) | 九种 OJ 的支持范围，发布、核对与更新题目 |
 | [管理面板](docs/panel.md) | 九个标签页、agent 内的精简面板与安全限制 |
 | [命令与工具参考](docs/reference.md) | `algohone` 命令、MCP 工具、环境变量、数据位置、脚本索引 |
+| [对外接口](docs/api.md) | 其他程序怎样选题、读取题目资料、发布题目、创建比赛与嵌入面板 |
 | [`spec.json` 字段](docs/spec.md) | 题目配置文件的全部常用字段 |
 | [术语表](docs/glossary.md) | 文档与面板中反复出现的名称 |
 | [常见问题](docs/faq.md) | 安装、评测、打包与发布中的常见报错 |
@@ -88,7 +93,7 @@ npx @muyangplus/algohone panel
 ## 已知限制
 
 - Hydro 与 HOJ 的发布、核对、更新与创建比赛只在本地搭建的实例上验证过，没有在正式站点上验收。
-- SyncOJ 可以用访问令牌在面板内发布，需要 SyncOJ 0.7.0 或更高版本；更早的版本请在它的后台导入题目包。
+- 算衡可以用访问令牌在面板内发布，需要算衡 0.7.0 或更高版本；更早的版本请在它的后台导入题目包。
 - DOMjudge、QDUOJ 与 UOJ 社区版可以在面板内发布、核对、更新题目与创建比赛，不能读取成绩，也只在本地搭建的实例上验证过。
 - HUSTOJ、洛谷与 DMOJ 只生成题目包，需要自己导入。HUSTOJ 与洛谷没有在真实实例上验收。
 - Cursor、Windows 与 macOS 没有实测。

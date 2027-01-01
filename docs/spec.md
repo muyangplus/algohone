@@ -36,7 +36,7 @@
 - 标准，例如 `-std=c++14`、`-std=c++17`、`-std=c++20`。本机的 g++ 支持的更新标准也可以使用；
 - 优化级别：`-O0`（不开优化）、`-O1`、`-O2` 或 `-O3`。C 解法使用相同的级别。
 
-本地评测、一键验题、对拍、重造数据与整卷 PDF 都使用它。本地编译总是加上 `-static`，其他参数只写进 SyncOJ 题目包。
+本地评测、一键验题、对拍、重造数据与整卷 PDF 都使用它。本地编译总是加上 `-static`，其他参数只写进算衡题目包。
 checker、interactor、校验程序与数据生成器固定使用 `-O2 -std=c++14 -static`。
 
 新题的编译选项与时限倍数取自[模板预设](presets.md)。修改预设不影响已经写在 `spec.json` 中的值。
@@ -78,11 +78,11 @@ checker、interactor 与 grader 的源码放在题目的 `data/` 或 `checker/` 
 | 题型 | 写法 | 可以打包到 |
 |---|---|---|
 | 自定义 checker | `"judge": { "spj": true, "checker": "checker.cpp" }` | 除 QDUOJ 外的 OJ |
-| 交互题 | `"judge": { "type": "interactive", "interactor": "interactor.cpp" }` | Hydro、HOJ、SyncOJ、DOMjudge、DMOJ |
-| 函数交互题 | `"judge": { "type": "grader", "grader": "grader.cpp" }` | SyncOJ、LemonLime |
-| 提交答案题 | `"judge": { "type": "answer_only" }` | SyncOJ |
+| 交互题 | `"judge": { "type": "interactive", "interactor": "interactor.cpp" }` | Hydro、HOJ、算衡、DOMjudge、DMOJ |
+| 函数交互题 | `"judge": { "type": "grader", "grader": "grader.cpp" }` | 算衡、LemonLime |
+| 提交答案题 | `"judge": { "type": "answer_only" }` | 算衡 |
 
-没有 checker 时，`judge.compare` 决定怎样比较输出。除 `both` 外只能打包到 SyncOJ：
+没有 checker 时，`judge.compare` 决定怎样比较输出。除 `both` 外只能打包到算衡：
 
 | 取值 | 比较方式 |
 |---|---|

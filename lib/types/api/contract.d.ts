@@ -15,7 +15,7 @@ export declare const PLUGIN_NAME = "@muyangplus/algohone";
 export declare const PACKAGE_LABELS: {
     readonly hydro: "Hydro";
     readonly hoj: "HOJ";
-    readonly syncoj: "SyncOJ";
+    readonly syncoj: "算衡";
     readonly hustoj: "HUSTOJ";
     readonly qduoj: "QDUOJ";
     readonly luogu: "洛谷";
@@ -164,7 +164,7 @@ export type OjKind = 'hydro' | 'hoj' | 'syncoj' | 'domjudge' | 'qduoj' | 'uoj';
 export declare const OJ_LABELS: Readonly<Record<OjKind, string>>;
 /** OJs that share the scripts in `oj-bridge/`; the workbench does not read their scores. */
 export type BasicOjKind = 'domjudge' | 'qduoj' | 'uoj';
-/** Whether new problems are published with an id chosen here. UOJ assigns its own; on SyncOJ an id belongs to a contest. */
+/** Whether new problems are published with an id chosen here. UOJ assigns its own; on AlgoGauge an id belongs to a contest. */
 export declare function choosesIds(kind: OjKind): boolean;
 /** Whether an OJ is one of {@link BasicOjKind}. */
 export declare function isBasicOj(kind: OjKind): kind is BasicOjKind;
@@ -182,13 +182,13 @@ export interface OjProfile {
     readonly base: string;
     /** User name to sign in with; empty when a cookie or token is given directly. */
     readonly user: string;
-    /** Name of the environment variable to use when nothing was entered in the panel. It holds the password when there is a {@link user} (except for SyncOJ, which only takes access tokens), and otherwise a cookie or token. */
+    /** Name of the environment variable to use when nothing was entered in the panel. It holds the password when there is a {@link user} (except for AlgoGauge, which only takes access tokens), and otherwise a cookie or token. */
     readonly credentialEnv: string;
     /** How to reach the OJ. Left out, it follows the environment and the system proxy; `proxy` uses {@link proxy}, or the system proxy when that is left out. */
     readonly route?: 'direct' | 'proxy';
     /** HTTP proxy for the route `proxy`, such as `http://127.0.0.1:7890`. */
     readonly proxy?: string;
-    /** How new problems are numbered: the first id, such as `P1001`, or text with variables, such as `{{英文名}}`; see `numbering.ts`. Left out, they continue the ids the OJ already has. Not used for UOJ, which assigns ids, and SyncOJ, whose ids belong to a contest. */
+    /** How new problems are numbered: the first id, such as `P1001`, or text with variables, such as `{{英文名}}`; see `numbering.ts`. Left out, they continue the ids the OJ already has. Not used for UOJ, which assigns ids, and 算衡, whose ids belong to a contest. */
     readonly idRule?: string;
     /** Languages of the OJ and which local ones they stand for; see `languages.ts`. Left out, new problems allow what the OJ or the package decides. */
     readonly languages?: OjLanguages;
@@ -212,7 +212,7 @@ export interface OjLanguages extends LanguageChoice {
     readonly online: readonly OjLanguage[];
     readonly readAt: string;
 }
-/** Whether publishing decides the languages of a problem there. DOMjudge and UOJ do not take them with a problem, and SyncOJ has only C and C++. */
+/** Whether publishing decides the languages of a problem there. DOMjudge and UOJ do not take them with a problem, and AlgoGauge has only C and C++. */
 export declare function mapsLanguages(kind: OjKind): boolean;
 /** A part of an OJ with problems and contests of its own: a HOJ team, named by a number, or a Hydro domain, named by a word. */
 export interface TeamRef {
@@ -265,6 +265,13 @@ export interface PublishJob {
     /** Current step while running, final result afterwards. */
     readonly message: string;
     readonly command?: CommandResult;
+    /** The contest made on the OJ; only when a contest was created. */
+    readonly created?: CreatedContest;
+}
+/** A contest on an OJ, as its page address and its id there. */
+export interface CreatedContest {
+    readonly id: string;
+    readonly url: string;
 }
 /** What a batch does with each of its problems, or with each contest plan for `contest-build`. */
 export type BatchOp = 'check' | 'build' | 'publish-plan' | 'publish' | 'contest-build';
@@ -555,14 +562,14 @@ export interface VerifyJob {
 export type ContestRule = 'oi' | 'ioi' | 'acm';
 /** Rules each kind of OJ can create a contest with. */
 export declare const CONTEST_RULES: Readonly<Record<OjKind, readonly ContestRule[]>>;
-/** One contest on a SyncOJ server. */
+/** One contest on an AlgoGauge server. */
 export interface SyncojContest {
     readonly id: number;
     readonly name: string;
-    /** SyncOJ status, such as `draft` or `running`. */
+    /** AlgoGauge status, such as `draft` or `running`. */
     readonly status: string;
 }
-/** What SyncOJ would import into a contest. */
+/** What AlgoGauge would import into a contest. */
 export interface SyncojPreview {
     readonly contest: SyncojContest;
     /** Running, frozen, or between its start and end time. */
@@ -1701,7 +1708,7 @@ export type WorkbenchAction =
     readonly team?: TeamRef;
     readonly dirs: readonly string[];
 }
-/** Fetch a published problem (not on SyncOJ) and compare it with the local one; changes nothing. */
+/** Fetch a published problem (not on AlgoGauge) and compare it with the local one; changes nothing. */
  | {
     readonly kind: 'oj-compare';
     readonly dir: string;
@@ -1727,15 +1734,15 @@ export type WorkbenchAction =
     readonly kind: 'oj-teams';
     readonly id: string;
 }
-/** List the contests of a SyncOJ server. */
+/** List the contests of an AlgoGauge server. */
  | {
     readonly kind: 'syncoj-contests';
     readonly id: string;
 } | {
-    /** Import one problem, or every problem of a saved contest plan, into a SyncOJ contest. */
+    /** Import one problem, or every problem of a saved contest plan, into an AlgoGauge contest. */
     readonly kind: 'syncoj-publish';
     readonly profileId: string;
-    /** Target contest on SyncOJ. */
+    /** Target contest on AlgoGauge. */
     readonly contestId: number;
     /** Problem directory; give either this or `plan`. */
     readonly dir?: string;
@@ -1934,6 +1941,16 @@ export interface ActionOutcome {
     readonly teams?: readonly OjTeam[];
     /** Answer of `syncoj-contests`. */
     readonly contests?: readonly SyncojContest[];
+    /** Answer of a `contest-publish` dry run: the problems in contest order and the description shown on the OJ. */
+    readonly contestPlan?: {
+        /** `published`: this computer has a record of publishing it there. */
+        readonly problems: readonly {
+            readonly problem: string;
+            readonly pid: string;
+            readonly published: boolean;
+        }[];
+        readonly description: string;
+    };
     /** Answer of a `syncoj-publish` dry run. */
     readonly preview?: SyncojPreview;
     /** The preset or topic an action created, changed or selected; the name of the problem that `problem-create` made. */

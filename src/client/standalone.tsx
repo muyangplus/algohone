@@ -4,6 +4,7 @@
  * @module @muyangplus/algohone/client/standalone
  */
 import { createRoot } from 'react-dom/client'
+import { followTheme } from './embed.js'
 import { WorkbenchPanel } from './panel.js'
 
 /** 面板样式读取的 `--dsw-*` 变量；在 DSH 中由外壳提供。 */
@@ -21,4 +22,5 @@ const THEME = `
 html, body, #root { height: 100%; margin: 0; }
 `
 
-createRoot(document.getElementById('root')!).render(<><style>{THEME}</style><WorkbenchPanel /></>)
+followTheme()
+createRoot(document.getElementById('root')!).render(<><style>{THEME}</style><WorkbenchPanel linked /></>)

@@ -23,7 +23,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
 |---|---|
 | Overview (总览) | Overall progress, problems that need attention, and the status of contests, judge connections, and agent environments |
 | Problems (题目) | Search by name and topic, [filter](#filter-problems) by difficulty and topic, [create](#create-a-problem) or [import](authoring.md#import-existing-problems) problems, see progress and the next step, run checks, package, and publish |
-| OJ | Manage connections to Hydro, HOJ, SyncOJ, DOMjudge, QDUOJ, and UOJ, log in, and test the connection |
+| OJ | Manage connections to Hydro, HOJ, AlgoGauge, DOMjudge, QDUOJ, and UOJ, log in, and test the connection |
 | Contests (比赛) | Save contest plans, [pick problems by criteria](contests.md#pick-problems-by-criteria), build deliverables, export editorials, create contests, and run the [post-contest analysis](contests.md#post-contest-analysis) |
 | Templates (模板) | Switch, copy, and edit [template presets](presets.md), and manage topics, their groups, and difficulty |
 | Versions (版本) | [Save problem versions](#save-problem-versions) with git and push them to a remote repository |
@@ -257,7 +257,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
 2. If a connection is not logged in, you can also log in where you publish.
 3. Select a problem in the Problems (题目) tab and open Publish (发布). Do a dry run, check the plan, and confirm.
 4. To use an HOJ team, click Load teams (读取团队) and choose it under Place in (放在), see [Publish to a team](publishing.md#publish-to-a-team). On Hydro you can choose [another domain](publishing.md#publish-to-a-hydro-domain) in the same way. This works for publishing problems, creating contests, and batch publishing.
-5. After publishing to any judge except SyncOJ, the problem is compared automatically and the result appears in the output. Then confirm it on the judge's website, see [Check after publishing](publishing.md#check-after-publishing).
+5. After publishing to any judge except AlgoGauge, the problem is compared automatically and the result appears in the output. Then confirm it on the judge's website, see [Check after publishing](publishing.md#check-after-publishing).
 6. If you change the problem later, click Compare online problem (核对线上题目) to see the differences and confirm the update, see [Update a published problem](publishing.md#update-a-published-problem).
 
 <picture>
@@ -284,7 +284,7 @@ A judge may split one language into several versions, for example `C++` and `C++
 - Problems that are already published are not affected. Updates keep the languages set on the website.
 - If the judge adds or removes languages, click Read again (重新读取). Languages that are gone are removed from the mapping. Publishing stops while the mapping still uses one.
 - Without a mapping nothing changes: HOJ allows C++ and the language of the model solution, Hydro and QDUOJ allow everything.
-- DOMjudge and UOJ do not take allowed languages with a problem, and SyncOJ only has C and C++, so they do not have this setting. Packages you export by hand do not use the mapping either.
+- DOMjudge and UOJ do not take allowed languages with a problem, and AlgoGauge only has C and C++, so they do not have this setting. Packages you export by hand do not use the mapping either.
 
 ### Problem IDs
 
@@ -312,7 +312,7 @@ For example, `D{{难度}}X{{编号:01}}` gives D2X01, D2X02, and D3X01.
 - IDs use only letters, digits, `_`, and `-`, up to 32 characters. Hydro IDs start with a letter, and `-` and `_` are removed from variables. HOJ IDs are always upper case.
 - A variable that is empty or contains other characters, such as Chinese, cannot be used. The panel names the problem before publishing.
 
-UOJ assigns its own IDs, and SyncOJ IDs belong to a session, so neither is numbered automatically.
+UOJ assigns its own IDs, and AlgoGauge IDs belong to a session, so neither is numbered automatically.
 
 ### Login methods
 
@@ -323,7 +323,7 @@ By default the password is used once to log in and is not saved, except for DOMj
 |---|---|---|
 | Hydro | Keeps the cookie, valid for about 30 days | The cookie from a browser login |
 | HOJ | Keeps the token, which expires after one day | The token in a request of the website. It is in the `Authorization` header, not in the cookie |
-| SyncOJ | Uses an administrator account to issue an access token for all sessions, valid for 7 days. It is named 算砚面板 and can be revoked in SyncOJ | An [access token](publishing.md#publish-to-syncoj) |
+| AlgoGauge | Uses an administrator account to issue an access token for all sessions, valid for 7 days. It is named 算砚面板 and can be revoked in AlgoGauge | An [access token](publishing.md#publish-to-algogauge) |
 | DOMjudge | Logins expire quickly, so the password stays in memory and is used to log in each time | The cookie from a browser login, which expires after about half an hour without use |
 | QDUOJ | Keeps the cookie | The cookie from a browser login, the only method for accounts with two-factor authentication |
 | UOJ Community | Keeps the cookie | The cookie from a browser login |
@@ -338,7 +338,7 @@ You can also paste only the cookie, the token, all the request headers, or the c
 What you copy is as sensitive as a password, so do not share it.
 
 A connection that is not logged in from the panel uses an environment variable. Its name is the credential name in the Advanced settings (高级设置), such as `HYDRO_PASSWORD` or `HOJ_TOKEN`, and is filled in by default.
-If the connection uses an account and password, the variable holds the password, otherwise a cookie or token. For SyncOJ it can only be an access token.
+If the connection uses an account and password, the variable holds the password, otherwise a cookie or token. For AlgoGauge it can only be an access token.
 
 ### Remember password
 
@@ -426,9 +426,10 @@ If you do not see a card, the tools still return text and work as usual.
 ## Security limits
 
 - The standalone panel only listens on your own computer and cannot be reached from others.
+- By default, no other web page can embed the standalone panel. The program that starts it can [allow one local page](api.md#embed-the-panel).
 - In DeepSeek Harness 0.2.2 and earlier, the panel API requires no login and only accepts access through an IP address or localhost. We recommend 0.2.3 or later.
 - The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, the operating system keeps it, see [Remember password](#remember-password).
 - The panel can only write credential names that start with `HYDRO_`, `HOJ_`, `SYNCOJ_`, `DOMJUDGE_`, `QDUOJ_`, `UOJ_`, or `AHO_`.
 - Pushing problem versions does not read or save your git account or token, and login information is removed from the repository address shown.
 - Updating a published problem always requires comparing and then confirming, and the online content is backed up first.
-- Publishing a problem and creating a contest always require a dry run and then confirmation, one at a time. Problems and HOJ contests are hidden from contestants by default. On Hydro, DOMjudge, and UOJ, contestants can see a contest right away or from a set time, see [what happens after creation](contests.md#create-the-contest).
+- Publishing a problem and creating a contest always require a dry run and then confirmation, one at a time. Other programs that publish through the [external interface](api.md) also have to do a dry run and confirm first. Problems and HOJ contests are hidden from contestants by default. On Hydro, DOMjudge, and UOJ, contestants can see a contest right away or from a set time, see [what happens after creation](contests.md#create-the-contest).

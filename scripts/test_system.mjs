@@ -1663,6 +1663,221 @@ test('按条件组卷：难度、知识点、分组、是否允许重复与保�
   for (const args of [[], ['x'], ['0'], ['1:9-2'], ['1:11'], ['1', '--save', ' ']]) assert.equal(run('pick', ...args).code, 2, args.join(' '))
 })
 
+test('对外接口：命令行读写 JSON，导出题目资料与知识点', (t) => {
+  const { home, env } = sandbox(t)
+  const root = workspace(home)
+  const api = (name, request, text = JSON.stringify(request ?? {})) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'api', ...(name === undefined ? [] : [name]), '--root', root], { cwd: home, env, encoding: 'utf8', input: text })
+    assert.equal(stderr, '')
+    const answer = JSON.parse(stdout)
+    assert.deepEqual([answer.api, status], [1, answer.ok ? 0 : answer.error === 'usage' ? 2 : 1])
+    return answer
+  }
+  const info = api('info', undefined, '')
+  assert.equal(info.root, root)
+  assert.equal(info.token, null)
+  const manual = readFileSync(join(ROOT, 'docs/api.md'), 'utf8')
+  for (const name of info.operations) assert.ok(manual.includes(`## \`${name}\``) || manual.includes(`\n| \`${name}\` |`), `docs/api.md 没有写到 ${name}`)
+  for (const [name, text] of [[undefined, ''], ['nope', ''], ['info', '{'], ['info', '[]'], ['topics', '{"x":1}'], ['problems', '{"problems":["../ws"]}']]) assert.equal(api(name, undefined, text).error, 'usage', text)
+
+  const dir = join(root, 'apple')
+  const spec = json(join(dir, 'spec.json'))
+  put(join(dir, 'spec.json'), JSON.stringify({ ...spec, tags: ['堆'], solutions: [...spec.solutions, { source: '../secret.cpp' }, { source: 'missing.cpp' }] }))
+  put(join(root, 'secret.cpp'), 'secret')
+  const [problem] = api('problems', { problems: ['apple'], content: true }).problems
+  assert.deepEqual([problem.dir, problem.tags, problem.topics, problem.ready], ['apple', ['堆'], ['二叉堆'], true])
+  assert.equal(problem.statementText, readFileSync(join(dir, 'problem.md'), 'utf8'))
+  assert.deepEqual(problem.solutions.map(({ path, role }) => [path, role]), [['std/std.cpp', 'std'], ['brute.cpp', 'brute'], ['wrong_int.cpp', 'wrong'], ['wrong_scan.cpp', 'wrong']])
+  assert.equal(problem.solutions[0].code, readFileSync(join(dir, 'std/std.cpp'), 'utf8'))
+  assert.ok(!('statementText' in api('problems').problems[0]))
+  const topics = api('topics')
+  assert.ok(topics.topics.find(({ name }) => name === '二叉堆').aliases.includes('堆') && topics.levels.length > 0)
+})
+
+test('访问令牌：签发、权限、范围、过期、撤销与记录', async (t) => {
+  const { home, env } = sandbox(t)
+  const root = workspace(home)
+  const { ApiTokens, SCOPES } = await import(pathToFileURL(join(ROOT, 'lib/api/access.js')))
+  const { callExternalApi } = await import(pathToFileURL(join(ROOT, 'lib/api/external.js')))
+  const { ACTIONS, openAction, scopesOf } = await import(pathToFileURL(join(ROOT, 'lib/api/actions.js')))
+  const { WorkbenchService } = await import(pathToFileURL(join(ROOT, 'lib/api/service.js')))
+  const homeDir = join(home, 'data')
+  const service = new WorkbenchService({ rootDir: root, homeDir, python: 'python3', host: 'standalone' })
+  const tokens = new ApiTokens(homeDir)
+  const all = Object.keys(SCOPES)
+  const issue = (scopes = all, rest = {}) => tokens.issue({ name: '测试', scopes, root, days: 1, ...rest })
+  const call = (secret, name, request = {}) => callExternalApi(service, name, JSON.stringify(request), secret)
+  const full = issue()
+  const { operations } = await call(undefined, 'info')
+
+  // 签发时写下的每项权限都要写进文档，开放的动作都能调用，不开放的说明原因。
+  const manual = readFileSync(join(ROOT, 'docs/api.md'), 'utf8')
+  for (const scope of all) assert.ok(manual.includes(`\n| \`${scope}\` |`), scope)
+  for (const [kind, rule] of Object.entries(ACTIONS)) {
+    if (typeof rule === 'object') assert.ok(operations.includes(kind), kind)
+    else if (!operations.includes(kind)) assert.match((await call(full.secret, kind)).message, /不对外开放/, kind)
+  }
+
+  // 每个接口：有权限时能通过，缺任何一项都被拒绝，过期、撤销、换目录都不能用。
+  const [expired, revoked] = [issue(all, { days: -1 }), issue()]
+  assert.equal(tokens.revoke(revoked.token.id).id, revoked.token.id)
+  const elsewhere = issue(all, { root: home })
+  const needed = { info: [], topics: ['read_problems'], problems: ['read_problems'], contests: ['read_problems'], connections: ['read_problems'], places: ['read_problems'], publish: ['publish'], 'create-contest': ['create_contest'], pick: ['read_problems'], propose: ['propose'], checks: ['read_problems'], settings: ['read_problems'], preset: ['read_problems'], git: ['read_problems'], 'git-versions': ['read_problems'], 'git-diff': ['read_content'], 'contest-analysis': ['read_scores'] }
+  for (const name of operations) {
+    const scopes = needed[name] ?? openAction(name).scopes
+    // 多写一个字段：权限通过后才会检查字段，所以不会真的执行。
+    const error = async (secret) => (await call(secret, name, { nonsense: 1 })).error
+    assert.equal(await error(issue(scopes).secret), 'usage', name)
+    for (const scope of scopes) assert.equal(await error(issue(all.filter((entry) => entry !== scope)).secret), 'forbidden', `${name} ${scope}`)
+    assert.deepEqual([await error(expired.secret), await error(revoked.secret), await error(elsewhere.secret), await error('')], ['token-expired', 'token', 'scope', 'token'], name)
+  }
+  const reader = issue(['read_problems', 'run_checks', 'manage_settings'])
+  assert.equal((await call(reader.secret, 'problems', { content: true })).error, 'forbidden')
+  assert.equal((await call(reader.secret, 'pick', { groups: [{ count: 1 }], save: '春赛' })).error, 'forbidden')
+  assert.deepEqual(scopesOf('batch-check', { steps: ['data'] }), ['run_checks', 'edit_problems'])
+  assert.deepEqual(scopesOf('topic-merge', { retag: ['apple'] }), ['manage_settings', 'edit_problems'])
+  assert.deepEqual(scopesOf('review', { report: {} }), ['read_content', 'edit_problems'])
+  const own = await call(reader.secret, 'info')
+  assert.deepEqual([own.token.name, own.token.scopes, own.token.expiresAt], ['测试', reader.token.scopes, reader.token.expiresAt])
+  assert.ok(own.operations.includes('verify') && !own.operations.includes('publish') && !own.operations.includes('git-diff'))
+  put(join(home, 'outside.zip'), '')
+  assert.equal((await call(full.secret, 'import', { file: join(home, 'outside.zip') })).error, 'scope')
+
+  // 只保存哈希；记录包括被拒绝的调用，不含令牌。
+  const saved = ['api-tokens.json', 'api-calls.jsonl'].map((name) => readFileSync(join(homeDir, name), 'utf8')).join('')
+  assert.ok(!saved.includes(full.secret) && !saved.includes(expired.secret))
+  const last = tokens.calls(1)[0]
+  assert.deepEqual([last.token, last.operation, last.result], [full.token.id, 'import', 'scope'])
+  assert.ok(tokens.calls(5000).some((entry) => entry.token === null && entry.result === 'token'))
+
+  // 命令行：从环境变量读取；不能由程序签发。
+  const cli = (args, extra = {}) => spawnSync(process.execPath, [CLI, ...args], { cwd: home, env: { ...env, AHO_HOME: homeDir, ...extra }, encoding: 'utf8', input: '' })
+  assert.equal(JSON.parse(cli(['api', 'info', '--root', root], { AHO_API_TOKEN: reader.secret }).stdout).token.id, reader.token.id)
+  const refused = cli(['api', 'contests', '--root', root], { AHO_API_TOKEN: 'aho_wrong' })
+  assert.deepEqual([refused.status, JSON.parse(refused.stdout).error], [1, 'token'])
+  assert.equal(JSON.parse(cli(['api', 'contests', '--root', root], { AHO_API_TOKEN: '' }).stdout).error, 'token')
+  for (const extra of [{}, { AHO_API_TOKEN: full.secret }]) assert.equal(cli(['token', 'create', '--root', root], extra).status, 2)
+  assert.equal(cli(['token', 'revoke', reader.token.id]).status, 0)
+  assert.equal((await call(reader.secret, 'info')).error, 'token')
+  assert.ok(!cli(['token']).stdout.includes('aho_'))
+})
+
+test('对外接口：本地难以撤销的操作先预演，确认码不能换令牌、换接口或重复使用', async (t) => {
+  const { home } = sandbox(t)
+  const root = workspace(home)
+  const { ApiTokens, SCOPES } = await import(pathToFileURL(join(ROOT, 'lib/api/access.js')))
+  const { callExternalApi } = await import(pathToFileURL(join(ROOT, 'lib/api/external.js')))
+  const { ACTIONS } = await import(pathToFileURL(join(ROOT, 'lib/api/actions.js')))
+  const { WorkbenchService } = await import(pathToFileURL(join(ROOT, 'lib/api/service.js')))
+  const homeDir = join(home, 'data')
+  const service = new WorkbenchService({ rootDir: root, homeDir, python: 'python3', host: 'standalone' })
+  const tokens = new ApiTokens(homeDir)
+  const [one, two] = [1, 2].map((index) => tokens.issue({ name: `令牌 ${index}`, scopes: Object.keys(SCOPES), root }).secret)
+  const call = (name, request = {}, secret = one) => callExternalApi(service, name, JSON.stringify(request), secret)
+  const spec = () => json(join(root, 'apple/spec.json'))
+  /** 两份目录的全部内容，用来确认预演没有改动任何东西。 */
+  const snapshot = () => [root, homeDir].flatMap((dir) => readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && !/api-calls|[\\/]confirm$|[\\/]running$/.test(join(entry.parentPath, entry.name)) && !/[\\/](?:confirm|running)$/.test(entry.parentPath))
+    .map((entry) => [join(entry.parentPath, entry.name), readFileSync(join(entry.parentPath, entry.name)).toString('base64')])).sort()
+
+  await call('contest-save', { id: 'c1', title: '春赛', problems: ['apple'] })
+  const copy = await call('preset-copy', { id: 'noi', name: '校赛' })
+  assert.ok(copy.ok && copy.id !== undefined, copy.message)
+  const topic = (await call('topics')).topics[0]
+  const machine = (await call('settings')).result.machines.list.find((entry) => entry.id !== 'builtin')
+  const before = snapshot()
+  const requests = {
+    'problems-edit': { dirs: ['apple'], difficulty: 9 },
+    generate: { dir: 'apple', answersOnly: true },
+    'batch-check': { dirs: ['apple'], steps: ['data', 'validate'] },
+    'tag-settle': { tag: '没有的标签', change: { how: 'replace', topics: [] } },
+    'contest-delete': { id: 'c1' },
+    'preset-delete': { id: copy.id },
+    'preset-save': { id: copy.id, item: 'editorial', value: '# 题解' },
+    'topic-save': { preset: 'mine', name: '新知识点', aliases: [], difficulty: 3 },
+    'topic-merge': { from: [topic.id], into: topic.id },
+    'topic-delete': { topic: topic.id },
+    'topic-group-delete': { group: 'graph' },
+    'topic-group-reset': {},
+    'series-use': { series: 'xcpc' },
+    'machine-remove': { id: machine?.id ?? 'x' },
+  }
+  for (const [name, request] of Object.entries(requests)) {
+    const shown = await call(name, request)
+    assert.deepEqual([shown.ok, shown.stage, typeof shown.confirm], [true, 'preview', 'string'], `${name}：${shown.message}`)
+  }
+  // 剩下的要有版本仓库或连接，版本的在下面测试。
+  const rest = Object.keys(ACTIONS).filter((kind) => ACTIONS[kind].confirm === true && !(kind in requests))
+  assert.deepEqual(rest.filter((kind) => !kind.startsWith('git-')), ['oj-languages-save'])
+  assert.deepEqual(snapshot(), before, '预演不能改动任何内容')
+
+  const request = requests['problems-edit']
+  const code = async () => (await call('problems-edit', request)).confirm
+  const first = await code()
+  for (const [name, given, secret] of [['problems-edit', request, two], ['contest-delete', requests['contest-delete'], one]]) {
+    assert.equal((await call(name, { ...given, confirm: await code() }, secret)).error, 'changed')
+  }
+  assert.equal((await call('problems-edit', { ...request, difficulty: 8, confirm: await code() })).error, 'changed')
+  assert.deepEqual(snapshot(), before)
+  const done = await call('problems-edit', { ...request, confirm: first })
+  assert.deepEqual([done.ok, done.stage, spec().difficulty], [true, 'done', 9], done.message)
+  assert.ok(!('state' in done.result))
+  assert.equal((await call('problems-edit', { dirs: ['apple'], difficulty: 5, confirm: first })).error, 'changed')
+  assert.equal(spec().difficulty, 9)
+
+  // 批量检查只在重造数据时要确认。
+  const remake = requests['batch-check']
+  const remade = await call('batch-check', { ...remake, confirm: (await call('batch-check', remake)).confirm })
+  assert.deepEqual([remade.stage, remade.result?.batch.steps], ['done', remake.steps], remade.message)
+  assert.ok((await call('batch-check', { dirs: ['apple'], steps: ['check'] })).result.batch.total > 0)
+
+  const gone = await call('contest-delete', { id: 'c1', confirm: (await call('contest-delete', { id: 'c1' })).confirm })
+  assert.ok(gone.ok, gone.message)
+  assert.deepEqual((await call('contests')).contests, [])
+
+  // 保存版本要有作者；测试不依赖这台电脑的 git 设置。
+  const gitEnv = { GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' }
+  put(gitEnv.GIT_CONFIG_GLOBAL, '[user]\n\tname = Test\n\temail = test@example.com\n')
+  const previous = Object.fromEntries(Object.keys(gitEnv).map((name) => [name, process.env[name]]))
+  t.after(() => { for (const [name, value] of Object.entries(previous)) { if (value === undefined) delete process.env[name]; else process.env[name] = value } })
+  Object.assign(process.env, gitEnv)
+  assert.ok((await call('git-init')).ok)
+  assert.ok((await call('git-save', { dir: 'apple', message: '第一版' })).ok)
+  const [version] = (await call('git-versions', { dir: 'apple' })).result.versions
+  put(join(root, 'apple/problem.md'), '改坏了')
+  const restore = { dir: 'apple', version: version.id }
+  const stale = (await call('git-restore', restore)).confirm
+  put(join(root, 'apple/problem.md'), '又改了一次')
+  assert.equal((await call('git-restore', { ...restore, confirm: stale })).error, 'changed')
+  assert.equal(readFileSync(join(root, 'apple/problem.md'), 'utf8'), '又改了一次')
+  const restored = await call('git-restore', { ...restore, confirm: (await call('git-restore', restore)).confirm })
+  assert.ok(restored.ok, restored.message)
+  assert.notEqual(readFileSync(join(root, 'apple/problem.md'), 'utf8'), '又改了一次')
+  const remote = join(home, 'backup')
+  const shown = await call('git-remote', { url: remote })
+  assert.deepEqual([shown.stage, (await call('git')).result.git.remote], ['preview', undefined], shown.message)
+  assert.ok((await call('git-remote', { url: remote, confirm: shown.confirm })).ok)
+  const push = await call('git-push')
+  assert.equal(push.preview.push.visibility, 'local')
+  const pushed = await call('git-push', { confirm: push.confirm })
+  assert.ok(pushed.ok, pushed.message)
+  assert.equal((await call('git-push')).confirm, null)
+  for (const name of ['git-move', 'git-copy', 'git-relocate']) assert.equal((await call(name, { path: join(home, name) })).stage, 'preview')
+  assert.deepEqual(['git-move', 'git-copy', 'git-relocate'].filter((name) => existsSync(join(home, name))), [])
+
+  const checked = await call('check', { dir: 'apple' })
+  assert.ok(checked.ok && checked.output !== '', checked.message)
+  const picked = await call('pick', { groups: [{ count: 1 }], save: '夏赛' })
+  assert.deepEqual([picked.ok, picked.problems], [true, ['apple']], picked.message)
+  assert.equal((await call('contests')).contests[0].id, picked.id)
+})
+
+test('嵌入面板：只接受本机网页的来源', async () => {
+  const { embedOrigin } = await import(pathToFileURL(join(ROOT, 'lib/server.js')))
+  assert.equal(embedOrigin('http://127.0.0.1:8123'), 'http://127.0.0.1:8123')
+  for (const value of [undefined, '', '*', 'http://127.0.0.1', 'http://127.0.0.1:0', 'http://127.0.0.1:65536', 'http://127.0.0.1:80/', 'http://127.0.0.1:80 *', 'http://127.0.0.1:80\n', 'https://127.0.0.1:80', 'http://localhost:80', 'http://evil.example:80']) assert.equal(embedOrigin(value), undefined, value)
+})
+
 test('题目列表：按题名、难度与知识点搜索和筛选', async () => {
   const { chosenTopics, countGroups, fittingTags, indexProblems, levelOf, matches, sameName, UNLEVELED, UNRATED } = await import(pathToFileURL(join(ROOT, 'lib/api/filter.js')))
   const levels = [{ name: '入门级', min: 0, max: 5 }, { name: '提高级', min: 6, max: 8 }]
@@ -1948,7 +2163,7 @@ test('MCP：根目录取自客户端 roots，主目录下启动时要求指定',
 test('独立面板：令牌、Host 与来源校验，以及环境接入', async (t) => {
   const { home, env } = sandbox(t)
   const root = workspace(home)
-  const child = spawn(process.execPath, [CLI, 'panel', '--no-open', '--root', root], { cwd: home, env, stdio: ['ignore', 'pipe', 'inherit'] })
+  const child = spawn(process.execPath, [CLI, 'panel', '--no-open', '--root', root], { cwd: home, env: { ...env, AHO_EMBED_ORIGIN: 'http://127.0.0.1:8123' }, stdio: ['ignore', 'pipe', 'inherit'] })
   t.after(() => child.kill())
   const url = await new Promise((done) => {
     createInterface({ input: child.stdout }).on('line', (line) => { if (line.includes('http')) done(new URL(/http\S+/.exec(line)[0])) })
@@ -1972,7 +2187,12 @@ test('独立面板：令牌、Host 与来源校验，以及环境接入', async 
   const login = await hit(url.pathname + url.search)
   assert.equal(login.status, 303)
   const cookie = login.headers['set-cookie'][0].split(';')[0]
-  assert.equal((await hit('/', { headers: { cookie } })).status, 200)
+  const page = await hit('/', { headers: { cookie } })
+  assert.equal(page.status, 200)
+  assert.match(page.headers['content-security-policy'], /frame-ancestors http:\/\/127\.0\.0\.1:8123;/)
+  assert.match(page.text, /<meta name="aho-embed" content="http:\/\/127\.0\.0\.1:8123">/)
+  const icon = /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)">/.exec(page.text)
+  assert.equal(decodeURIComponent(icon?.[1] ?? ''), readFileSync(join(ROOT, 'docs/images/icon.svg'), 'utf8').trim())
   assert.equal((await hit('/panel.js', { headers: { cookie } })).status, 200)
   assert.equal((await hit('/', { headers: { cookie, host: `evil.example:${url.port}` } })).status, 403)
   const state = JSON.parse((await hit('/algohone/api/state', { headers: { cookie } })).text).value

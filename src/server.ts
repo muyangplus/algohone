@@ -17,13 +17,17 @@ import { WorkbenchService } from './api/service.js'
 
 const PANEL_SCRIPT = fileURLToPath(new URL('./panel.js', import.meta.url))
 
-const PAGE = `<!doctype html>
+/** 项目图标，与 `docs/images/icon.svg` 相同；内嵌在页面里，不必多发一次请求。 */
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#2563eb"/><path d="M52 31V43Q52 52 43 52H21Q12 52 12 43V30H19L28 38L45 15" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="45" cy="15" r="7" fill="#fbbf24"/></svg>'
+
+/** `embed` 是校验过的来源，页面据此收发消息；空串表示没有允许嵌入。 */
+const pageOf = (embed: string): string => `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>算砚 AlgoHone</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(ICON)}">${embed === '' ? '' : `\n<meta name="aho-embed" content="${embed}">`}
 </head>
 <body><div id="root"></div><script src="/panel.js"></script></body>
 </html>
@@ -32,10 +36,20 @@ const PAGE = `<!doctype html>
 const REOPEN = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>算砚 AlgoHone</title></html>'
 
 const SECURITY_HEADERS = {
-  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
+}
+
+/**
+ * 允许嵌入面板的网页来源，由启动面板的程序用环境变量 `AHO_EMBED_ORIGIN` 给出。
+ *
+ * 只接受本机的 `http://127.0.0.1:<端口>`：面板能运行代码，不能让别的网站嵌入后诱导点击；写成 `localhost` 时
+ * 浏览器认为与面板不是同一站点，不会带上登录 Cookie。不合格时按没有设置处理，仍然禁止嵌入。
+ */
+export function embedOrigin(value: string | undefined): string | undefined {
+  const port = Number(/^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(value ?? '')?.[1])
+  return port <= 65_535 ? value : undefined
 }
 
 export interface PanelOptions {
@@ -45,6 +59,8 @@ export interface PanelOptions {
   readonly port: number
   /** 沿用的令牌；省略时新生成一个。 */
   readonly token?: string
+  /** 允许嵌入面板的网页来源，见 {@link embedOrigin}；省略时禁止嵌入。 */
+  readonly embed?: string | undefined
   /** 用户确认重启时调用，此时回复已经发出。省略时面板不提供重启。 */
   readonly onRestart?: () => void
 }
@@ -70,11 +86,14 @@ export async function startPanel(options: PanelOptions): Promise<RunningPanel> {
   // 启动时读入：运行期间程序文件可能被自动更新，页面要与正在运行的接口保持同一版本。
   const panelScript = await readFile(PANEL_SCRIPT)
   const token = options.token ?? randomBytes(24).toString('hex')
+  const embed = embedOrigin(options.embed)
+  const page = pageOf(embed ?? '')
+  const policy = `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-ancestors ${embed ?? "'none'"}; base-uri 'none'; form-action 'none'`
   let origin = ''
   let cookieName = ''
 
   const send = (res: ServerResponse, status: number, type: string, body: string | Buffer, headers: Record<string, string> = {}): void => {
-    res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': `${type}; charset=utf-8`, ...headers })
+    res.writeHead(status, { ...SECURITY_HEADERS, 'content-security-policy': policy, 'content-type': `${type}; charset=utf-8`, ...headers })
     res.end(body)
   }
 
@@ -91,7 +110,7 @@ export async function startPanel(options: PanelOptions): Promise<RunningPanel> {
       return send(res, 403, 'text/plain', '拒绝访问：请使用 algohone panel 在终端里给出的完整地址打开')
     }
     if (req.method !== 'GET' && req.headers.origin !== origin) return send(res, 403, 'text/plain', '拒绝访问：来源不匹配')
-    if (url.pathname === '/') return send(res, 200, 'text/html', PAGE)
+    if (url.pathname === '/') return send(res, 200, 'text/html', page)
     if (url.pathname === '/panel.js') return send(res, 200, 'text/javascript', panelScript)
     const route = routes.get(url.pathname)
     if (route === undefined) return send(res, 404, 'text/plain', '未找到')
