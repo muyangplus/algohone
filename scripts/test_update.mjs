@@ -439,7 +439,8 @@ test('镜像清单：只访问 https，经 HTTP 与 SOCKS5 代理访问，测速
   t.after(() => { slow.close(); slow.closeAllConnections() })
   const slowUrl = `http://127.0.0.1:${await listen(slow)}`
   const partial = await measureAll(['slow', 'silent', 'broken'].map((id) => ({ id, url: `${slowUrl}/${id}` })), { ...probe, timeout_ms: 1_000 }, () => undefined)
-  assert.ok(partial.slow > 500 && partial.slow <= 1_000, String(partial.slow))
+  // 计时器可能提前不到 1 毫秒触发，算出的速度会略高于 1000 字节/秒。
+  assert.ok(partial.slow > 500 && partial.slow < 1_010, String(partial.slow))
   assert.deepEqual([partial.silent, partial.broken], [0, 0])
 })
 

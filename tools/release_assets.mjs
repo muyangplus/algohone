@@ -28,16 +28,20 @@ const out = resolve(target)
 const work = mkdtempSync(join(tmpdir(), 'aho-release-'))
 const npm = (args, options = {}) => execFileSync('npm', args, { cwd: work, encoding: 'utf8', shell: process.platform === 'win32', ...options })
 
+/** 等到 npm 上能查到新版本，并且能下载安装包。刚能查到时，npm pack 可能仍然找不到这个版本。 */
 async function published() {
   for (const end = Date.now() + WAIT_MS; ;) {
     try {
       // npm 12 起返回数组。
       const [dist] = [JSON.parse(npm(['view', `${name}@${version}`, 'dist', '--json', '--prefer-online'], { stdio: ['ignore', 'pipe', 'ignore'] }))].flat()
-      if (dist?.integrity) return dist
+      if (dist?.integrity) {
+        npm(['pack', `${name}@${version}`, '--prefer-online'], { stdio: 'ignore' })
+        return dist
+      }
     } catch {
       // 还没有同步到，继续等待。
     }
-    if (Date.now() > end) throw new Error(`等待超时：npm 上还查不到 ${name}@${version}`)
+    if (Date.now() > end) throw new Error(`等待超时：npm 上还查不到或不能下载 ${name}@${version}`)
     await new Promise((done) => setTimeout(done, 15_000))
   }
 }
@@ -45,7 +49,6 @@ async function published() {
 const { integrity, signatures } = await published()
 if (!checkSignature(version, integrity, signatures)) throw new Error('npm 的签名公钥与 update-source.ts 内置的不同，请先更新公钥')
 
-npm(['pack', `${name}@${version}`], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, npm_config_loglevel: 'warn' } })
 const data = readFileSync(join(work, readdirSync(work).find((file) => file.endsWith('.tgz'))))
 if (!matches(data, integrity)) throw new Error('下载的安装包与摘要不一致')
 
