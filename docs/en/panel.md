@@ -24,7 +24,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
   <img src="../images/overview-light.png" alt="Overview with progress, next steps, contests, and judge connections">
 </picture>
 
-The Overview tab (总览, 0.11.2).
+The Overview tab (总览, 0.11.3).
 
 | Tab | Purpose |
 |---|---|
@@ -68,7 +68,7 @@ Each row of the problem list shows the English name, Chinese title, difficulty, 
   <img src="../images/problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
 </picture>
 
-Problem list and details (0.11.2).
+Problem list and details (0.11.3).
 
 - Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
@@ -86,7 +86,7 @@ In the Problems (题目) tab, click New problem (新建题目), fill in the form
   <img src="../images/new-problem-light.png" alt="Form for creating a problem">
 </picture>
 
-Creating a problem (0.11.2).
+Creating a problem (0.11.3).
 
 - The directory is relative to the workspace root and ends with the English name, for example `graph/last-metro`. Missing parent directories are created, up to four levels. An existing directory is never overwritten.
   The form warns about repeated names as you type. The same directory cannot be used. A name that a problem in another directory already has is allowed, but the two problems cannot be in the same contest.
@@ -150,7 +150,7 @@ Without any agent, you can enter your own model API and let the model write prob
   <img src="../images/model-api-light.png" alt="Reviewing the changes of a model: the changed file with its differences, and the results of the checks below">
 </picture>
 
-Reviewing an editorial written by a model (0.11.2). The model in the picture is simulated.
+Reviewing an editorial written by a model (0.11.3). The model in the picture is simulated.
 
 | Provider | Notes |
 |---|---|
@@ -222,7 +222,7 @@ Tick the boxes in front of the titles in the Problems (题目) list, and a bar w
   <img src="../images/batch-light.png" alt="Three problems selected in the list, with the batch bar at the bottom">
 </picture>
 
-The batch bar after selecting problems (0.11.2).
+The batch bar after selecting problems (0.11.3).
 
 | Operation | Description |
 |---|---|
@@ -319,7 +319,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
   <img src="../images/publish-preview-light.png" alt="Publish step of a problem, with a dry run, publishing, and package export">
 </picture>
 
-Publishing a problem (0.11.2) with an example connection.
+Publishing a problem (0.11.3) with an example connection.
 
 Write a Hydro domain other than the default in the address, for example `https://hydro.example.com/d/<domain>`.
 
