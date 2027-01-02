@@ -355,6 +355,7 @@ All of them need `manage_settings`. With `retag`, `topic-save` and `topic-merge`
 | `machine-remove` | `id` | Delete a reference machine | Yes |
 | `oj-languages` | `connection`, `login?` | Read the languages of the judge into the language mapping of the connection | |
 | `oj-languages-save` | `connection`, `choice`, `login?` | Change the language mapping. `null` turns it off | Yes |
+| `oj-levels-save` | `connection`, `levels` | Change the [difficulty levels](panel.md#difficulty-levels) of HOJ. Each level has `upTo`, `level`, and `name`. `null` restores the default | Yes |
 
 ### Problem versions
 

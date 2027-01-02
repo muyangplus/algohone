@@ -155,6 +155,7 @@
 | `oj-test` | `id` | 对档案 `base` 做 HTTP 可达性探测 | 不启动登录：用 `net_route.py` 走与登录相同的线路，只回显状态码、耗时与线路，不发送凭据 |
 | `oj-languages` | `id` | 读取 OJ 上可以提交的语言，写入档案的 `languages.online`；第一次读取时给出初始映射，之后去掉已经没有的语言。只用于 Hydro、HOJ 与 QDUOJ，不改动线上 | `list_languages.py` |
 | `oj-languages-save` | `id`、`choice` | 保存语言映射：`submit` 是允许提交的本地语言，`ids` 是每种本地语言在 OJ 上的编号；`choice` 为 `null` 时停用。`oj-save` 不改动映射，换了网址或类型时清除 | 写入 OJ 配置 |
+| `oj-levels-save` | `id`、`levels` | 保存 HOJ 的难度档位：每档的 `upTo` 是最高本地难度，`level` 是 HOJ 的数值，`name` 只用来显示；`levels` 为 `null` 时恢复默认 | 写入 OJ 配置 |
 | `oj-login` | `id` | 用凭据登录并确认权限，不改动 OJ | `publish_problem.py --check-login` |
 | `oj-sign-in` | `id`、`password`、`remember` | 用档案的 `user` 与密码登录，只保留取得的登录状态；`remember` 为真时另外加密保存密码，见 §4 | 设置同名环境变量 |
 | `oj-credential-set` | `id`、`value`、`token` | 保存凭据；`token` 为真时 `value` 是从浏览器复制的内容，从中识别 Cookie 或 Token，见 §4 | 设置同名环境变量 |
@@ -165,7 +166,7 @@
 | `secrets-reset` | 无 | 清空保存的密码、密钥与主密码 | 无 |
 | `oj-credential-clear` | `id` | 清除登录状态与已保存的凭据 | 无 |
 | `oj-teams` | `id` | 列出当前账号可以管理的团队，结果在 `teams`。Hydro 列出可以建题的其他域 | `hoj-bridge/publish_problem.py --list-teams`、`hydro-bridge/publish_problem.py --list-domains` |
-| `publish` | `dir`、`profileId`、`team`、`pid`、`hidden`、`dryRun` | 检查题目后发布；`hidden` 与 `dryRun` 缺省为真。实际发布在后台进行，用 §3.3 查询 | `publish_problem.py --problem-dir <dir> [--dry-run]` |
+| `publish` | `dir`、`profileId`、`team`、`pid`、`hidden`、`contestOnly`、`dryRun` | 检查题目后发布；`contestOnly` 为真且 `hidden` 为假时创建为「仅比赛」题目，仅 HOJ 支持；`hidden` 与 `dryRun` 缺省为真。实际发布在后台进行，用 §3.3 查询 | `publish_problem.py --problem-dir <dir> [--dry-run]` |
 | `oj-next-ids` | `profileId`、`team`、`dirs` | 给新题目编排编号，结果在 `nextIds`。连接已登录时读取 OJ 上已有的编号（缓存一分钟），不改动线上。连接有 `idRule` 时按规则编排，否则先用 `spec.json` 的 `pid`，其余接着线上的编号。团队中的编号不含团队简称。不用于 UOJ 与算衡 | `list_ids.py` |
 | `oj-compare` | `dir`、`profileId`、`team`、`pid` | 检查题目后取回 OJ 上的同一道题（算衡除外）并比较，结果在 `comparison`，不改动线上 | `update_problem.py --problem-dir <dir>` |
 | `oj-update` | `dir`、`profileId`、`team`、`pid`、`expect`、`deleteExtra` | 用本地内容更新线上题目。`expect` 是 `comparison.fingerprint`，线上或本地有变化时拒绝更新；更新前备份到 `backups/`。在后台进行，用 §3.3 查询 | `update_problem.py --problem-dir <dir> --apply --expect <确认码> [--delete-extra]` |
@@ -176,7 +177,7 @@
 | `contest-delete` | `id` | 删除比赛计划，以及它的赛后分析 | 写入比赛配置 |
 | `contest-build` | `id` | 按比赛采用的预设与封面文字构建交付物 | `python generator/build_contest.py --contest <title> --problems <列表> --out dist/<id>` |
 | `contest-solutions` | `id` | 按比赛顺序合并各题题解，缺题解等提醒写在 `message` 中 | `python generator/merge_solutions.py --contest <title> --problems <列表> --out dist/<id>` |
-| `contest-publish` | `id`、`profileId`、`team`、`groups`、`start`、`durationHours`、`rule`、`pids`、`dryRun` | 用已发布的题目在 OJ 上创建比赛；`groups` 是只对哪些用户组开放，仅 Hydro 支持；`pids` 缺省取各题发布时的编号，没有记录时取 `spec.json` 的 `pid`（UOJ 除外），`dryRun` 缺省为真。比赛说明由预设的 `contest` 模板填写，预演时显示。实际创建在后台进行，用 §3.3 查询 | `publish_contest.py --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号> [--dry-run]` |
+| `contest-publish` | `id`、`profileId`、`team`、`groups`、`start`、`durationHours`、`rule`、`pids`、`visible`、`openRank`、`lateSubmit`、`dryRun` | 用已发布的题目在 OJ 上创建比赛；`visible`（创建后立即可见）、`openRank`（赛外榜单）与 `lateSubmit`（赛后补题）缺省为假，仅 HOJ 支持；`groups` 是只对哪些用户组开放，仅 Hydro 支持；`pids` 缺省取各题发布时的编号，没有记录时取 `spec.json` 的 `pid`（UOJ 除外），`dryRun` 缺省为真。比赛说明由预设的 `contest` 模板填写，预演时显示。实际创建在后台进行，用 §3.3 查询 | `publish_contest.py --title <标题> --start <时间> --duration <小时> --rule <赛制> --pids <编号> [--dry-run]` |
 | `contest-analyze` | `id`，以及 `table`（`name` 与 Base64 的 `data`）或 `profileId` 加 `contest`（比赛网址或 id） | 分析成绩表格，或从算衡以外的 OJ 读取成绩后分析，不修改 OJ；进度与结果用 §3.6 查询 | `fetch_results.py --contest <比赛> --out <文件>`，`python generator/analyze_contest.py <文件> --problems <列表>` |
 | `env-install` | `agent`、`scope=user/project` | 接入或更新一个 agent | `algohone install --agent <agent>` |
 | `env-uninstall` | `agent`、`scope` | 断开一个 agent | `algohone uninstall --agent <agent>` |

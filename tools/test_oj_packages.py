@@ -801,11 +801,14 @@ class PackageTest(unittest.TestCase):
             with zipfile.ZipFile(package) as archive:
                 rates = load_yaml(archive.read("testdata/config.yaml").decode())["time_limit_rate"]
             self.assertEqual((rates["java"], rates["kt.jvm"], rates["py.pypy3"]), (rate, 2, 2.5 if spec else 2))
-        for flags, names in (("-O2 -std=c++14", ["C++"]), ("-O2 -std=c++17", ["C++", "C++ 17 With O2"]), ("-O0 -std=c++20", ["C++", "C++ 20"]), ("-O3 -std=c++20", ["C++"])):
-            out = self.run_tool("build_hoj_package.py", self.problem(compile={"cpp": flags}), "--out", package)[1]
+        versions = ["C++", "C++ With O2", "C++ 17", "C++ 17 With O2", "C++ 20", "C++ 20 With O2"]
+        for spec, names in (({}, versions), ({"languages": ["C++", "Java"]}, versions + ["Java"]), ({"languages": ["C++ 17 With O2"]}, ["C++ 17 With O2"]),
+                            ({"compile": {"cpp": "-O2 -std=c++17"}}, versions), ({"compile": {"cpp": "-O3 -std=c++20"}}, versions)):
+            out = self.run_tool("build_hoj_package.py", self.problem(**spec), "--out", package)[1]
             with zipfile.ZipFile(package) as archive:
-                self.assertEqual(json.loads(archive.read("problem_P7.json"))["languages"], names)
-            self.assertEqual("不能指定" in out, "O3" in flags, out)
+                content = json.loads(archive.read("problem_P7.json"))
+            self.assertEqual((content["languages"], content["codeTemplates"]), (names, []))
+            self.assertEqual("不能指定" in out, "O3" in str(spec), out)
         self.assertIn("固定把Java的时限放宽为 2 倍", self.run_tool("build_hoj_package.py", self.problem(timeFactors={"java": 3}), "--out", package)[1])
 
     # ---------- 一键验题 ----------

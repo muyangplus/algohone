@@ -41,10 +41,22 @@ function defaultRule(kind: OjKind, wanted: ContestRule): ContestRule {
   return CONTEST_RULES[kind].includes(wanted) ? wanted : CONTEST_RULES[kind][0] ?? 'oi'
 }
 
+interface ContestOptions {
+  readonly visible: boolean
+  readonly openRank: boolean
+  readonly lateSubmit: boolean
+}
+
+const OPTION_LABELS: readonly (readonly [keyof ContestOptions, string, string])[] = [
+  ['visible', '创建后立即可见', '不勾选时选手看不到这场比赛，核对后要到 HOJ 打开'],
+  ['openRank', '赛外榜单', '没有参加比赛的人也能看榜单'],
+  ['lateSubmit', '赛后补题', '比赛结束后仍可以在比赛中提交'],
+]
+
 /** When the start time applies, and who sees the contest once it exists. */
 const CONTEST_HINTS: Readonly<Record<Exclude<OjKind, 'syncoj'>, string>> = {
   hydro: '开始时间按 Hydro 账号设置的时区理解。',
-  hoj: '开始时间按本机时区理解，比赛创建后默认对选手隐藏。',
+  hoj: '开始时间按本机时区理解。',
   domjudge: '开始时间按本机时区理解，参赛队在开始前一小时能看到比赛，开始后能看到题目。',
   qduoj: '开始时间按本机时区理解，比赛创建后默认对选手隐藏。题目会复制一份放进比赛，之后更新原题不会改动比赛中的副本。',
   uoj: '开始时间按本机时区理解，比赛创建后立即出现在比赛列表中，不计 rating。题目按编号从小到大排列。',
@@ -107,6 +119,8 @@ function ContestPublishForm(props: {
   const [picked, setPicked] = useState<ContestRule | null>(null)
   const [pids, setPids] = useState('')
   const [groups, setGroups] = useState('')
+  // Options of HOJ, off until the user turns them on.
+  const [options, setOptions] = useState<ContestOptions>({ visible: false, openRank: false, lateSubmit: false })
   // The plan can be edited after a preview, so the preview is tied to the version it saw.
   const [previewed, setPreviewed] = useState<string | null>(null)
   const profile = profiles.find((entry) => entry.id === profileId)
@@ -135,6 +149,7 @@ function ContestPublishForm(props: {
     durationHours: Number(hours),
     rule,
     ...(profile.kind === 'hydro' ? { groups: groups.split(/[,，]/).map((entry) => entry.trim()).filter((entry) => entry !== '') } : {}),
+    ...(profile.kind === 'hoj' ? options : {}),
     pids: pids.split(/[\s,，、]+/).filter((entry) => entry !== ''),
     dryRun,
   })
@@ -220,10 +235,24 @@ function ContestPublishForm(props: {
           <UploadIcon size={13} />确认创建
         </button>
       </div>
+      {profile.kind !== 'hoj' ? null : (
+        <details className="aho-notes">
+          <summary>更多设置</summary>
+          <div className="aho-row">
+            {OPTION_LABELS.map(([key, label, title]) => (
+              <label className="aho-check" key={key} title={title}>
+                <input type="checkbox" checked={options[key]} disabled={disabled} onChange={(event) => { setOptions({ ...options, [key]: event.target.checked }); setPreviewed(null) }} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
       <p className="aho-hint">
         {configured ? '题目要先发布到这个 OJ。先预演核对，再确认创建，预演不会发送任何内容。' : '此连接还没有登录：可以先预演，在下面登录后再创建。'}
         {`赛制默认取自模板预设「${preset.name}」。`}
         {CONTEST_HINTS[profile.kind]}
+        {profile.kind !== 'hoj' ? '' : options.visible ? '比赛创建后选手立即能看到。' : '比赛创建后对选手隐藏，核对后请到 HOJ 打开。'}
         {team === undefined ? '' : profile.kind === 'hydro' ? `比赛建在域「${team.name}」中，题目只从这个域中查找。` : `只有「${team.name}」的成员能参加，题目从这个团队和全站公开的题目中查找。`}
       </p>
       {rule === 'acm' ? <PartialScoreWarning names={contest.problems} problems={props.state.problems} reason=" ACM 赛制" /> : null}

@@ -2566,6 +2566,19 @@ export const STYLES = `
 .aho-language-map .is-off :is(th, .aho-tag) {
   color: var(--aho-text-2);
 }
+.aho-language-map.is-levels {
+  width: auto;
+}
+.aho-language-map.is-levels .aho-input {
+  width: min(120px, 24vw);
+}
+.aho-language-map.is-levels .is-number .aho-input {
+  width: 52px;
+}
+.aho-language-map.is-levels .is-number .aho-row {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 .aho-language-ids {
   display: flex;
   align-items: center;

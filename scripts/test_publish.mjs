@@ -247,7 +247,8 @@ async function hoj(t) {
       return res.end(zip({ ...entry.files, info: JSON.stringify({ version: entry.problem.caseVersion }) }))
     }
     if (path === '/api/admin/problem/get-problem-list') {
-      const found = [...state.listed, ...state.problems.map((candidate) => candidate.problem)].filter((entry) => entry.problemId.includes(query.get('keyword') ?? ''))
+      const auth = query.get('auth')
+      const found = [...state.listed, ...state.problems.map((candidate) => candidate.problem)].filter((entry) => entry.problemId.includes(query.get('keyword') ?? '') && [null, '0', String(entry.auth ?? 1)].includes(auth))
       const from = (query.get('currentPage') - 1) * query.get('limit')
       return ok(res, { records: found.slice(from, from + Number(query.get('limit'))), total: found.length })
     }
@@ -271,7 +272,12 @@ async function hoj(t) {
     }
     if (entry !== undefined && path === '/api/group/problem') return ok(res, entry.problem)
     if (entry !== undefined && path === '/api/group/get-problem-cases') return ok(res, entry.cases)
-    if (path === '/api/get-problem-list') return ok(res, { records: state.listed.filter(({ problemId }) => problemId.includes(query.get('keyword'))).map(({ id, problemId }) => ({ pid: id, problemId })) })
+    // 题库页只有公开的题目，不含团队的。
+    if (path === '/api/get-problem-list') {
+      const found = [...state.listed, ...state.problems.map((candidate) => candidate.problem)].filter(({ problemId, auth = 1, gid }) => auth === 1 && gid === undefined && problemId.includes(query.get('keyword') ?? ''))
+      const from = (query.get('currentPage') - 1) * query.get('limit')
+      return ok(res, { records: found.slice(from, from + Number(query.get('limit'))).map(({ id, problemId }) => ({ pid: id, problemId })), total: found.length })
+    }
     if (path === '/api/group/get-admin-contest-list') return ok(res, { records: state.contests.filter((contest) => contest.gid === 7) })
     if (path === '/api/group/contest') {
       state.contests.push({ ...JSON.parse(body), id: 100 + state.contests.length })
@@ -719,7 +725,7 @@ test('HOJ：密码登录后携带令牌直传，默认私有', async (t) => {
   assert.equal(oj.problems[0].problem.author, 'root')
   assert.match(job.message, /核对通过/)
   assert.ok(oj.problems[0].languages.every((entry) => entry.id === 1), '不应选中其他 OJ 的同名语言')
-  assert.ok(oj.problems[0].codeTemplates.every((entry) => entry.lid === 1))
+  assert.deepEqual(oj.problems[0].codeTemplates, [], '默认不创建代码模板')
   const again = await publish({ pid: 'X9' })
   assert.equal(again.job.status, 'failed', 'HTTP 200 中的业务失败也应视为失败')
   assert.match(again.job.message, /已存在/)
@@ -1031,7 +1037,7 @@ test('语言映射：按名称与编译命令给出初始对应', () => {
   const list = (...rows) => rows.map(([name, command = '']) => ({ id: name, name, command }))
   const hojLanguages = list(['C', 'gcc -std=c11'], ['C With O2', 'gcc -O2 -std=c11'], ['C++', 'g++ -std=c++14'], ['C++ With O2', 'g++ -O2 -std=c++14'], ['C++ 17 With O2', 'g++ -O2 -std=c++17'], ['Java'], ['Python3'], ['Python2'], ['Golang'], ['C#'], ['PyPy2'], ['PyPy3'], ['JavaScript Node'])
   const found = suggestLanguages('hoj', hojLanguages)
-  assert.deepEqual(found, { submit: ['cpp'], ids: { cpp: ['C++ With O2'], c: ['C With O2'], java: ['Java'], kotlin: [], python: ['Python3', 'PyPy3'] } })
+  assert.deepEqual(found, { submit: ['cpp'], ids: { cpp: ['C++', 'C++ With O2', 'C++ 17 With O2'], c: ['C', 'C With O2'], java: ['Java'], kotlin: [], python: ['Python3', 'PyPy3'] } })
   // 其他 OJ 原来允许全部语言；没有编译命令时按名称对应。
   assert.deepEqual(suggestLanguages('qduoj', list(['C'], ['C++'], ['Golang'])), { submit: ['cpp', 'c'], ids: { cpp: ['C++'], c: ['C'], java: [], kotlin: [], python: [] } })
 })
@@ -1056,7 +1062,7 @@ test('语言映射：HOJ 按映射写入允许的语言，题目自己写明的�
   oj.languages.push({ id: 2, name: 'C++ With O2', oj: 'ME', compileCommand: 'g++ -O2 -std=c++14' }, { id: 3, name: 'PyPy3', oj: 'ME' })
   const { profile, read, save, languages } = await mapped(bench, 'hoj', oj)
   const { online, ids, submit } = await languages()
-  assert.deepEqual([online.map(({ id }) => id), ids.cpp, submit], [['C++', 'C++ With O2', 'PyPy3'], ['C++ With O2'], ['cpp']])
+  assert.deepEqual([online.map(({ id }) => id), ids.cpp, submit], [['C++', 'C++ With O2', 'PyPy3'], ['C++', 'C++ With O2'], ['cpp']])
 
   const spec = join(home, 'ws/apple/spec.json')
   const write = (named) => writeFileSync(spec, JSON.stringify({ ...JSON.parse(readFileSync(spec, 'utf8')), languages: named }))
@@ -1514,7 +1520,12 @@ test('记住验题与发布的结果，之后有改动时提示重做，核对�
   assert.deepEqual(await now(), ['ok'])
   await compare()
   assert.deepEqual(await now(), ['ok'], '线上没有这道题时不记为已发布')
+  // 比较内容而不是修改时间：时间在将来的文件发布后不算有改动。
+  const shift = (seconds) => { for (const name of ['data/1.in', 'spec.json', 'problem.md']) utimesSync(join(dir, name), Date.now() / 1000 + seconds, Date.now() / 1000 + seconds) }
+  shift(3600)
   await publish({ pid: 'T1' })
+  assert.deepEqual(await now(), ['ok', 'T1 false'])
+  shift(7200)
   assert.deepEqual(await now(), ['ok', 'T1 false'])
 
   // 改标题不影响验题结果，与 check_state.py 的规则一致，但线上需要更新。
@@ -1649,7 +1660,7 @@ test('HOJ：创建隐藏的比赛并加题，中途失败时给出比赛 id', as
   const plan = await contestPlan(home, service)
   // 关键字是模糊匹配，真正的题目排在第二页
   oj.listed.push(...Array.from({ length: 120 }, (_, i) => ({ id: i + 1, problemId: `XT1${i}` })), { id: 501, problemId: 'T1' })
-  assert.match((await publish(plan)).job.message, /没有这些题目，未创建比赛: T2/)
+  assert.match((await publish(plan)).job.message, /没有这些题目: T2，/)
   assert.equal(oj.contests.length, 0)
 
   oj.listed.push({ id: 502, problemId: 'T2' })
@@ -1669,6 +1680,14 @@ test('HOJ：创建隐藏的比赛并加题，中途失败时给出比赛 id', as
   assert.equal(contest.startTime, new Date('2026-03-01T08:30').toISOString())
   assert.equal(Date.parse(contest.endTime) - Date.parse(contest.startTime), 12600_000)
   assert.deepEqual(oj.entries, [{ pid: 502, cid: 101, displayId: 'A' }, { pid: 501, cid: 101, displayId: 'B' }])
+
+  assert.deepEqual([contest.openRank, contest.allowEndSubmit], [false, false])
+  const preview = (await service.act({ ...plan, profileId: 'oj', visible: true, openRank: true, dryRun: true })).command.stdout
+  assert.match(preview, /对选手可见: 是 {2}赛外榜单: 是 {2}赛后补题: 否/)
+  await publish({ ...plan, visible: true, openRank: true, lateSubmit: true })
+  const opened = oj.contests.pop()
+  oj.entries.splice(-2)
+  assert.deepEqual([opened.visible, opened.openRank, opened.allowEndSubmit], [true, true, true])
 
   oj.refuse.add(501)
   const partial = await publish({ ...plan, rule: 'acm' })
@@ -1714,8 +1733,13 @@ test('HOJ：团队管理员在团队内建题、更新与建比赛', async (t) =
   assert.deepEqual(await places(), [['oj', 7, 'CLASS1T2', false]])
 
   // 比赛的题目来自团队与公开题库。
-  assert.match((await publish({ ...plan, team })).job.message, /团队「高一信息班」与公开题库中没有这些题目，未创建比赛: T1/)
-  oj.listed.push({ id: 501, problemId: 'T1' })
+  assert.match((await publish({ ...plan, team })).job.message, /团队「高一信息班」与公开题库中没有这些题目: T1，/)
+  // 全站有这道题，但没有公开。
+  oj.account.siteAdmin = true
+  oj.listed.push({ id: 501, problemId: 'T1', auth: 2 })
+  assert.match((await publish({ ...plan, team })).job.message, /T1[^。]*私有[^。]*公开/)
+  assert.equal(oj.contests.length, 0)
+  Object.assign(oj.listed[0], { auth: 1 })
   const created = await publish({ ...plan, team })
   assert.equal(created.job.status, 'ok', JSON.stringify(created.job))
   assert.deepEqual([oj.contests[0].gid, oj.contests[0].visible, oj.contests[0].uid], [7, false, 'u1'])
@@ -1831,6 +1855,75 @@ test('HOJ：同一道题在全站与团队中分开记录', async (t) => {
   await publish({ team: { id: 7, name: '高一信息班' } })
   const [problem] = (await service.state()).problems
   assert.deepEqual(problem.publications.map(({ profileId, team, pid }) => [profileId, team?.name, pid]), [['oj', undefined, 'P1001'], ['oj', '高一信息班', 'CLASS1P1001']])
+})
+
+test('HOJ：题目难度换成网站的档位，可以创建为仅比赛的题目', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  const profile = { kind: 'hoj', base: oj.base }
+  await connect(profile)
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  const spec = join(home, 'ws/apple/spec.json')
+  const own = JSON.parse(readFileSync(spec, 'utf8'))
+  const level = async (difficulty, pid, more = {}) => {
+    writeFileSync(spec, JSON.stringify({ ...own, difficulty }))
+    const { job } = await publish({ pid, ...more })
+    assert.equal(job.status, 'ok', JSON.stringify(job))
+    return oj.problems.at(-1).problem
+  }
+  assert.deepEqual([(await level(3, 'X1')).difficulty, (await level(4, 'X2')).difficulty, (await level(10, 'X3')).difficulty], [0, 1, 2])
+  assert.equal((await level(4, 'X4', { hidden: false, contestOnly: true })).auth, 3)
+
+  const save = (levels) => service.act({ kind: 'oj-levels-save', id: 'oj', levels })
+  const levels = [{ upTo: 2, level: 0, name: '很简单' }, { upTo: 7, level: 2, name: '普通' }, { upTo: 10, level: 5, name: '很难' }]
+  assert.deepEqual((await save(levels)).state.oj.profiles[0].levels, levels)
+  assert.equal((await level(4, 'X5')).difficulty, 2)
+  assert.equal((await service.act({ kind: 'oj-compare', dir: 'apple', profileId: 'oj', pid: 'X5' })).comparison.same, true)
+  await connect({ ...profile, name: '新名称' })
+  assert.deepEqual((await service.state()).oj.profiles[0].levels, levels, '编辑连接时保留')
+  for (const wrong of [[], [{ upTo: 5, level: 0, name: '' }], [{ upTo: 6, level: 0, name: '' }, { upTo: 5, level: 1, name: '' }], [{ upTo: 10, level: -1, name: '' }]]) await assert.rejects(save(wrong))
+  assert.equal((await save(null)).state.oj.profiles[0].levels, undefined)
+})
+
+test('HOJ：代码模板要手动填写，不能是空的，线上的空模板在更新时去掉', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  const spec = join(home, 'ws/apple/spec.json')
+  const own = JSON.parse(readFileSync(spec, 'utf8'))
+  const withTemplate = (...codeTemplates) => writeFileSync(spec, JSON.stringify({ ...own, codeTemplates }))
+  withTemplate({ language: 'C++', code: ' \n' })
+  assert.match((await publish({ pid: 'X1' })).job.message, /C\+\+ 的代码模板是空的/)
+  withTemplate({ language: 'Java', code: 'class Main {}' })
+  assert.match((await publish({ pid: 'X1' })).job.message, /Java 不在允许提交的语言中/)
+  assert.equal(oj.problems.length, 0)
+  withTemplate({ language: 'C++', code: 'int main() {}' })
+  assert.equal((await publish({ pid: 'X1' })).job.status, 'ok')
+  const [entry] = oj.problems
+  assert.deepEqual(entry.codeTemplates, [{ lid: 1, code: 'int main() {}', status: true }])
+
+  // 旧版本发布的题目带有空模板；填了内容的保留。
+  entry.codeTemplates = [{ id: 1, pid: entry.id, lid: 1, code: '', status: true }, { id: 2, pid: entry.id, lid: 2, code: 'x', status: true }]
+  const { comparison } = await service.act({ kind: 'oj-compare', dir: 'apple', profileId: 'oj', pid: 'X1' })
+  assert.deepEqual(comparison.changes.map((change) => change.name), ['代码模板'])
+  const { job } = await publish({ kind: 'oj-update', dir: 'apple', pid: 'X1', expect: comparison.fingerprint })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.deepEqual(entry.codeTemplates.map(({ lid }) => lid), [2])
+})
+
+test('团队比赛默认用题目在全站的编号，说明中的时间带时区', async (t) => {
+  const { home, service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  const { pids, ...plan } = await contestPlan(home, service)
+  await publish({ kind: 'publish', dir: 'pear', pid: 'SITE9', hidden: false })
+  await publish({ kind: 'publish', dir: 'fig', pid: 'SITE8', hidden: false })
+  const { job } = await publish({ ...plan, team: { id: 7, name: '高一信息班' } })
+  assert.equal(job.status, 'ok', JSON.stringify(job))
+  assert.deepEqual(oj.entries.map(({ displayId, pid }) => [displayId, pid]), [['A', 1000], ['B', 1001]])
+  assert.match(oj.contests[0].description, /2026-03-01 08:30（UTC[^）]*）/)
 })
 
 test('创建比赛前核对填写的内容', async (t) => {
