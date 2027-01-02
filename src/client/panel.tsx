@@ -452,6 +452,8 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
       key={`${inlineLog ? 'inline' : 'bottom'} ${log.problem ?? ''}`}
       log={log}
       startExpanded={inlineLog || log.problem === undefined}
+      disabled={busy !== null}
+      onRetry={(action) => void run('publish-retry', log.title, action)}
       onDismiss={() => setLog(null)}
     />
   )
