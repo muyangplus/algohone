@@ -1,8 +1,8 @@
 import { type InboxState, type ModelDraft, type ModelEntry } from './contract.js';
 import type { Inbox } from './inbox.js';
 import { type Workspace } from './model-tools.js';
-import type { PasswordVault } from './passwords.js';
 import { type Running } from './running.js';
+import type { SecretVault } from './secrets.js';
 /** 使用者的输入有误，说明可以直接显示。 */
 export declare class ModelInputError extends Error {
 }
@@ -10,7 +10,7 @@ export declare class ModelInputError extends Error {
 export interface ModelHost {
     readonly homeDir: string;
     readonly rootDir: string;
-    readonly vault: PasswordVault;
+    readonly vault: SecretVault;
     readonly inbox: Inbox;
     readonly running: Running;
     readonly proxyFor: (url: URL) => string | undefined;
@@ -31,7 +31,7 @@ export declare class ModelStore {
     private readonly file;
     private readonly usageFile;
     private readonly drafts;
-    /** 没有勾选记住的密钥，与从系统取出过的密钥，以 {@link keyName} 为键。 */
+    /** 没有勾选记住的密钥，与取出过的密钥，以 {@link keyName} 为键。 */
     private readonly keys;
     /** 这个进程正在处理的指令。 */
     private readonly active;

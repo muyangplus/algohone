@@ -24,7 +24,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
   <img src="../images/overview-light.png" alt="Overview with progress, next steps, contests, and judge connections">
 </picture>
 
-The Overview tab (总览, 0.11.1).
+The Overview tab (总览, 0.11.2).
 
 | Tab | Purpose |
 |---|---|
@@ -40,7 +40,9 @@ The Overview tab (总览, 0.11.1).
 
 The [guide](#guide) appears when you open the panel for the first time.
 
-- The navigation is on the left, with the refresh button at its bottom. In a narrow panel it shows only icons, whose names appear when you hover over them. In an even narrower one it moves to the top.
+- The navigation is in the sidebar on the left, with the refresh button at its bottom. In a narrow panel it shows only icons, whose names appear when you hover over them. In an even narrower one it moves to the top.
+- The button at the bottom of the sidebar collapses it, and clicking again expands it. The choice is kept the next time you open the panel. Inside another program or DeepSeek Harness the sidebar collapses automatically; when the panel is opened on its own, it is expanded by default.
+- A collapsed sidebar moves to the top as a single row by default. Under "侧边栏" (Sidebar) on the Help (帮助) tab, you can choose to hide it completely, so that it opens only when you click the button in the top left corner, or to keep only the icons.
 - The Problems, OJ, Contests, and Environments tabs have a list and a details view. In a very narrow panel the list comes first, and you can go back after opening an item.
 - The panel refreshes when you switch back to its window.
 - Command output appears in the details of the selected problem. Output of other operations appears at the bottom of the panel.
@@ -66,7 +68,7 @@ Each row of the problem list shows the English name, Chinese title, difficulty, 
   <img src="../images/problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
 </picture>
 
-Problem list and details (0.11.1).
+Problem list and details (0.11.2).
 
 - Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
@@ -84,7 +86,7 @@ In the Problems (题目) tab, click New problem (新建题目), fill in the form
   <img src="../images/new-problem-light.png" alt="Form for creating a problem">
 </picture>
 
-Creating a problem (0.11.1).
+Creating a problem (0.11.2).
 
 - The directory is relative to the workspace root and ends with the English name, for example `graph/last-metro`. Missing parent directories are created, up to four levels. An existing directory is never overwritten.
   The form warns about repeated names as you type. The same directory cannot be used. A name that a problem in another directory already has is allowed, but the two problems cannot be in the same contest.
@@ -148,7 +150,7 @@ Without any agent, you can enter your own model API and let the model write prob
   <img src="../images/model-api-light.png" alt="Reviewing the changes of a model: the changed file with its differences, and the results of the checks below">
 </picture>
 
-Reviewing an editorial written by a model (0.11.1). The model in the picture is simulated.
+Reviewing an editorial written by a model (0.11.2). The model in the picture is simulated.
 
 | Provider | Notes |
 |---|---|
@@ -166,7 +168,7 @@ What the model can and cannot do:
 - Programs it writes are compiled and run on this computer without isolation.
 - The problem does not change before you confirm. Files that you edited after the model started cannot be written, so copy the parts you need yourself. Changes that did not pass the checks can still be written if you decide so.
 - Each instruction makes at most 200 requests and uses at most 20 million tokens. Beyond that it stops, and what was finished can still be reviewed. Three run at once and the others wait.
-- Keys are kept like [remembered passwords](#remember-password): encrypted by the operating system if you tick the box, otherwise only in memory. After changing the website of the address, enter the key again.
+- Keys are kept like [remembered passwords](#remember-password): encrypted if you tick the box, otherwise only in memory. After changing the website of the address, enter the key again.
 - Closing the panel stops running instructions.
 
 ### Confirm suggestions from an agent
@@ -220,7 +222,7 @@ Tick the boxes in front of the titles in the Problems (题目) list, and a bar w
   <img src="../images/batch-light.png" alt="Three problems selected in the list, with the batch bar at the bottom">
 </picture>
 
-The batch bar after selecting problems (0.11.1).
+The batch bar after selecting problems (0.11.2).
 
 | Operation | Description |
 |---|---|
@@ -309,14 +311,15 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
 3. Select a problem in the Problems (题目) tab and open Publish (发布). Do a dry run, check the plan, and confirm.
 4. To use an HOJ team, click Load teams (读取团队) and choose it under Place in (放在), see [Publish to a team](publishing.md#publish-to-a-team). On Hydro you can choose [another domain](publishing.md#publish-to-a-hydro-domain) in the same way. This works for publishing problems, creating contests, and batch publishing.
 5. After publishing to any judge except AlgoGauge, the problem is compared automatically and the result appears in the output. Then confirm it on the judge's website, see [Check after publishing](publishing.md#check-after-publishing).
-6. If you change the problem later, click Compare online problem (核对线上题目) to see the differences and confirm the update, see [Update a published problem](publishing.md#update-a-published-problem).
+6. If publishing fails, fix the cause and click Retry (重试) in the output to publish again with the same settings, see [Retry after a failure](publishing.md#retry-after-a-failure).
+7. If you change the problem later, click Compare online problem (核对线上题目) to see the differences and confirm the update, see [Update a published problem](publishing.md#update-a-published-problem).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/publish-preview-dark.png">
   <img src="../images/publish-preview-light.png" alt="Publish step of a problem, with a dry run, publishing, and package export">
 </picture>
 
-Publishing a problem (0.11.1) with an example connection.
+Publishing a problem (0.11.2) with an example connection.
 
 Write a Hydro domain other than the default in the address, for example `https://hydro.example.com/d/<domain>`.
 
@@ -394,23 +397,21 @@ If the connection uses an account and password, the variable holds the password,
 ### Remember password
 
 Select 记住密码 (remember password) when you log in with an account and password, and the panel logs in again by itself after the login expires or the panel is reopened. It is off by default and chosen for each connection.
-The operating system keeps the password:
+AlgoHone encrypts the password itself with AES-256-GCM and keeps it in the data directory of the workbench. It does not use the keychain or keyring of the system, and nothing else has to be installed. Choose the protection on the Environments (环境) page, under 保存的密码 (saved passwords):
 
-| System | Where it is kept |
-|---|---|
-| Windows | Encrypted with DPAPI in `passwords.json` in the data directory of the workbench. Windows manages the key |
-| macOS | The login keychain |
-| Linux | The GNOME keyring. It needs `secret-tool` (package `libsecret-tools` on Debian and Ubuntu). The keyring must be encrypted |
+| Protection | In use | Protects against | Does not protect against |
+|---|---|---|---|
+| No master password (default) | Nothing to enter | Someone who only gets the ciphertext, `secrets.json`; other ordinary users of the computer, if the data directory is in your home directory | People or programs that can read the whole data directory, full backups included, because the key `secrets.key` is in it too |
+| Master password | Entered once each time the panel is opened | Someone who copies the whole data directory. The longer the password, the harder it is to guess; at least 8 characters | Malicious programs running as you after it is unlocked |
 
-- Someone who only has the files or a backup, or another user of the computer, cannot read the password directly. On Linux and macOS this is only as safe as the password of the keyring itself.
-- On Linux, a default keyring with an empty password is a plain-text file, which is common in WSL. If the panel finds that the keyring is not encrypted, or that `secret-tool` is not installed, 记住密码 cannot be selected and the reason is shown.
-  Otherwise this is checked when saving. If encryption cannot be confirmed, the password is not saved, and the login still works.
-  To fix it, install `seahorse`, open Passwords and Keys, right-click the default keyring, choose Change Password, set a password that is not empty, and refresh the panel.
-- Early betas of 0.9.0 did not check this. If the panel says that passwords are in an unencrypted keyring, click 清除这些密码 (clear these passwords). If the keyring file was ever backed up or synced, change the password on the judge as well.
-- Malicious programs running as you, or anyone who can use your unlocked computer, can still use it.
+- The master password is not stored and cannot be recovered. If you forget it, you can only clear everything on the same page and enter each password again.
+- Setting, changing, or removing the master password makes a new key and encrypts everything again, so a `secrets.key` copied earlier does not open what is saved later. Earlier backups still open the way they did then. If one may have leaked, change the passwords on the judges as well.
+- Everything else works while it is locked. The command line, MCP, and the [external interface](api.md) cannot ask for the master password, so once it is set they use the credentials in environment variables.
+- To move to another computer, copy `secrets.json` and `secrets.key` together. With a master password there is only the first file.
+- Version 0.11.1 and earlier left passwords to the operating system. They are moved the first time the panel is opened after the update, and deleted there only once they can be read back. The system may ask you to allow it. What could not be moved stays where it was, and can be moved again under 保存的密码. If you go back to an older version after that, log in again.
+- Early betas of 0.9.0 may have left passwords in an unencrypted keyring. If the panel says so, click 清除这些密码 (clear these passwords). If the keyring file was ever backed up or synced, change the password on the judge as well.
 - After the judge refuses the remembered password, it is not tried again until you log in.
 - To delete it, click 重新登录 (log in again), then 清除登录状态与密码 (clear login and password). It is also deleted when you change the address or user name, paste a login instead, or delete the connection.
-  If it cannot be deleted, for example because the keyring is locked, you get an error and can try again after unlocking it.
 
 ### Network route
 
@@ -479,7 +480,7 @@ If you do not see a card, the tools still return text and work as usual.
 - The standalone panel only listens on your own computer and cannot be reached from others.
 - By default, no other web page can embed the standalone panel. The program that starts it can [allow one local page](api.md#embed-the-panel).
 - In DeepSeek Harness 0.2.2 and earlier, the panel API requires no login and only accepts access through an IP address or localhost. We recommend 0.2.3 or later.
-- The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, the operating system keeps it, see [Remember password](#remember-password).
+- The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, it is saved encrypted, see [Remember password](#remember-password).
 - The panel can only write credential names that start with `HYDRO_`, `HOJ_`, `SYNCOJ_`, `DOMJUDGE_`, `QDUOJ_`, `UOJ_`, or `AHO_`.
 - Pushing problem versions does not read or save your git account or token, and login information is removed from the repository address shown.
 - Updating a published problem always requires comparing and then confirming, and the online content is backed up first.

@@ -12,7 +12,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactElement, ReactNode } from 'react'
 
-import type { CodeTheme, PublishJob, WorkbenchState } from '../api/contract.js'
+import type { CodeTheme, PublishJob, SidebarSettings, WorkbenchState } from '../api/contract.js'
 import { BatchJobBar, isActive, useBatch } from './batch.js'
 import { fetchPublishJob, fetchState, importPackage, runAction } from './api.js'
 import { ContestsTab } from './contests.js'
@@ -21,7 +21,7 @@ import { outputPrompt } from './flow.js'
 import { GitPage, useGit } from './git.js'
 import { Guide } from './guide.js'
 import { HelpTab } from './help.js'
-import { BranchIcon, DashboardIcon, DownloadIcon, HelpIcon, HomeIcon, ListIcon, PlugIcon, RefreshIcon, TemplateIcon, TrophyIcon } from './icons.js'
+import { BranchIcon, DashboardIcon, DownloadIcon, HelpIcon, HomeIcon, ListIcon, PlugIcon, RefreshIcon, SidebarIcon, TemplateIcon, TrophyIcon } from './icons.js'
 import type { GlyphProps } from './icons.js'
 import { Highlight, useTicks } from './layout.js'
 import { EMBEDDER, tellLocation } from './embed.js'
@@ -36,7 +36,8 @@ import { PROBLEM_VIEWS, ProblemsTab, viewOf } from './problems.js'
 import type { ProblemView } from './problems.js'
 import { DraftBanner } from './drafts.js'
 import { Proposals } from './proposals.js'
-import { RememberBlocked } from './credential.js'
+import { RememberBlocked, rememberProblem } from './credential.js'
+import { SecretsBanner } from './secrets.js'
 import { SendProvider } from './send.js'
 import { CodeColors } from './code.js'
 import { toMessage } from './shared.js'
@@ -60,6 +61,9 @@ const TABS: readonly { readonly key: TabKey; readonly label: string; readonly ic
   { key: 'update', label: '更新', icon: DownloadIcon },
   { key: 'help', label: '帮助', icon: HelpIcon },
 ]
+
+/** What the button at the end of the navigation does, by how the navigation is shown. */
+const FOLD_LABELS = { side: '收起侧边栏', top: '展开侧边栏', hidden: '固定侧边栏', icons: '展开侧边栏' } as const
 
 /** Counts shown as tab badges. */
 interface Counts {
@@ -267,7 +271,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
   const run = useCallback<RunAction>(async (key, title, action, onOutcome) => {
     const problem = 'dir' in action && action.dir !== undefined ? { problem: action.dir } : {}
     // The preview shows a changed statement at once, and scrolling to a log would hide the checkboxes.
-    const quiet = ['statement-save', 'batch-stop', 'batch-view', 'knowledge-view', 'batch-jobs'].includes(action.kind) || /^proposal-/.test(action.kind)
+    const quiet = ['statement-save', 'batch-stop', 'batch-view', 'knowledge-view', 'batch-jobs'].includes(action.kind) || /^(proposal|secrets)-/.test(action.kind)
     setBusy(key)
     setLog(quiet || action.kind.startsWith('batch-') ? null : { title, tone: 'running', ...problem })
     try {
@@ -360,6 +364,32 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
     },
   }), [codeTheme, busy, run])
 
+  // Inside another program, which usually has a sidebar of its own, the panel folds its sidebar by itself.
+  const inside = !linked || EMBEDDER !== undefined
+  // Shown at once, like the colors. Saved apart from `run`, so that it also works while a command is running.
+  const [movedSidebar, setMovedSidebar] = useState<Partial<SidebarSettings>>({})
+  const sidebar: SidebarSettings = { fold: 'top', folded: false, foldedInside: true, ...state?.sidebar, ...movedSidebar }
+  const layout = !(inside ? sidebar.foldedInside : sidebar.folded) ? 'side' : sidebar.fold
+  const changeSidebar = (change: Partial<SidebarSettings>): void => {
+    setMovedSidebar((before) => ({ ...before, ...change }))
+    setPeeking(false)
+    void runAction({ kind: 'sidebar-view', sidebar: change }).then((result) => {
+      if (!alive.current || result.ok && result.value.ok) return
+      setMovedSidebar({})
+      setLog({ title: '保存侧边栏的样子', tone: 'error', message: result.ok ? result.value.message : result.error })
+    })
+  }
+  const foldSidebar = (folded: boolean): void => changeSidebar(inside ? { foldedInside: folded } : { folded })
+  /** The hidden sidebar is open over the page. */
+  const [peeking, setPeeking] = useState(false)
+  const peekButton = useRef<HTMLButtonElement>(null)
+  const head = useRef<HTMLElement>(null)
+  useEffect(() => { if (peeking) head.current?.querySelector<HTMLElement>('.aho-tab.is-active')?.focus() }, [peeking])
+  const closePeek = (): void => {
+    setPeeking(false)
+    peekButton.current?.focus()
+  }
+
   const counts = useMemo<Counts>(() => ({
     problems: state?.problems?.length ?? 0,
     oj: state?.oj?.profiles?.length ?? 0,
@@ -379,6 +409,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
       : state?.contests.find((entry) => entry.id === contest)?.title ?? contest ?? TABS.find((entry) => entry.key === tab)!.label
   useEffect(() => tellLocation(place, placeTitle), [place, placeTitle])
   const openTab = (next: TabKey): void => {
+    setPeeking(false)
     setConnecting(null)
     setCreating(false)
     setContestId(null)
@@ -421,6 +452,8 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
       key={`${inlineLog ? 'inline' : 'bottom'} ${log.problem ?? ''}`}
       log={log}
       startExpanded={inlineLog || log.problem === undefined}
+      disabled={busy !== null}
+      onRetry={(action) => void run('publish-retry', log.title, action)}
       onDismiss={() => setLog(null)}
     />
   )
@@ -464,7 +497,7 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
   } else if (tab === 'update') {
     body = <UpdateTab state={state} busy={busy} run={run} onUpdate={() => setUpdating(true)} />
   } else if (tab === 'help') {
-    body = <HelpTab state={state} onGuide={() => setGuiding(true)} />
+    body = <HelpTab state={state} onGuide={() => setGuiding(true)} sidebar={sidebar} onSidebar={changeSidebar} />
   } else {
     body = (
       <OverviewTab
@@ -485,9 +518,17 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
   return (
     <section className="aho" data-aho-view="" data-aho-code={colors.theme}>
       <style>{STYLES}</style>
-      <RememberBlocked.Provider value={state?.rememberProblem ?? null}><CodeColors.Provider value={colors}><SendProvider state={state} onFinished={refresh}>
-        <div className="aho-shell">
-          {bare ? null : <header className="aho-head">
+      <RememberBlocked.Provider value={state === null ? null : rememberProblem(state.secrets)}><CodeColors.Provider value={colors}><SendProvider state={state} onFinished={refresh}>
+        <div className={`aho-shell is-${layout}${peeking ? ' is-peeking' : ''}`} data-fold={sidebar.fold}>
+          {bare || layout !== 'hidden' ? null : (
+            <div className="aho-topbar">
+              <button ref={peekButton} type="button" className="aho-btn ghost" title="打开侧边栏" aria-label="打开侧边栏" aria-expanded={peeking} onClick={() => setPeeking(true)}><SidebarIcon size={16} /></button>
+              <span>{TABS.find((entry) => entry.key === tab)!.label}</span>
+              {state?.update?.available ? <button type="button" className="aho-tab-new" onClick={() => openTab('update')}>新版本</button> : null}
+            </div>
+          )}
+          {bare || !peeking ? null : <div className="aho-peek-cover" onClick={closePeek} />}
+          {bare ? null : <header ref={head} className="aho-head" onKeyDown={(event) => { if (peeking && event.key === 'Escape') closePeek() }}>
             <h1 className="aho-title">算砚 AlgoHone</h1>
             <nav className="aho-tabs" aria-label="算砚导航">
               {TABS.map((entry) => {
@@ -513,6 +554,9 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
             <button type="button" className={loading ? 'aho-btn ghost aho-refresh is-loading' : 'aho-btn ghost aho-refresh'} title="刷新" aria-label="刷新" onClick={() => void refresh()} disabled={loading}>
               <RefreshIcon size={16} /><span className="aho-tab-label">刷新</span>
             </button>
+            <button type="button" className="aho-btn ghost aho-refresh aho-fold" title={FOLD_LABELS[layout]} aria-label={FOLD_LABELS[layout]} onClick={() => foldSidebar(layout === 'side')}>
+              <SidebarIcon size={16} /><span className="aho-tab-label">{FOLD_LABELS[layout]}</span>
+            </button>
           </header>}
           <div className="aho-main">
             {busy === null ? null : <span className="aho-activity" aria-hidden="true" />}
@@ -525,10 +569,11 @@ function Workbench({ linked }: { readonly linked: boolean }): ReactElement {
               ) : null}
               {state === null || !(state.exposedPasswords > 0) || (tab !== 'overview' && tab !== 'oj') ? null : (
                 <div className="aho-banner is-warn is-top" role="alert">
-                  <span>有 {state.exposedPasswords} 个记住的 OJ 密码存在没有加密的钥匙串里，能读取你文件的程序可以直接看到。请清除，给钥匙串设置密码后再重新登录。</span>
+                  <span>早期版本在没有加密的钥匙串里留下了 {state.exposedPasswords} 个 OJ 密码，能读取你文件的程序可以直接看到。算砚已经不用它们，请清除。</span>
                   <button type="button" className="aho-btn" disabled={busy !== null} onClick={() => void run('oj-exposed', '清除未加密的密码', { kind: 'oj-exposed-clear' })}>清除这些密码</button>
                 </div>
               )}
+              {state === null ? null : <SecretsBanner secrets={state.secrets} disabled={busy !== null} run={run} onManage={tab === 'environments' ? undefined : () => openTab('environments')} />}
               {state === null || tab !== 'problems' || creating || problemName === null || problem?.name === problemName ? null : (
                 <div className="aho-banner is-warn is-top" role="alert"><span>没有找到题目 {problemName}{problem === undefined ? '' : '，下面显示的是另一道题'}。</span></div>
               )}

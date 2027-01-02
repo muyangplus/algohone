@@ -1768,6 +1768,8 @@ test('访问令牌：签发、权限、范围、过期、撤销与记录', async
   assert.deepEqual(scopesOf('review', { report: {} }), ['read_content', 'edit_problems'])
   const own = await call(reader.secret, 'info')
   assert.deepEqual([own.token.name, own.token.scopes, own.token.expiresAt], ['测试', reader.token.scopes, reader.token.expiresAt])
+  assert.deepEqual([own.token.permissions, own.token.expires_at], [reader.token.scopes, `${reader.token.expiresAt.slice(0, 19)}Z`])
+  assert.equal((await call(issue(['read_problems'], { days: undefined }).secret, 'info')).token.expires_at, null)
   assert.ok(own.operations.includes('verify') && !own.operations.includes('publish') && !own.operations.includes('git-diff'))
   put(join(home, 'outside.zip'), '')
   assert.equal((await call(full.secret, 'import', { file: join(home, 'outside.zip') })).error, 'scope')

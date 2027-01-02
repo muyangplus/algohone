@@ -60,6 +60,23 @@ The output starts with the C++ compiler options and the time limit of each langu
 
 The judging machine of the target judge decides the time limit, and local timing is only a reference. See [how timeouts are decided](#how-timeouts-are-decided). Memory limits are not checked on Windows.
 
+### Order of verdicts
+
+The problem that appears first decides the verdict. A program is stopped as soon as its memory or output goes over the limit, and nothing that would happen later matters:
+
+| First problem | Stopped | Verdict |
+|---|---|---|
+| The output exceeds 64 MB. If the answer file is larger than 32 MB, the limit is twice its size | At once | OLE |
+| Memory goes over the limit | At once | MLE |
+| Time goes over the limit | At 1.2 times the limit, [here is why](#how-timeouts-are-decided) | TLE, even if it then crashes or uses too much memory |
+| Crashes or returns a nonzero code | Already finished | RE |
+| None of the above, and the output is wrong | Already finished | WA |
+
+- Memory is read every few milliseconds, and the peak is checked again at the end, so even a brief excess is MLE.
+- macOS only checks the peak at the end, so a program over both the time and memory limits gets TLE. Windows does not check memory, and checks output written to a file only after the program ends.
+- When a C++ or Python program crashes because an allocation failed, that memory was never used and does not count toward the peak, so the verdict is RE. Java and Kotlin run with a heap limit equal to the memory limit, and running out of heap is MLE.
+- Interactive problems have no OLE.
+
 ### Solution languages
 
 The language of model, brute-force, and wrong solutions is determined by the file extension. Compiler and runtime options follow ICPC contests:
@@ -131,7 +148,7 @@ python <skill-dir>/generator/verify_solutions.py apple
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying in the panel (0.11.1): a wrong solution got full marks, and a counterexample was found.
+Verifying in the panel (0.11.2): a wrong solution got full marks, and a counterexample was found.
 
 Solutions are found by file name. For the languages you can use, see [Solution languages](#solution-languages):
 
@@ -139,7 +156,7 @@ Solutions are found by file name. For the languages you can use, see [Solution l
 |---|---|
 | Source in `std/` | Model solution, AC on all tests |
 | `brute*` | Brute-force solution, may get TLE or MLE but not WA or RE |
-| `wrong*` | Wrong solution, gets WA, TLE, or MLE on at least one test but never RE |
+| `wrong*` | Wrong solution, gets WA, TLE, MLE, or OLE on at least one test but never RE |
 
 We recommend writing the expected result of each wrong solution in `spec.json`, which reveals solutions that fail for another reason:
 

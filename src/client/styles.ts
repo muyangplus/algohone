@@ -41,6 +41,32 @@ const CODE_COLORS = Object.entries(CODE_PALETTES).map(([theme, palette]) => {
 }`
 }).join('\n')
 
+/** The sidebar as a column of icons. */
+const iconColumn = (scope: string): string => `
+  ${scope} .aho-head {
+    width: 57px;
+  }
+  ${scope} :is(.aho-title, .aho-tab-count) {
+    display: none;
+  }
+  ${scope} .aho-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  ${scope} .aho-tab-new {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+  }`
+
 export const STYLES = `
 [data-aho-view] {
   --aho-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
@@ -121,6 +147,7 @@ export const STYLES = `
 
 /* --- navigation ----------------------------------------------------------- */
 .aho-shell {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
@@ -192,6 +219,26 @@ export const STYLES = `
   height: 36px;
   padding: 0 10px;
   font-size: inherit;
+}
+/* The sidebar when it is hidden: a bar with the button that opens it over the page. */
+.aho-topbar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--aho-border);
+  font-weight: 600;
+}
+.aho-topbar .aho-btn {
+  padding: 0 8px;
+}
+.aho-topbar .aho-tab-new {
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 /* Groups of buttons with a sliding highlight: the buttons stay above it. */
 :is(.aho-tabs, .aho-filters, .aho-views) > button {
@@ -2089,6 +2136,14 @@ export const STYLES = `
 .aho-banner .aho-btn.is-next {
   margin-left: 0;
 }
+.aho-unlock .aho-input {
+  flex: 1 1 110px;
+  max-width: 240px;
+  margin-left: auto;
+}
+.aho-unlock .aho-btn {
+  margin-left: 0;
+}
 .aho-placeholder {
   display: flex;
   flex-direction: column;
@@ -2302,6 +2357,9 @@ export const STYLES = `
 }
 @keyframes aho-rise {
   from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes aho-slide-in {
+  from { transform: translateX(-24px); opacity: 0; }
 }
 @keyframes aho-fade {
   from { opacity: 0; }
@@ -3258,29 +3316,70 @@ ${CODE_COLORS}
 }
 
 @container (min-width: 701px) and (max-width: 1080px) {
-  .aho-head {
-    width: 57px;
-  }
-  .aho-title,
-  .aho-tab-count {
+${iconColumn('.aho-shell:is(.is-side, .is-icons)')}
+  /* The sidebar is a column of icons already. */
+  .aho-shell[data-fold="icons"] .aho-fold,
+  .is-top .aho-tab-count {
     display: none;
   }
-  .aho-tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+}
+@container (min-width: 1081px) {
+${iconColumn('.is-icons')}
+}
+@container (min-width: 701px) {
+  .aho-shell.is-top,
+  .aho-shell.is-hidden {
+    flex-direction: column;
   }
-  .aho-tab-new {
+  .is-top > .aho-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    height: 50px;
+    padding: 0 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--aho-border);
+  }
+  .is-top .aho-title,
+  .is-top .aho-fold > .aho-tab-label {
+    display: none;
+  }
+  .is-top .aho-tabs {
+    flex-direction: row;
+  }
+  .is-top .aho-tab {
+    gap: 8px;
+  }
+  .is-hidden > .aho-topbar {
+    display: flex;
+  }
+  .is-hidden > .aho-head {
+    display: none;
+  }
+  .is-hidden.is-peeking > .aho-head {
     position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 8px;
-    height: 8px;
-    padding: 0;
-    overflow: hidden;
-    color: transparent;
+    z-index: 11;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    background: var(--aho-base);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22);
+    animation: aho-slide-in 0.2s var(--aho-ease);
+  }
+  .is-hidden.is-peeking > .aho-peek-cover {
+    position: absolute;
+    z-index: 10;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.25);
+    animation: aho-fade 0.2s;
+  }
+}
+@container (min-width: 701px) and (max-width: 860px) {
+  .is-top .aho-tab > svg,
+  .is-top .aho-refresh > .aho-tab-label {
+    display: none;
   }
 }
 @container (max-width: 940px) {
@@ -3303,6 +3402,9 @@ ${CODE_COLORS}
   }
   .aho-dock.is-narrow-only {
     display: block;
+  }
+  .aho-fold {
+    display: none;
   }
   .aho-shell {
     flex-direction: column;

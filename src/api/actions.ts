@@ -26,6 +26,7 @@ type Closed = string
 
 const CONNECTION = '会改动连接。改了地址，记住的密码就可能发到别处'
 const LOGIN = '涉及保存的登录信息。只用一次的登录写在请求的 login 中'
+const SECRETS = '涉及保存的密码与密钥，要由使用者在面板中操作'
 const AGENT = '会改动 agent 的配置'
 const UPDATE = '更新程序本身，请用面板或 algohone update'
 const DECIDE = '要由使用者在面板中决定'
@@ -119,6 +120,11 @@ export const ACTIONS: Readonly<Record<ActionKind, OpenAction | Closed>> = {
   'oj-credential-set': LOGIN,
   'oj-credential-clear': LOGIN,
   'oj-exposed-clear': LOGIN,
+  'secrets-unlock': SECRETS,
+  'secrets-protect': SECRETS,
+  'secrets-unprotect': SECRETS,
+  'secrets-move': SECRETS,
+  'secrets-reset': SECRETS,
   'env-install': AGENT,
   'env-uninstall': AGENT,
   'update-check': UPDATE,
@@ -143,6 +149,7 @@ export const ACTIONS: Readonly<Record<ActionKind, OpenAction | Closed>> = {
   'batch-jobs': '请用 algohone config batch-jobs',
   'batch-view': VIEW,
   'knowledge-view': VIEW,
+  'sidebar-view': VIEW,
   'code-theme': VIEW,
   'guide-done': VIEW,
   open: '在使用者的桌面上打开目录，对调用方没有用',

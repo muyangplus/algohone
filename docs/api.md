@@ -92,7 +92,7 @@ algohone token create --root <工作台根目录>
 连接在面板的「OJ」页添加，对外接口不能新建连接。需要登录的接口依次使用：
 
 1. 请求中的 `login`：`{"password": "…"}` 或 `{"token": "…"}`，只用于这一次调用，不会保存。算衡只接受 `token`；
-2. 在面板登录时[记住的密码](panel.md#记住密码)；
+2. 在面板登录时[记住的密码](panel.md#记住密码)，设了主密码时不能使用；
 3. 连接中填写的[环境变量](reference.md#环境变量)。
 
 只在面板中登录、没有勾选「记住密码」时，登录状态留在面板的进程里，对外接口用不到。
@@ -118,7 +118,9 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 ## `info`
 
 返回算砚的版本 `version`、工作台根目录 `root` 与可用的接口名称 `operations`。有令牌时，`operations` 只列出它能用的。
-`token` 是正在使用的访问令牌：`id`、`name`、`scopes`、`root` 与 `expiresAt`，不过期时 `expiresAt` 为 `null`。没有设置令牌时 `token` 为 `null`。这个接口不需要权限。
+`token` 是正在使用的访问令牌：`id`、`name`、`scopes`、`root` 与 `expiresAt`，不过期时 `expiresAt` 为 `null`。
+`permissions` 与 `scopes` 相同，`expires_at` 与 `expiresAt` 是同一时间，写成 `2026-03-01T08:30:00Z`，便于和其他程序的令牌接口统一处理。0.11.2 起提供。
+没有设置令牌时 `token` 为 `null`。这个接口不需要权限。
 
 ## 各接口要求的权限
 
@@ -391,6 +393,7 @@ AHO_EMBED_ORIGIN=http://127.0.0.1:8123 algohone panel --root <工作台根目录
 3. 用这个地址作为 `iframe` 的 `src`。需要面板中的复制按钮时，给 `iframe` 加上 `allow="clipboard-write"`。
 4. 面板回答的 `Content-Security-Policy` 中，`frame-ancestors` 是自己的来源时可以嵌入。旧版本或没有生效时是 `'none'`，请改用新窗口打开。
 
+嵌入时，面板的侧边栏默认移到顶部排成一行，高 50 像素，不显示面板名称。使用者可以在面板中[改成别的样子](panel.md#标签页)，设置保存在面板的数据目录中，端口改变后仍然有效。
 使用者也必须用 `http://127.0.0.1:<端口>` 打开外层网页，用 `localhost` 打开时浏览器会拒绝显示面板。外层网页本身不能再被其他来源的网页嵌入。
 面板更新并重启后，地址、令牌与嵌入设置都不变。
 

@@ -6,6 +6,7 @@ test_oj_packages.py —— Hydro / HOJ / LemonLime 与算衡 / HUSTOJ / QDUOJ / 
 除了检查包内配置，还按各 OJ 的调用约定真实编译并运行转换后的 checker 与 interactor。
 """
 
+import contextlib
 import hashlib
 import io
 import json
@@ -298,12 +299,11 @@ class PackageTest(unittest.TestCase):
     def test_syncoj_traditional(self):
         version, entry, config, data, notes = self.syncoj(self.mixed_subtasks())
         self.assertEqual((version, entry["ident"], entry["io_mode"], entry["time_limit_ms"], entry["memory_limit_mb"]),
-                         (1, "sum", "stdio", 1500, 256))
-        self.assertEqual(config, {"cases": [{"name": "1", "score": 21}, {"name": "2", "score": 20}],
-                                  "subtasks": [{"score": 59, "cases": ["3", "4", "5"]}]})
+                         (3, "sum", "stdio", 1500, 256))
+        self.assertEqual(config, {"subtasks": [{"score": 21, "cases": ["1"]}, {"score": 20, "cases": ["2"]},
+                                               {"score": 59, "cases": ["3", "4", "5"], "depends": [1, 2]}]})
         self.assertEqual(data["5.ans"], b"6\n")
-        self.assertIn("依赖", notes)
-        self.assertIn("0.2.0", notes)
+        self.assertIn("0.7.0", notes)
         acm = self.syncoj(self.problem(count=5, type="acm"))[2]
         self.assertEqual(acm["subtasks"], [{"score": 100, "cases": ["1", "2", "3", "4", "5"]}])
 
@@ -312,7 +312,7 @@ class PackageTest(unittest.TestCase):
                             compile={"cpp": "-O2 -std=c++17"}, files={"data/chk.cpp": CHECKER, "data/util.h": "\n"})
         version, entry, config, data, _ = self.syncoj(pdir)
         self.assertEqual((version, entry["ident"], entry["io_mode"], entry["input_file"], entry["output_file"], entry["compile_flags"]),
-                         (1, "a", "file", "a.in", "b.out", "-O2 -std=c++17"))
+                         (3, "a", "file", "a.in", "b.out", "-O2 -std=c++17"))
         self.assertEqual((config["checker"], config["testlib"]), ("checker.cpp", "bundled"))
         self.assertTrue({"checker.cpp", "testlib.h", "util.h"} <= set(data))
 
@@ -323,14 +323,32 @@ class PackageTest(unittest.TestCase):
             with self.subTest(kind):
                 pdir = self.problem(judge=judge, files=files)
                 version, entry, config, data, notes = self.syncoj(pdir)
-                self.assertEqual((version, entry["problem_type"], config["type"]), (2, kind, kind))
-                self.assertIn("0.5.0", notes)
+                self.assertEqual((version, entry["problem_type"], config["type"]), (3, kind, kind))
+                self.assertIn("0.7.0", notes)
                 if kind != "interactive":
                     self.refuse(pdir, "uoj", "算衡")
         self.assertIsNone(entry["time_limit_ms"])
         version, entry, _, _, _ = self.syncoj(self.problem(judge={"compare": "strict"}))
-        self.assertEqual((version, entry["compare_mode"]), (2, "strict"))
+        self.assertEqual((version, entry["compare_mode"]), (3, "strict"))
         self.refuse(self.problem(judge={"compare": "loose"}), "syncoj", "judge.compare")
+
+    def test_syncoj_stack_and_documents(self):
+        pdir = self.problem(memory="256m", stackLimit="64m", files={"additional_file/big.zip": "zip"})
+        files, _ = self.build(pdir, "syncoj")
+        manifest = json.loads(files["syncoj-problems.json"])
+        entry = manifest["problems"][0]
+        self.assertEqual((manifest["requires"], entry["stack_limit_mb"]), (["stack_limit", "problem_files"], 64))
+        self.assertIn("# 求和", files[entry["statement"][0]["path"]].decode("utf-8"))
+        self.assertIn("sum/attachments/big.zip", [item["path"] for item in entry["attachments"]])
+        self.assertEqual(verify_oj_package.check_syncoj(files), [])
+        # 与内存限制相同时不单独写
+        same = json.loads(self.build(self.problem(memory="256m", stackLimit="256m"), "syncoj")[0]["syncoj-problems.json"])
+        self.assertNotIn("stack_limit_mb", same["problems"][0])
+        for change, message in (({"requires": ["problem_files"]}, "stack_limit"), ({"requires": ["later"]}, "later"), ({"version": 4}, "不是")):
+            broken = {**files, "syncoj-problems.json": json.dumps({**manifest, **change})}
+            self.assertIn(message, " ".join(verify_oj_package.check_syncoj(broken)))
+        self.assertIn("sha256", " ".join(verify_oj_package.check_syncoj({**files, "sum/attachments/big.zip": b"x"})))
+        self.refuse(self.problem(stackLimit="2m"), "syncoj", "栈空间")
 
     def test_syncoj_refusals_and_contest(self):
         self.refuse(self.problem(io={"type": "file", "input": "in.txt", "output": "a.out"}), "syncoj", "in.txt")
@@ -360,6 +378,83 @@ class PackageTest(unittest.TestCase):
         program = program or 'int main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }'
         return self.script("local_judge.py", self.problem(files={
             **files, "std/std.cpp": "#include <bits/stdc++.h>\nusing namespace std;\n" + program + "\n"}, **spec))
+
+    def test_contract_cases(self):
+        """与其他程序共用的样例：判定顺序、输出上限、输出比较与题目包版本。"""
+        cases = json.loads((Path(__file__).parent / "contract_cases.json").read_text(encoding="utf-8"))
+        verdict = cases["verdict"]
+        pdir = self.problem(count=1, time="%dms" % verdict["limit_ms"], memory="%dm" % verdict["limit_mb"])
+        evaluator = self.quiet_evaluator(pdir)
+        evaluator.output_bytes = 1000
+        endings = {"ok": 0, "exit1": 1, "crash": -6}
+        for case in verdict["cases"]:
+            if case["end"] == "not_started":     # 还没有 SE，启动失败显示为 RE
+                continue
+
+            def run_program(program, limits, stdin, stdout, stderr, workdir=None, case=case):
+                Path(stdout).write_bytes(b"0" * 1001 if case["output_exceeded"] else (pdir / "data" / "1.out").read_bytes())
+                Path(stderr).write_text(case.get("stderr", ""), encoding="utf-8")
+                if case["killed"]:
+                    error = subprocess.TimeoutExpired("program", 1)
+                    error.peak_mb = case["peak_mb"]
+                    raise error
+                return endings[case["end"]], case["time_ms"], case["peak_mb"]
+
+            with self.subTest(case["name"]), unittest.mock.patch.object(local_judge, "run_program", run_program):
+                language = {"java": languages.JAVA, "python": languages.PYTHON}.get(case.get("language"), languages.CPP)
+                command = languages.Command(["program"], language, cap_address_space=language is not languages.JAVA)
+                found = evaluator._run_apart(command, evaluator.limits_of(command, 1 / evaluator.factors.get(language.key, 1)), None, None, "1.in", "1.out")
+                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), case["expect"], found.detail)
+        for row in verdict["output_limits"]:
+            with self.subTest(row), unittest.mock.patch.object(os.path, "getsize", lambda _, size=row["answer_mb"]: size << 20):
+                self.assertEqual(self.quiet_evaluator(pdir).output_bytes, row["limit_mb"] << 20)
+        for case in cases["compare"]["cases"]:
+            with self.subTest(case["name"]):
+                for name in ("output", "answer"):
+                    (self.root / name).write_bytes(case[name].encode("utf-8"))
+                self.assertEqual(local_judge.same_output(self.root / "output", self.root / "answer", case["mode"]), case["same"])
+        for case in cases["package"]["cases"]:
+            with self.subTest(case["name"]):
+                errors = verify_oj_package.check_syncoj({"syncoj-problems.json": json.dumps(case["manifest"])})
+                # 样例的清单里没有题目，能读取时只会报这一项。
+                self.assertEqual(errors == ["没有题目，或题目标识重复"], case["expect"] == "ok", errors)
+
+    def quiet_evaluator(self, pdir):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return local_judge.Evaluator(str(pdir), str(self.root))
+
+    def test_verdict_order(self):
+        """先出现哪个问题就判哪个，见 local_judge.py 开头；有没有加速内核都一样。"""
+        spin = "volatile long x = 0; for (clock_t s = clock(); clock() - s < CLOCKS_PER_SEC * %s;) x += 1;"
+        hog = "char *p = new char[100 << 20]; memset(p, 1, 100 << 20); if (p[clock() % 9] == 2) return 3;"
+        flood = "static char b[1 << 16]; for (int i = 0; i < %s; i++) fwrite(b, 1, sizeof b, stdout);"
+        head = "#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n#include <ctime>\n#include <vector>\nint main() { %s puts(\"1\"); }\n"
+        programs = {
+            "both.cpp": (head % (hog + spin % "5"), "MLE"), "mem.cpp": (head % hog, "MLE"),
+            "late.cpp": (head % (spin % "0.7" + "abort();"), "TLE"), "crash.cpp": (head % "abort();", "RE"),
+            "slow.cpp": (head % (hog + spin % "0.7"), "MLE"), "slowhog.cpp": (head % (spin % "0.7" + hog), "TLE"),
+            "slowflood.cpp": (head % (spin % "0.7" + flood % "1 << 30"), "TLE"), "hogcrash.cpp": (head % (hog + "abort();"), "MLE"),
+            "alloc.cpp": (head % "std::vector<long> v(1ull << 32); if (v[5]) return 1;", "RE"),
+            "endless.cpp": (head % (flood % "1 << 30"), "OLE"), "large.cpp": (head % (flood % "1200"), "OLE"),
+            "exact.cpp": (head.replace("puts(\"1\");", "") % (flood % "1024"), "WA"),
+            "alloc.py": ("a = [0] * (1 << 40)\n", "RE"),
+            "flood.py": ("import sys\nwhile True: sys.stdout.write('0' * 65536)\n", "OLE"),
+        }
+        pdir = self.problem(count=1, time="500ms", memory="64m", files={**{name: text for name, (text, _) in programs.items()}, "data/1.out": "1\n"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            evaluator = local_judge.Evaluator(str(pdir), tempfile.mkdtemp(dir=self.root))
+            commands = dict(zip(programs, (command for command, _ in evaluator.compile_all([os.path.join(pdir, name) for name in programs]))))
+        for native in ("1", "0"):
+            with self.subTest(native=native), unittest.mock.patch.dict(os.environ, AHO_NATIVE=native), \
+                    unittest.mock.patch.object(runner, "_found", []), unittest.mock.patch.object(runner, "_native", []):
+                cases = {name: next(evaluator.run(command, wait=(4, 0))) for name, command in commands.items()}
+                self.assertEqual({name: case.verdict for name, case in cases.items()}, {name: verdict for name, (_, verdict) in programs.items()},
+                                 {name: case.detail for name, case in cases.items()})
+                # 内存一超限就结束，不等后面的 5 秒跑完
+                self.assertLess(cases["both.cpp"].elapsed_ms, 500)
+        # 答案很大时上限随之放宽
+        evaluator.output_bytes = 100 << 20
+        self.assertEqual(next(evaluator.run(commands["large.cpp"])).verdict, "WA")
 
     def test_local_judge_scoring(self):
         # 只有第 1 点答错

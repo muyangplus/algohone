@@ -1,12 +1,13 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { OjKind, OjProfile, RememberProblem } from '../api/contract.js';
+import type { OjKind, OjProfile, SecretsState } from '../api/contract.js';
 import type { RunAction } from './shared.js';
 /** How to sign in: with a user name and password, or with a login copied from the browser. */
 export type SignInMode = 'password' | 'token';
 export declare function signInHint(kind: OjKind, mode: SignInMode, remember: boolean): string;
-/** Why the operating system cannot keep passwords. */
-export declare const RememberBlocked: import("react").Context<RememberProblem | null>;
-/** Choice to have the operating system keep the password. */
+/** Why no password can be saved now, if so. */
+export declare const RememberBlocked: import("react").Context<"locked" | "broken" | null>;
+export declare function rememberProblem({ status }: SecretsState): 'locked' | 'broken' | null;
+/** Choice to save the password, encrypted. */
 export declare function RememberCheck(props: {
     readonly what?: string;
     readonly label?: string;

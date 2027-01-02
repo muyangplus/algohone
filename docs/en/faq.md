@@ -99,6 +99,14 @@ The standalone panel keeps logins only in memory. Select [Remember password](pan
 
 Only root can use the admin import API. Other administrators should add `--direct` to the script. The panel already works this way.
 
+### HOJ says the test data is larger than allowed, or the connection is cut during the upload
+
+The message gives the compressed size of the test data. Most often a reverse proxy in front of HOJ limits the upload size.
+
+- With nginx, raise `client_max_body_size` in the matching `server`, for example `client_max_body_size 512m;`, reload the configuration, and retry. If there are several proxies in front of HOJ, change every one of them.
+- If you cannot change the server, reduce the test data.
+- If the size is within the limit and the connection is still cut, check the timeouts of the proxy and your network.
+
 ### HOJ says the account has no permission in the team
 
 Creating problems and contests in a team requires a team administrator. Updating a problem created by someone else requires the team's owner or an HOJ administrator. Ask the team's owner to change your role, see [Publish to a team](publishing.md#publish-to-a-team).

@@ -92,7 +92,7 @@ They also limit only `algohone api`, not the other `algohone` commands.
 Connections are added in the OJ tab of the panel. The external interface cannot create them. Interfaces that need a login use the first of these that is available:
 
 1. `login` in the request: `{"password": "…"}` or `{"token": "…"}`. It is used for this call only and never saved. AlgoGauge accepts only `token`.
-2. The [password remembered](panel.md#remember-password) when logging in from the panel.
+2. The [password remembered](panel.md#remember-password) when logging in from the panel, not available once a master password is set.
 3. The [environment variable](reference.md#environment-variables) named in the connection.
 
 If you only logged in from the panel without choosing to remember the password, the login stays in the panel process and the external interface cannot use it.
@@ -118,7 +118,9 @@ If there are not enough problems, the exit code is 1 and nothing is saved. If th
 ## `info`
 
 Returns the AlgoHone `version`, the workbench `root`, and the names of the available `operations`. With a token, `operations` lists only what the token can use.
-`token` describes the access token in use: `id`, `name`, `scopes`, `root`, and `expiresAt`, which is `null` if it does not expire. Without a token, `token` is `null`. This interface needs no permission.
+`token` describes the access token in use: `id`, `name`, `scopes`, `root`, and `expiresAt`, which is `null` if it does not expire.
+`permissions` is the same as `scopes`, and `expires_at` is the same time as `expiresAt`, written as `2026-03-01T08:30:00Z`, so they can be handled like the token interfaces of other programs. Available since 0.11.2.
+Without a token, `token` is `null`. This interface needs no permission.
 
 ## Permissions of each interface
 
@@ -391,6 +393,7 @@ AHO_EMBED_ORIGIN=http://127.0.0.1:8123 algohone panel --root <工作台根目录
 3. Use this address as the `src` of the `iframe`. If you need the copy buttons in the panel, add `allow="clipboard-write"` to the `iframe`.
 4. Embedding works if `frame-ancestors` in the panel's `Content-Security-Policy` header is your origin. In older versions, or if the setting had no effect, it is `'none'`. Open the panel in a new window instead.
 
+When embedded, the panel's sidebar moves to the top as a single row by default. The row is 50 pixels high and doesn't show the panel's name. The user can [choose another style](panel.md#tabs) in the panel. The choice is saved in the panel's data directory, so it still applies when the port changes.
 The user must also open the outer page at `http://127.0.0.1:<port>`. With `localhost`, the browser refuses to show the panel. The outer page itself must not be embedded in a page from another origin.
 The address, the token, and the embedding setting stay the same when the panel restarts after an update.
 

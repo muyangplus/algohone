@@ -29,12 +29,25 @@ from urllib import error, parse, request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
 from net_route import failure  # noqa: E402
+from upload_http import EarlyAnswer, cut_off, handlers as upload_handlers  # noqa: E402
 
 DEFAULT_UA = "algohone-hoj-bridge/0.2"
+# 大的数据包发完之后，HOJ 还要解压，代理也可能要转发一遍
+UPLOAD_TIMEOUT = 600
+UPLOAD_TRIES = 2
+UPLOAD_RETRY_WAIT = 3
 
 
 class HojError(RuntimeError):
     """HOJ 业务/网络错误。"""
+
+
+class HojCutOff(HojError):
+    """连接中途被对方断开。"""
+
+
+class HojTooLarge(HojError):
+    """上传内容超过服务器允许的大小。"""
 
 
 class HojClient:
@@ -60,10 +73,7 @@ class HojClient:
             self.ctx.verify_mode = ssl.CERT_NONE
         else:
             self.ctx = None
-        handlers = [request.HTTPCookieProcessor(self.cookies)]
-        if self.ctx is not None:
-            handlers.append(request.HTTPSHandler(context=self.ctx))
-        self.opener = request.build_opener(*handlers)
+        self.opener = request.build_opener(request.HTTPCookieProcessor(self.cookies), *upload_handlers(self.ctx))
         self.session_cookie = cookie
         if cookie:
             # 不解析，直接原样作为 Cookie 头发送；服务器 Set-Cookie 仍由 cookiejar 管理。
@@ -138,6 +148,8 @@ class HojClient:
                         raise HojError(f"{method} {path}: {data.get('msg') or data.get('status')}")
                 return resp.status, data, dict(resp.headers)
         except error.HTTPError as e:
+            if e.code == 413:
+                raise HojTooLarge(f"{method} {path}: HTTP 413") from e
             body = e.read().decode("utf-8", "replace")
             try:
                 detail = json.loads(body)
@@ -145,11 +157,14 @@ class HojClient:
             except json.JSONDecodeError:
                 raise HojError(f"{method} {path}: HTTP {e.code} {body[:300]}") from e
         except error.URLError as e:
-            raise HojError(f"{method} {path}: 网络错误 {failure(e, url)}") from e
+            if isinstance(e.reason, EarlyAnswer):
+                kind = HojTooLarge if e.reason.status == 413 else HojError
+                raise kind(f"{method} {path}: 没有上传完就被拒绝，HTTP {e.reason.status}") from e
+            raise (HojCutOff if cut_off(e) else HojError)(f"{method} {path}: 网络错误 {failure(e, url)}") from e
         except (HTTPException, OSError) as e:
             # 请求已经发出，只是没有收到完整的回应
-            hint = "。请求可能已经生效，重试前请先到 HOJ 核对" if method != "GET" and not path.endswith("/login") else ""
-            raise HojError(f"{method} {path}: 连接中断或等待超时（{failure(e, url)}）{hint}") from e
+            hint = "。请求可能已经生效，重试前请先到 HOJ 核对" if method != "GET" and not path.endswith(("/login", "/upload-testcase-zip")) else ""
+            raise (HojCutOff if cut_off(e) else HojError)(f"{method} {path}: 连接中断或等待超时（{failure(e, url)}）{hint}") from e
 
     def _capture_refreshed_token(self, headers):
         """HOJ 在接近过期时会通过响应头下发新 JWT（Refresh-Token: true）。"""
@@ -286,10 +301,26 @@ class HojClient:
                                   params={"pid": pid, "isUpload": str(is_upload).lower()})
 
     def upload_testcase_zip(self, zip_path, mode="default", gid=None):
-        """上传测试数据 zip，返回 {'fileList': [...], 'fileListDir': '...'}。"""
-        return self._request_data("POST", "api/file/upload-testcase-zip",
-                                  params={"mode": mode, "gid": gid},
-                                  multipart={"file_path": zip_path, "file_field": "file"})
+        """上传测试数据 zip，返回 {'fileList': [...], 'fileListDir': '...'}。
+
+        数据先放进服务器的临时目录，新建或更新题目时才使用，所以中途断开后可以重传。
+        """
+        size = f"{os.path.getsize(zip_path) / 1024 / 1024:.1f} MB"
+        for left in reversed(range(UPLOAD_TRIES)):
+            try:
+                return self._request_data("POST", "api/file/upload-testcase-zip",
+                                          params={"mode": mode, "gid": gid},
+                                          multipart={"file_path": zip_path, "file_field": "file"}, timeout=UPLOAD_TIMEOUT)
+            except HojTooLarge as e:
+                raise HojError(f"测试数据压缩后有 {size}，超过了服务器允许的上传大小，线上没有改动。"
+                               f"请调大 HOJ 与它前面反向代理的上传上限（nginx 是 client_max_body_size），或减小数据（{e}）") from e
+            except HojCutOff as e:
+                if left:
+                    print(f"[info] 上传中途断开，{UPLOAD_RETRY_WAIT} 秒后重传（压缩后 {size}）", flush=True)
+                    time.sleep(UPLOAD_RETRY_WAIT)
+                    continue
+                raise HojError(f"上传测试数据时连接被断开，已试 {UPLOAD_TRIES} 次，线上没有改动，可以重试。测试数据压缩后有 {size}，"
+                               f"如果总是断开，可能是 HOJ 或它前面的反向代理限制了上传的大小（nginx 是 client_max_body_size）或时间（{e}）") from e
 
     def download_testcase(self, pid, out_path=None):
         return self._download(f"api/file/download-testcase?pid={pid}", "下载测试数据",

@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { BATCH_STEPS } from './contract.js'
-import type { BatchItem, BatchJob, BatchPlan, BatchStep, BatchView, TimeoutRule, TopicView } from './contract.js'
+import type { BatchItem, BatchJob, BatchPlan, BatchStep, BatchView, SidebarFold, SidebarSettings, TimeoutRule, TopicView } from './contract.js'
 
 /** Failures in a row after which the rest is left alone: the OJ is down or refuses the account. */
 const MAX_FAILURES_IN_A_ROW = 3
@@ -165,12 +165,29 @@ export function isBatchJobs(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= BATCH_JOBS[0] && (value as number) <= BATCH_JOBS[1]
 }
 
-/** What the user chose for batches, and for the list of knowledge points that has batches of its own. */
+const SIDEBAR_FOLDS: readonly SidebarFold[] = ['top', 'hidden', 'icons']
+
+/** Read a change to the sidebar; `undefined` when a value is not valid. */
+export function readSidebarChange(value: unknown): Partial<SidebarSettings> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { fold, folded, foldedInside } = value as Record<string, unknown>
+  if (fold !== undefined && !SIDEBAR_FOLDS.some((entry) => entry === fold)) return undefined
+  if ([folded, foldedInside].some((flag) => flag !== undefined && typeof flag !== 'boolean')) return undefined
+  return {
+    ...(fold === undefined ? {} : { fold: fold as SidebarFold }),
+    ...(folded === undefined ? {} : { folded: folded as boolean }),
+    ...(foldedInside === undefined ? {} : { foldedInside: foldedInside as boolean }),
+  }
+}
+
+/** What the user chose for the panel: batches, the list of knowledge points, and the sidebar. */
 export interface BatchSettings {
   /** Where batch operations appear; the bar unless the user changed it. */
   readonly batchView: BatchView
   /** Beside the list unless the user changed it. */
   readonly topicView: TopicView
+  /** Folded only inside another program unless the user changed it. */
+  readonly sidebar: SidebarSettings
   /** Problems handled at once, also read by `default_jobs` in `generator/batch_check.py`; `null` for one per processor core. */
   readonly batchJobs: number | null
 }
@@ -182,7 +199,12 @@ export function readBatchSettings(homeDir: string): BatchSettings {
     const value: unknown = JSON.parse(readFileSync(join(homeDir, 'panel.json'), 'utf8'))
     if (typeof value === 'object' && value !== null) saved = value as Record<string, unknown>
   } catch { /* never changed, or damaged */ }
-  return { batchView: saved.batchView === 'page' ? 'page' : 'bar', topicView: saved.topicView === 'top' ? 'top' : 'side', batchJobs: isBatchJobs(saved.batchJobs) ? saved.batchJobs : null }
+  return {
+    batchView: saved.batchView === 'page' ? 'page' : 'bar',
+    topicView: saved.topicView === 'top' ? 'top' : 'side',
+    sidebar: { fold: 'top', folded: false, foldedInside: true, ...readSidebarChange(saved.sidebar) },
+    batchJobs: isBatchJobs(saved.batchJobs) ? saved.batchJobs : null,
+  }
 }
 
 /** Change some of the choices; the values must be valid. */

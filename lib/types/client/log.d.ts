@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { CommandResult, PublishJob } from '../api/contract.js';
+import type { CommandResult, PublishJob, WorkbenchAction } from '../api/contract.js';
 import type { Instruction } from './send.js';
 /** One entry of the command log drawer. */
 export interface LogEntry {
@@ -14,6 +14,8 @@ export interface LogEntry {
     };
     /** Directory or name of the problem the command ran on. */
     readonly problem?: string;
+    /** Repeats a failed publication. */
+    readonly retry?: WorkbenchAction;
     /** Hands the result to an agent. */
     readonly prompt?: Instruction;
 }
@@ -23,5 +25,7 @@ export declare function publishLog(job: PublishJob): LogEntry;
 export declare function LogDrawer(props: {
     readonly log: LogEntry;
     readonly startExpanded: boolean;
+    readonly disabled: boolean;
+    readonly onRetry: (action: WorkbenchAction) => void;
     readonly onDismiss: () => void;
 }): ReactElement;

@@ -265,6 +265,8 @@ export interface PublishJob {
     /** Current step while running, final result afterwards. */
     readonly message: string;
     readonly command?: CommandResult;
+    /** Repeats a failed publication with the same settings; absent when that could create something twice. */
+    readonly retry?: WorkbenchAction;
     /** The contest made on the OJ; only when a contest was created. */
     readonly created?: CreatedContest;
 }
@@ -325,6 +327,16 @@ export interface BatchJob {
 export type BatchView = 'bar' | 'page';
 /** Where the groups are in the list of knowledge points: in a column beside it, or as tags above it. */
 export type TopicView = 'side' | 'top';
+/** What the sidebar of the panel turns into when it is folded: a row at the top, nothing but a button, or a column of icons. */
+export type SidebarFold = 'top' | 'hidden' | 'icons';
+/** How the sidebar of the panel is shown. */
+export interface SidebarSettings {
+    readonly fold: SidebarFold;
+    /** Folded while the panel is open by itself. */
+    readonly folded: boolean;
+    /** Folded while the panel is inside another program, which usually has a sidebar of its own. */
+    readonly foldedInside: boolean;
+}
 /** What to do with a tag that is not in the list of knowledge points. Topics and groups are given by name. */
 export type TagChange = 
 /** Make it an alias of a topic; the problems get the name of the topic. */
@@ -358,7 +370,7 @@ export interface ProblemEdit {
     };
 }
 /** Result of one program on one test case. */
-export type Verdict = 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE';
+export type Verdict = 'AC' | 'WA' | 'TLE' | 'MLE' | 'OLE' | 'RE';
 /** What a solution is for: the model solution, a brute force, or a deliberate mistake. */
 export type SolutionRole = 'std' | 'brute' | 'wrong';
 /** What is wrong with a solution, see `KINDS` in `generator/solutions.py`. */
@@ -1153,8 +1165,20 @@ export interface PresetDetail extends Preset {
     readonly topics: readonly Topic[];
     readonly groups: readonly TopicGroup[];
 }
-/** `missing`: `secret-tool` is not installed. `unencrypted`: the default keyring is a plain-text file. */
-export type RememberProblem = 'missing' | 'unencrypted';
+/** Passwords and API keys the workbench remembers, encrypted in its data directory. */
+export interface SecretsState {
+    /** Whether a master password is needed to open them. */
+    readonly master: boolean;
+    /** `locked`: the master password was not entered yet. `broken`: a file is damaged, or the key that opens them is gone. */
+    readonly status: 'open' | 'locked' | 'broken';
+    readonly count: number;
+    /** How many are still kept by the operating system, where earlier versions put them. */
+    readonly waiting: number;
+    /** Whether those are being moved right now. */
+    readonly moving: boolean;
+    /** Why the last move left some behind. */
+    readonly moveError?: string;
+}
 /** Full snapshot the panel renders. */
 export interface WorkbenchState {
     readonly root: string;
@@ -1168,9 +1192,8 @@ export interface WorkbenchState {
     readonly oj: OjConfig;
     /** Credential availability by the id of the OJ profile. */
     readonly credentials: Readonly<Record<string, CredentialStatus>>;
-    /** Why the operating system cannot keep passwords, as far as is known without asking it. `null` when nothing is in the way. */
-    readonly rememberProblem: RememberProblem | null;
-    /** How many remembered passwords sit in a keyring that is not encrypted. */
+    readonly secrets: SecretsState;
+    /** How many passwords early versions left in a keyring that is not encrypted, with nothing left that uses them. */
     readonly exposedPasswords: number;
     readonly contests: readonly ContestEntry[];
     readonly presets: {
@@ -1193,6 +1216,7 @@ export interface WorkbenchState {
     };
     readonly batchView: BatchView;
     readonly topicView: TopicView;
+    readonly sidebar: SidebarSettings;
     /** Problems a batch check handles at once; `null` for one per processor core. */
     readonly batchJobs: number | null;
     /** Processor cores of this computer. */
@@ -1265,7 +1289,7 @@ export interface ModelUsage {
     readonly output: number;
 }
 export interface ModelEntry extends ModelProfile {
-    /** Where the key is: in the memory of the panel, or kept by the operating system. */
+    /** Where the key is: in the memory of the panel, or saved encrypted. */
     readonly key: 'none' | 'memory' | 'remembered';
     /** Result of the last test with these settings. */
     readonly checked?: {
@@ -1625,6 +1649,11 @@ export type WorkbenchAction =
     readonly kind: 'knowledge-view';
     readonly view: TopicView;
 }
+/** Change how the sidebar of the panel is shown; what is left out stays as it is. */
+ | {
+    readonly kind: 'sidebar-view';
+    readonly sidebar: Partial<SidebarSettings>;
+}
 /** Change how many problems a batch check handles at once; `null` for one per processor core. */
  | {
     readonly kind: 'batch-jobs';
@@ -1783,7 +1812,7 @@ export type WorkbenchAction =
     readonly kind: 'oj-login';
     readonly id: string;
 }
-/** Sign in as the profile's user. Only the cookie or token obtained is kept, unless `remember` asks the operating system to keep the password. DOMjudge sessions end after minutes, so its password stays in memory instead. */
+/** Sign in as the profile's user. Only the cookie or token obtained is kept, unless `remember` asks to save the password, encrypted. DOMjudge sessions end after minutes, so its password stays in memory instead. */
  | {
     readonly kind: 'oj-sign-in';
     readonly id: string;
@@ -1800,9 +1829,33 @@ export type WorkbenchAction =
     readonly kind: 'oj-credential-clear';
     readonly id: string;
 }
-/** Delete the remembered passwords that sit in a keyring that is not encrypted. */
+/** Delete the passwords counted by {@link WorkbenchState.exposedPasswords}. */
  | {
     readonly kind: 'oj-exposed-clear';
+}
+/** Enter the master password, for as long as the panel runs. */
+ | {
+    readonly kind: 'secrets-unlock';
+    readonly password: string;
+}
+/** Set or change the master password; changing it needs the `current` one. */
+ | {
+    readonly kind: 'secrets-protect';
+    readonly password: string;
+    readonly current?: string;
+}
+/** Remove the master password. What is saved stays. */
+ | {
+    readonly kind: 'secrets-unprotect';
+    readonly current: string;
+}
+/** Move what earlier versions left with the operating system; runs by itself when the panel opens. */
+ | {
+    readonly kind: 'secrets-move';
+}
+/** Delete every remembered password and API key, and the master password. */
+ | {
+    readonly kind: 'secrets-reset';
 } | {
     readonly kind: 'publish';
     readonly dir: string;

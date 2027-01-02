@@ -15,7 +15,7 @@ from check_state import changed_files, input_names, load_record, read_spec
 from solutions import SolutionError, load_solutions, score_text
 from statement_parts import list_parts, settings
 
-CAUGHT = ("WA", "TLE", "MLE")
+CAUGHT = ("WA", "TLE", "MLE", "OLE")
 
 
 def enabled(spec):

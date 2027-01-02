@@ -62,8 +62,8 @@ python <skill-dir>/generator/build_oj_package.py apple --target syncoj --out app
 python <skill-dir>/generator/build_oj_package.py apple pear plum --target syncoj --out contest-syncoj.zip
 ```
 
-To publish it, see [Publish to AlgoGauge](#publish-to-algogauge). You can also import this zip into a contest in the AlgoGauge admin site, where the format is detected automatically. Traditional problems need AlgoGauge 0.2.0 or later.
-Interactive, function-interaction, and output-only problems, as well as non-default comparison methods, need 0.5.0 or later, and you are told so when packaging.
+To publish it, see [Publish to AlgoGauge](#publish-to-algogauge). You can also import this zip into a contest in the AlgoGauge admin site, where the format is detected automatically.
+Packages need AlgoGauge 0.7.0 or later. They include subtask dependencies, the stack limit, the statement, samples, and attachments.
 For how settings are mapped, see the [generator notes](../../skills/algohone/generator/README.md#算衡) (Chinese).
 
 ### Language time limits and compiler options
@@ -165,7 +165,7 @@ AlgoGauge (算衡) was formerly called SyncOJ, and script options, environment v
 1. Create a session (场次). Every problem in AlgoGauge belongs to one;
 2. Under Judging (评测), in the Problems (题目) card, open Access tokens (访问令牌) and click Issue (签发). Enter a name, session, and expiry. The token is shown only once.
 
-Access tokens require AlgoGauge 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. You can then import the package manually.
+Access tokens require AlgoGauge 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. Importing the package manually also requires this version.
 
 Then, in the panel:
 
@@ -187,7 +187,7 @@ python <skill-dir>/syncoj-bridge/publish_problem.py --base http://192.168.1.10:8
 - A dry run uploads the package, which AlgoGauge only stores temporarily without changing the session.
 - Problems published together are either all written or not written at all.
 - AlgoGauge uses HTTP by default, so the token is sent in plain text. Use it only on a trusted internal network, and limit the token to one session and a short expiry.
-- AlgoGauge does not store statements, samples, or attachments, so distribute them separately.
+- The statement, samples, and attachments are stored in AlgoGauge with the package, and teachers can download them in the problem's 评测设置 (judging settings). AlgoGauge does not send them to contestants, so distribute them separately.
 
 ## Publish to DOMjudge, QDUOJ, or UOJ
 
@@ -219,6 +219,16 @@ python <skill-dir>/oj-bridge/publish_problem.py --oj domjudge \
 - For support of scores, formulas, and attachments, see the [generator notes](../../skills/algohone/generator/README.md#其他-ojbuild_oj_packagepy) (Chinese).
 - After a contest, the results can be read directly, see [Post-contest analysis](contests.md#post-contest-analysis).
 - For version differences and what to do after a failure, see the [integration notes](../../skills/algohone/oj-bridge/README.md) (Chinese).
+
+## Retry after a failure
+
+When publishing or updating a problem in the panel fails, the output has a Retry (重试) button. It does the same thing again with the same settings, without another dry run.
+
+- Retrying does not create the problem twice. If the problem is already on the judge, it stops and asks you to compare the online problem.
+- The button is missing when a second copy could be created: the judge assigns the ID, and the failure came after the upload started. Check the judge first.
+- Creating a contest has no Retry button, because the contest may already exist after a failure, see [Create the contest](contests.md#create-the-contest).
+- After a batch, click 重新核对没有发布的 (compare the unpublished ones again), then confirm publishing.
+- If the connection is cut while test data is uploaded to HOJ, the upload is repeated once automatically.
 
 ## Check after publishing
 

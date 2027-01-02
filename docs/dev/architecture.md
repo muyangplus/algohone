@@ -55,6 +55,8 @@ flowchart LR
 | `src/api/update-source.ts` | 更新来源：npm、GitHub 与它们的镜像，下载安装包并校验 npm 签名 |
 | `src/api/lines.ts` | 镜像清单的读取与选用，测速，经代理访问网络 |
 | `src/api/credentials.ts`、`progress.ts` | 凭据读取与出题进度 |
+| `src/api/secrets.ts`、`src/client/secrets.tsx` | 加密保存记住的密码与密钥，主密码的设置与解锁 |
+| `src/api/system-passwords.ts` | 读取并删除早期版本交给操作系统保管的密码，只用于转移 |
 | `src/api/flow.ts`、`src/client/flow.ts` | 验题结果是否过期、发布到过哪里，以及面板的「下一步」 |
 | `src/api/create.ts`、`filter.ts`、`batch.ts` | 新建题目、题目列表的搜索与筛选、批量操作 |
 | `src/api/inbox.ts` | 面板发送给 agent 的指令，用数据目录中的文件在各进程之间传递 |
