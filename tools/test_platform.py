@@ -94,10 +94,10 @@ public class Main {
 """
 
 
-class ChineseFolder:
-    """题目放在中文目录里，或者临时目录含有中文（Windows 的用户名是中文）时，结论不变。"""
+class SmallProblem:
+    """在 parent 目录中写一道求和题，用 temp 作临时目录运行脚本。"""
 
-    parent, temp = "我的 题库", "temp"
+    parent, temp = "problems", "temp"
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -121,6 +121,12 @@ class ChineseFolder:
             actual, output = run(GEN / script, *args, temp=self.root / self.temp)
             self.assertEqual(actual, code, output)
             self.assertIn(expected, output)
+
+
+class ChineseFolder(SmallProblem):
+    """题目放在中文目录里，或者临时目录含有中文（Windows 的用户名是中文）时，结论不变。"""
+
+    parent = "我的 题库"
 
     def test_checker(self):
         pdir = self.problem({"spj": True, "checker": "checker.cpp"}, **{"checker/checker.cpp": CHECKER})
@@ -181,6 +187,26 @@ class ChineseFolder:
 
 class ChineseProblemFolderTest(ChineseFolder, unittest.TestCase):
     pass
+
+
+class InteractiveOrderTest(SmallProblem, unittest.TestCase):
+    """选手程序与 interactor 都出错时，先发生的先判。"""
+
+    # interactor 怎样给出结论
+    ENDS = {"读到文件尾后判错": "ouf.readInt();", "读到文件尾后崩溃": "while (getchar() != EOF); *(volatile int*)0 = 1;",
+            "读到文件尾后报告题目有错": 'while (getchar() != EOF); quitf(_fail, "bad");', "先判错": 'quitf(_wa, "no");', "先报告题目有错": 'quitf(_fail, "bad");'}
+
+    def test_first_problem_wins(self):
+        late = {"return 1;": "RE", "*(volatile int*)0 = 1;": "RE"}
+        for label, body in self.ENDS.items():
+            first = {"先判错": "WA", "先报告题目有错": "SE"}.get(label)
+            with self.subTest(label):
+                interactor = INTERACTOR[:INTERACTOR.index("    registerInteraction")] + "    registerInteraction(argc, argv);\n    " + body + ' quitf(_ok, "ok");\n}\n'
+                pdir = self.problem({"type": "interactive", "spj": True, "interactor": "interactor.cpp"}, **{"checker/interactor.cpp": interactor})
+                # interactor 先结束时，选手程序读到文件尾才出错。
+                for end, verdict in ({"while (getchar() != EOF); " + end: first for end in late} if first else late).items():
+                    (pdir / "wrong_end.cpp").write_text("#include <cstdio>\nint main() { %s }\n" % end, encoding="utf-8")
+                    self.check("1.in: " + verdict, "local_judge.py", pdir, "--source", "wrong_end.cpp", code=1 if verdict == "SE" else 0)
 
 
 class ChineseTempFolderTest(ChineseFolder, unittest.TestCase):

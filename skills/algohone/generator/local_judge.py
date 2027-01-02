@@ -451,8 +451,8 @@ def run_checker(checker_exe, in_path, actual_path, exp_path, timeout, folder):
     return cp, elapsed_ms
 
 
-def _pump(src, dst):
-    """把 src 管道的数据搬运到 dst 管道，直到 EOF。
+def _pump(src, dst, ended=None):
+    """把 src 管道的数据搬运到 dst 管道，直到 EOF。给出 ended 时，等到它被设置才关闭 dst。
 
     使用 os.read 而非 BufferedReader.read(n)：Windows 管道在未满 n 字节时
     可能阻塞到 EOF，导致交互题死锁；os.read 能立即返回已到达的字节。
@@ -468,6 +468,8 @@ def _pump(src, dst):
     except Exception:
         pass
     finally:
+        if ended:
+            ended.wait()
         try:
             dst.close()
         except Exception:
@@ -475,17 +477,22 @@ def _pump(src, dst):
 
 
 def _connect(program_command, interactor_command, inter_dir, stack, sol_err, inter_err, workdir, cpu_seconds):
-    """启动选手程序与 interactor，两者的标准输入输出互相连接，返回 (选手程序, interactor, 之后要等待的线程)。"""
+    """启动选手程序与 interactor，两者的标准输入输出互相连接，返回 (选手程序, interactor, 之后要等待的线程, release)。
+
+    选手程序结束后要调用 release()，interactor 才会读到文件尾。在这之前 interactor 已经结束，说明是它先结束的。
+    """
     if os.name == "nt":
         inter = subprocess.Popen(interactor_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=inter_err, cwd=inter_dir)
         stack.callback(stop, inter)
         sol = subprocess.Popen(program_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sol_err, cwd=workdir)
         stack.callback(stop, sol)
+        ended = threading.Event()
+        stack.callback(ended.set)
         pumps = [threading.Thread(target=_pump, args=pipes, daemon=True)
-                 for pipes in ((sol.stdout, inter.stdin), (inter.stdout, sol.stdin))]
+                 for pipes in ((sol.stdout, inter.stdin, ended), (inter.stdout, sol.stdin))]
         for pump in pumps:
             pump.start()
-        return sol, inter, pumps
+        return sol, inter, pumps, ended.set
     # 与 OJ 一样直接用管道相连。由本进程中转时，每一轮都要等它被调度，轮数多的题会慢好几倍。
     (from_sol, sol_out), (from_inter, inter_out) = os.pipe(), os.pipe()
     # 读端在本进程中保留到结束：一方先退出时，另一方写最后几个字不会因 SIGPIPE 而异常。
@@ -498,11 +505,13 @@ def _connect(program_command, interactor_command, inter_dir, stack, sol_err, int
         sol = subprocess.Popen(program_command, stdin=from_inter, stdout=sol_out, stderr=sol_err, cwd=workdir,
                                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1)))
         stack.callback(stop, sol)
+        held = os.fdopen(os.dup(sol_out), "wb", 0)
+        stack.callback(held.close)
     finally:
-        # 写端只留给两个程序，否则对方结束后读不到文件尾。
+        # 写端只留给两个程序，否则对方结束后读不到文件尾。选手程序的另留一份，由 release 关闭。
         os.close(sol_out)
         os.close(inter_out)
-    return sol, inter, []
+    return sol, inter, [], held.close
 
 
 def run_interactive(program, interactor_exe, in_path, exp_path, output_path, workdir, limits):
@@ -525,7 +534,7 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
 
     with open(sol_log, "wb") as sol_err, open(inter_log, "wb") as inter_err, contextlib.ExitStack() as stack:
         st = time.perf_counter()
-        sol, inter, pumps = _connect(limits.command(program, limits.interactive_timeout),
+        sol, inter, pumps, release = _connect(limits.command(program, limits.interactive_timeout),
                                      [interactor_exe, *paths], inter_dir, stack, sol_err, inter_err, workdir, math.ceil(limits.timeout))
         deadline = st + limits.interactive_timeout + (10 if limits.measured else 0)
         while sol.poll() is None and time.perf_counter() < deadline:
@@ -539,6 +548,8 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
             time.sleep(0.002)
         if sol.returncode is None:
             return "TLE", ">= %.0fms" % (limits.interactive_timeout * 1000), None
+        solution_first = inter.poll() is None
+        release()
         code, wall_ms, peak_mb, expired, cpu_ms = limits.full_result(sol.returncode, (time.perf_counter() - st) * 1000)
         # Java 等有多个线程，CPU 时间可能比经过的时间还长。
         elapsed_ms = min(wall_ms, cpu_ms)
@@ -555,14 +566,14 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
     message = " ".join((read_tail(inter_log) + " " + read_tail(sol_log)).split())[:200]
     detail = "%.1fms%s" % (elapsed_ms, (" " + message) if message else "")
     slow = elapsed_ms > limits.time_ms
-    if slow and (expired or inter.returncode == 0 or limits.exceeded(peak_mb)):
+    if slow and (expired or solution_first or inter.returncode == 0 or limits.exceeded(peak_mb)):
         return "TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms), elapsed_ms
     if expired:
         return "TLE", "经过 %.0fms 仍没有结束，只用了 %.0fms 的 CPU 时间，可能在等待对方，例如输出后没有刷新" % (wall_ms, elapsed_ms), None
     if limits.exceeded(peak_mb):
         return "MLE", memory_detail(peak_mb, limits), elapsed_ms
-    # interactor 判错后会先退出，选手程序随后因管道关闭而异常，此时以 interactor 的结论为准。
-    if code != 0 and inter.returncode == 0:
+    # 先发生的先判。interactor 先结束时，选手程序可能只是因为读不到内容而异常，以 interactor 的结论为准。
+    if code != 0 and (solution_first or inter.returncode == 0):
         return "RE", "solution exit=%d%s" % (code, (" " + message) if message else ""), elapsed_ms
     if inter.returncode == 0:
         return "AC", detail, elapsed_ms

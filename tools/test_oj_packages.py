@@ -747,6 +747,16 @@ class PackageTest(unittest.TestCase):
         out = self.run_tool("local_judge.py", pdir, "--source", "brute.cpp")[1]
         self.assertLess(float(re.search(r": TLE .*\(([0-9.]+)ms > 2000ms\)", out).group(1)), 3600, out)
 
+    def test_interactive_slow_solution_ends_first(self):
+        # 选手程序先超时，interactor 读到文件尾才判答错，仍是超时。
+        self.judging()
+        (self.root / "home/retest.json").write_text('{"enabled": false}')
+        pdir = self.problem(count=1, files={"data/it.cpp": INTERACTOR, "brute.cpp": "#include <ctime>\nint main() { while (clock() < 1.1 * CLOCKS_PER_SEC); }"},
+                            time="1000ms", judge={"type": "interactive", "interactor": "it.cpp"})
+        for native in ("1", "0"):
+            with self.subTest(native=native), unittest.mock.patch.dict(os.environ, AHO_NATIVE=native):
+                self.assertIn("1.in: TLE", self.run_tool("local_judge.py", pdir, "--source", "brute.cpp")[1])
+
     def test_interactive_time_factor(self):
         code = "import time\nx = int(input())\nwhile time.process_time() < 0.75: pass\nprint(x + 1, flush=True)\n"
         for factor, verdict in ((2, "AC"), (1, "TLE")):
