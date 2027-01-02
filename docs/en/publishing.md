@@ -165,7 +165,7 @@ AlgoGauge (算衡) was formerly called SyncOJ, and script options, environment v
 1. Create a session (场次). Every problem in AlgoGauge belongs to one;
 2. Under Judging (评测), in the Problems (题目) card, open Access tokens (访问令牌) and click Issue (签发). Enter a name, session, and expiry. The token is shown only once.
 
-Access tokens require AlgoGauge 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. You can then import the package manually.
+Access tokens require AlgoGauge 0.7.0 or later. If the server is too old, publishing stops and asks you to upgrade. Importing the package manually also requires this version.
 
 Then, in the panel:
 

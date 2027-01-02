@@ -148,7 +148,7 @@ python <技能目录>/generator/verify_solutions.py apple
   <img src="images/verify-counterexample-light.png" alt="一键验题的结果：一份错误解法得了满分，并列出找到的反例">
 </picture>
 
-在面板中验题（0.11.1）：一份错误解法得了满分，已找到反例。
+在面板中验题（0.11.2）：一份错误解法得了满分，已找到反例。
 
 解法按文件名查找，可以使用的语言见[解法的语言](#解法的语言)：
 

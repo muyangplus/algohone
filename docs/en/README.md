@@ -39,7 +39,7 @@ You can also work without an agent: enter a [model API](panel.md#use-a-model-api
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.1 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.2 with an example problem.
 
 ## Quick start
 
@@ -113,7 +113,7 @@ The following are available only in Chinese:
 ## Known limitations
 
 - Publishing, comparing, updating, and creating contests on Hydro and HOJ have been verified only on locally hosted instances, not on production sites.
-- Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. With earlier versions, import the package in its admin site.
+- Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. Importing the package manually also requires that version.
 - On DOMjudge, QDUOJ, and UOJ Community Edition, the panel can publish, compare, and update problems and create contests, but cannot read results. This too was verified only on locally hosted instances.
 - For HUSTOJ, Luogu, and DMOJ, only packages are generated and you import them yourself. HUSTOJ and Luogu packages have not been tested on a real instance.
 - Windows is only partly tested: checking, verifying, and packaging problems, the panel, and remembered passwords were tried on Windows 11, and automated tests cover validating data, regenerating data, and stress testing. macOS has not been tested.
