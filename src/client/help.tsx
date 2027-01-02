@@ -6,16 +6,31 @@
 import type { ReactElement } from 'react'
 
 import { PACKAGE_LABELS } from '../api/contract.js'
-import type { WorkbenchState } from '../api/contract.js'
+import { Highlight } from './layout.js'
+import type { SidebarFold, SidebarSettings, WorkbenchState } from '../api/contract.js'
+
+const FOLDS: readonly (readonly [SidebarFold, string])[] = [['top', '移到顶部'], ['hidden', '完全收起'], ['icons', '只留图标']]
 
 /** Help tab: capabilities, workflow, safety boundary, skill name. */
-export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuide: () => void }): ReactElement {
+export function HelpTab(props: { readonly state: WorkbenchState; readonly onGuide: () => void; readonly sidebar: SidebarSettings; readonly onSidebar: (change: Partial<SidebarSettings>) => void }): ReactElement {
+  const { sidebar, onSidebar } = props
   return (
     <div className="aho-stack aho-columns">
       <section className="aho-card">
         <h2 className="aho-card-title">引导</h2>
         <p className="aho-text">检查这台电脑的环境，与内置标准环境比对速度，再看接下来可以做什么。重新引导不会改变已有的设置。</p>
         <div className="aho-row"><button type="button" className="aho-btn primary" onClick={props.onGuide}>重新引导</button></div>
+      </section>
+      <section className="aho-card">
+        <h2 className="aho-card-title">侧边栏</h2>
+        <p className="aho-text">收起后的样子：</p>
+        <div className="aho-views" role="group" aria-label="侧边栏收起后的样子">
+          {FOLDS.map(([fold, label]) => <button key={fold} type="button" className={sidebar.fold === fold ? 'is-active' : undefined} aria-pressed={sidebar.fold === fold} onClick={() => onSidebar({ fold })}>{label}</button>)}
+          <Highlight />
+        </div>
+        <label className="aho-check"><input type="checkbox" checked={sidebar.folded} onChange={(event) => onSidebar({ folded: event.target.checked })} />单独打开面板时收起</label>
+        <label className="aho-check"><input type="checkbox" checked={sidebar.foldedInside} onChange={(event) => onSidebar({ foldedInside: event.target.checked })} />嵌入其他程序时收起</label>
+        <p className="aho-hint">DeepSeek Harness 中的面板也算嵌入。面板很窄时导航总在顶部。</p>
       </section>
       <section className="aho-card">
         <h2 className="aho-card-title">这个面板能做什么</h2>

@@ -257,6 +257,16 @@ export function UploadIcon(props: GlyphProps): ReactElement {
   )
 }
 
+/** Fold or unfold the sidebar. */
+export function SidebarIcon(props: GlyphProps): ReactElement {
+  return (
+    <Glyph {...props}>
+      <rect x="2" y="3" width="12" height="10" rx="2" />
+      <path d="M6.2 3v10" />
+    </Glyph>
+  )
+}
+
 /** Software update. */
 export function DownloadIcon(props: GlyphProps): ReactElement {
   return (

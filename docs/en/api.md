@@ -393,6 +393,7 @@ AHO_EMBED_ORIGIN=http://127.0.0.1:8123 algohone panel --root <工作台根目录
 3. Use this address as the `src` of the `iframe`. If you need the copy buttons in the panel, add `allow="clipboard-write"` to the `iframe`.
 4. Embedding works if `frame-ancestors` in the panel's `Content-Security-Policy` header is your origin. In older versions, or if the setting had no effect, it is `'none'`. Open the panel in a new window instead.
 
+When embedded, the panel's sidebar moves to the top as a single row by default. The row is 50 pixels high and doesn't show the panel's name. The user can [choose another style](panel.md#tabs) in the panel. The choice is saved in the panel's data directory, so it still applies when the port changes.
 The user must also open the outer page at `http://127.0.0.1:<port>`. With `localhost`, the browser refuses to show the panel. The outer page itself must not be embedded in a page from another origin.
 The address, the token, and the embedding setting stay the same when the panel restarts after an update.
 

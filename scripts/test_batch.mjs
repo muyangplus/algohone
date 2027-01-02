@@ -153,11 +153,16 @@ test('批量停用知识点，记住批量操作与知识点大类的显示位�
   const moved = (await service.act({ kind: 'knowledge-view', view: 'top' })).state
   assert.deepEqual([moved.batchJobs, moved.batchView, moved.topicView], [3, 'page', 'top'])
   await assert.rejects(service.act({ kind: 'knowledge-view', view: 'x' }), /view 无效/)
+  assert.deepEqual(moved.sidebar, { fold: 'top', folded: false, foldedInside: true })
+  await service.act({ kind: 'sidebar-view', sidebar: { fold: 'hidden' } })
+  const folded = (await service.act({ kind: 'sidebar-view', sidebar: { folded: true } })).state
+  assert.deepEqual([folded.sidebar, folded.topicView], [{ fold: 'hidden', folded: true, foldedInside: true }, 'top'])
+  for (const sidebar of [undefined, { fold: 'x' }, { folded: 1 }]) await assert.rejects(service.act({ kind: 'sidebar-view', sidebar }), /sidebar 无效/)
   await assert.rejects(service.act({ kind: 'batch-jobs', jobs: 0 }), /1 到 256/)
   assert.equal((await service.act({ kind: 'batch-jobs', jobs: null })).state.batchJobs, null)
   mkdirSync(join(home, 'data'), { recursive: true })
   writeFileSync(join(home, 'data/panel.json'), '坏')
   const reset = await service.state()
-  assert.deepEqual([reset.batchView, reset.topicView], ['bar', 'side'])
+  assert.deepEqual([reset.batchView, reset.topicView, reset.sidebar.fold], ['bar', 'side', 'top'])
   await assert.rejects(service.act({ kind: 'batch-view', view: 'x' }), /view 无效/)
 })

@@ -40,7 +40,9 @@ The Overview tab (总览, 0.11.2).
 
 The [guide](#guide) appears when you open the panel for the first time.
 
-- The navigation is on the left, with the refresh button at its bottom. In a narrow panel it shows only icons, whose names appear when you hover over them. In an even narrower one it moves to the top.
+- The navigation is in the sidebar on the left, with the refresh button at its bottom. In a narrow panel it shows only icons, whose names appear when you hover over them. In an even narrower one it moves to the top.
+- The button at the bottom of the sidebar collapses it, and clicking again expands it. The choice is kept the next time you open the panel. Inside another program or DeepSeek Harness the sidebar collapses automatically; when the panel is opened on its own, it is expanded by default.
+- A collapsed sidebar moves to the top as a single row by default. Under "侧边栏" (Sidebar) on the Help (帮助) tab, you can choose to hide it completely, so that it opens only when you click the button in the top left corner, or to keep only the icons.
 - The Problems, OJ, Contests, and Environments tabs have a list and a details view. In a very narrow panel the list comes first, and you can go back after opening an item.
 - The panel refreshes when you switch back to its window.
 - Command output appears in the details of the selected problem. Output of other operations appears at the bottom of the panel.
