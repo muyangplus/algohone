@@ -1149,8 +1149,20 @@ export interface PresetDetail extends Preset {
   readonly groups: readonly TopicGroup[]
 }
 
-/** `missing`: `secret-tool` is not installed. `unencrypted`: the default keyring is a plain-text file. */
-export type RememberProblem = 'missing' | 'unencrypted'
+/** Passwords and API keys the workbench remembers, encrypted in its data directory. */
+export interface SecretsState {
+  /** Whether a master password is needed to open them. */
+  readonly master: boolean
+  /** `locked`: the master password was not entered yet. `broken`: a file is damaged, or the key that opens them is gone. */
+  readonly status: 'open' | 'locked' | 'broken'
+  readonly count: number
+  /** How many are still kept by the operating system, where earlier versions put them. */
+  readonly waiting: number
+  /** Whether those are being moved right now. */
+  readonly moving: boolean
+  /** Why the last move left some behind. */
+  readonly moveError?: string
+}
 
 /** Full snapshot the panel renders. */
 export interface WorkbenchState {
@@ -1165,9 +1177,8 @@ export interface WorkbenchState {
   readonly oj: OjConfig
   /** Credential availability by the id of the OJ profile. */
   readonly credentials: Readonly<Record<string, CredentialStatus>>
-  /** Why the operating system cannot keep passwords, as far as is known without asking it. `null` when nothing is in the way. */
-  readonly rememberProblem: RememberProblem | null
-  /** How many remembered passwords sit in a keyring that is not encrypted. */
+  readonly secrets: SecretsState
+  /** How many passwords early versions left in a keyring that is not encrypted, with nothing left that uses them. */
   readonly exposedPasswords: number
   readonly contests: readonly ContestEntry[]
   readonly presets: {
@@ -1235,7 +1246,7 @@ export interface ModelUsage {
 }
 
 export interface ModelEntry extends ModelProfile {
-  /** Where the key is: in the memory of the panel, or kept by the operating system. */
+  /** Where the key is: in the memory of the panel, or saved encrypted. */
   readonly key: 'none' | 'memory' | 'remembered'
   /** Result of the last test with these settings. */
   readonly checked?: { readonly ok: boolean; readonly message: string; readonly at: string }
@@ -1600,13 +1611,23 @@ export type WorkbenchAction =
   | { readonly kind: 'oj-languages-save'; readonly id: string; readonly choice: LanguageChoice | null }
   /** Sign in with the stored credential, without changing anything on the OJ. */
   | { readonly kind: 'oj-login'; readonly id: string }
-  /** Sign in as the profile's user. Only the cookie or token obtained is kept, unless `remember` asks the operating system to keep the password. DOMjudge sessions end after minutes, so its password stays in memory instead. */
+  /** Sign in as the profile's user. Only the cookie or token obtained is kept, unless `remember` asks to save the password, encrypted. DOMjudge sessions end after minutes, so its password stays in memory instead. */
   | { readonly kind: 'oj-sign-in'; readonly id: string; readonly password: string; readonly remember?: boolean }
   /** Store a credential. With `token`, it is text copied from the browser, in which the cookie or token is found. */
   | { readonly kind: 'oj-credential-set'; readonly id: string; readonly value: string; readonly token?: boolean }
   | { readonly kind: 'oj-credential-clear'; readonly id: string }
-  /** Delete the remembered passwords that sit in a keyring that is not encrypted. */
+  /** Delete the passwords counted by {@link WorkbenchState.exposedPasswords}. */
   | { readonly kind: 'oj-exposed-clear' }
+  /** Enter the master password, for as long as the panel runs. */
+  | { readonly kind: 'secrets-unlock'; readonly password: string }
+  /** Set or change the master password; changing it needs the `current` one. */
+  | { readonly kind: 'secrets-protect'; readonly password: string; readonly current?: string }
+  /** Remove the master password. What is saved stays. */
+  | { readonly kind: 'secrets-unprotect'; readonly current: string }
+  /** Move what earlier versions left with the operating system; runs by itself when the panel opens. */
+  | { readonly kind: 'secrets-move' }
+  /** Delete every remembered password and API key, and the master password. */
+  | { readonly kind: 'secrets-reset' }
   | {
     readonly kind: 'publish'
     readonly dir: string

@@ -2136,6 +2136,14 @@ export const STYLES = `
 .aho-banner .aho-btn.is-next {
   margin-left: 0;
 }
+.aho-unlock .aho-input {
+  flex: 1 1 110px;
+  max-width: 240px;
+  margin-left: auto;
+}
+.aho-unlock .aho-btn {
+  margin-left: 0;
+}
 .aho-placeholder {
   display: flex;
   flex-direction: column;

@@ -103,7 +103,8 @@ import { replaceDifficulty, replaceStatement, replaceTags, writeSpec } from './s
 import { listProblemFiles, readProblemFile } from './files.js'
 import { LOCAL_LANGUAGES, allowsAny, keepOnline, readChoice, suggestLanguages } from './languages.js'
 import { DEFAULT_RULE, assignIds, detectRule, ruleProblem } from './numbering.js'
-import { PasswordVault } from './passwords.js'
+import { LockedError, SecretError, SecretVault } from './secrets.js'
+import { SystemPasswords } from './system-passwords.js'
 import { readLogin } from './login-text.js'
 import { renderStatement } from './statement.js'
 
@@ -452,7 +453,8 @@ export class WorkbenchService {
   /** DOMjudge passwords by {@link tokenName}, in memory only: its sessions end too soon to keep one instead. */
   private readonly passwords = new Map<string, string>()
   /** Passwords the user asked to remember, by {@link tokenName}. */
-  private readonly vault: PasswordVault
+  private readonly vault: SecretVault
+  private readonly systemPasswords: SystemPasswords
   /** When a login was last seen working, by {@link tokenName}. */
   private readonly checkedAt = new Map<string, number>()
   /** Why a remembered password no longer signs in, by {@link tokenName}; it is not tried again until the next sign-in. */
@@ -484,8 +486,9 @@ export class WorkbenchService {
     this.credentials = options.credentials ?? new ProcessCredentials()
     this.environments = new EnvironmentManager({ projectDir: this.rootDir, homeDir: this.homeDir })
     this.history = new ProblemHistory(this.rootDir)
-    this.vault = new PasswordVault(join(this.homeDir, 'passwords.json'), (args, env) =>
-      this.runPython(this.requireScript(join(this.skillsDir, 'generator', 'password_vault.py')), args, { env, timeoutMs: 90_000 }))
+    this.systemPasswords = new SystemPasswords(join(this.homeDir, 'passwords.json'), (args) =>
+      this.runPython(this.requireScript(join(this.skillsDir, 'generator', 'password_vault.py')), args, { timeoutMs: 90_000 }))
+    this.vault = new SecretVault(this.homeDir, this.systemPasswords)
     this.running = new Running(this.homeDir)
     this.restart = options.restart
     this.updater = new Updater({ homeDir: this.homeDir })
@@ -602,8 +605,8 @@ export class WorkbenchService {
       problems,
       oj,
       credentials: await this.describeCredentials(oj),
-      rememberProblem: this.vault.problem(),
-      exposedPasswords: this.vault.exposed().length,
+      secrets: this.vault.state(),
+      exposedPasswords: this.systemPasswords.exposed().length,
       contests,
       presets: { current: this.presets.current(), list: this.presets.list() },
       host: this.host,
@@ -955,6 +958,11 @@ export class WorkbenchService {
       case 'oj-login': return this.ojLogin(action)
       case 'oj-sign-in': return this.ojSignIn(action)
       case 'oj-exposed-clear': return this.clearExposed()
+      case 'secrets-unlock':
+      case 'secrets-protect':
+      case 'secrets-unprotect':
+      case 'secrets-move':
+      case 'secrets-reset': return this.changeSecrets(action)
       case 'oj-credential-set':
       case 'oj-credential-clear': return this.changeCredential(action)
       case 'publish': return this.publish(action)
@@ -1975,18 +1983,54 @@ export class WorkbenchService {
     this.checkedAt.set(name, Date.now())
   }
 
-  /** Delete the passwords in an unencrypted keyring, including those of connections that are gone. */
+  /** Delete the passwords early versions left readable in a keyring and lost track of. */
   private async clearExposed(): Promise<ActionOutcome> {
-    const names = this.vault.exposed()
+    const names = this.systemPasswords.exposed()
     const failures: string[] = []
     for (const name of names) {
-      await this.vault.delete(name).then(() => this.refused.delete(name), (error: Error) => failures.push(error.message))
+      await this.systemPasswords.delete(name).catch((error: Error) => { failures.push(error.message) })
     }
     return {
       ok: failures.length === 0,
       message: failures.length === 0 ? `已从未加密的钥匙串中清除 ${names.length} 个密码` : `有 ${failures.length} 个密码没有清除，可以再试一次：${failures[0]}`,
       state: await this.state(),
     }
+  }
+
+  /** Change how remembered passwords and keys are protected. */
+  private async changeSecrets(action: Extract<WorkbenchAction, { kind: `secrets-${string}` }>): Promise<ActionOutcome> {
+    let message = ''
+    try {
+      switch (action.kind) {
+        case 'secrets-unlock':
+          await this.vault.unlock(action.password)
+          message = '已解锁，关闭面板前不用再输入'
+          break
+        case 'secrets-protect':
+          await this.vault.protect(action.password, action.current)
+          message = '已设置主密码'
+          break
+        case 'secrets-unprotect':
+          await this.vault.unprotect(action.current)
+          message = '已取消主密码，以后不用输入'
+          break
+        case 'secrets-reset':
+          await this.vault.reset()
+          message = '已清空保存的密码与密钥'
+          break
+        case 'secrets-move':
+      }
+    } catch (error) {
+      if (error instanceof SecretError) return { ok: false, message: error.message, state: await this.state() }
+      throw error
+    }
+    if (action.kind === 'secrets-move') {
+      await this.vault.moveAll()
+      const { waiting, moveError } = this.vault.state()
+      if (waiting > 0) return { ok: false, message: `还有 ${waiting} 个没有转移${moveError === undefined ? '' : `：${moveError}`}`, state: await this.state() }
+      message = '已全部转移'
+    } else if (action.kind === 'secrets-unlock') void this.vault.moveAll()
+    return { ok: true, message, state: await this.state() }
   }
 
   /** Store or forget the credential of one OJ profile. */
@@ -2695,7 +2739,10 @@ export class WorkbenchService {
 
   /** Count this process as an open panel, so that updates ask first. Calling it again changes nothing. */
   openPanel(): () => void {
-    this.leavePanel ??= this.running.panel()
+    if (this.leavePanel === undefined) {
+      this.leavePanel = this.running.panel()
+      void this.vault.moveAll()
+    }
     return () => this.closePanel()
   }
 
@@ -2923,9 +2970,10 @@ export class WorkbenchService {
     if (password !== undefined) return { value: password, token: false }
     const entered = await this.credentials.resolve(tokenName(profile))
     if (this.vault.has(tokenName(profile))) {
-      return entered !== undefined && await this.stillSignedIn(profile, { value: entered, token: true }) ? { value: entered, token: true } : this.renewLogin(profile)
-    }
-    if (entered !== undefined) return { value: entered, token: true }
+      if (entered !== undefined && await this.stillSignedIn(profile, { value: entered, token: true })) return { value: entered, token: true }
+      // Programs other than the panel have nobody to ask for the master password.
+      if (!this.vault.locked() || profile.credentialEnv === '' || await this.credentials.resolve(profile.credentialEnv) === undefined) return this.renewLogin(profile)
+    } else if (entered !== undefined) return { value: entered, token: true }
     const name = profile.credentialEnv
     const value = name === '' ? undefined : await this.credentials.resolve(name)
     if (value === undefined) throw new BadRequestError(`${profile.name || profile.id} 还没有登录，请在 OJ 页登录${name === '' ? '' : `，或设置环境变量 ${name} 后重启`}`)
@@ -2950,7 +2998,7 @@ export class WorkbenchService {
     const renew = async (): Promise<Secret> => {
       const refusal = this.refused.get(name)
       if (refusal !== undefined) throw new BadRequestError(refusal)
-      const password = await this.vault.get(name).catch((error: Error) => { throw new BadRequestError(`取不出 ${label} 记住的密码（${error.message}），请在 OJ 页重新登录`) })
+      const password = await this.vault.get(name).catch((error: Error) => { throw new BadRequestError(error instanceof LockedError ? error.message : `取不出 ${label} 记住的密码（${error.message}），请在 OJ 页重新登录`) })
       const { ok, message, login } = await this.exchange(profile, password)
       if (!ok) {
         const reason = `${label} 自动重新登录失败：${message}`

@@ -7,7 +7,7 @@ import { createContext, useContext, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { OJ_LABELS } from '../api/contract.js'
-import type { OjKind, OjProfile, RememberProblem } from '../api/contract.js'
+import type { OjKind, OjProfile, SecretsState } from '../api/contract.js'
 import type { RunAction } from './shared.js'
 
 /** How to sign in: with a user name and password, or with a login copied from the browser. */
@@ -35,21 +35,23 @@ const PASSWORD_HINTS: Readonly<Record<OjKind, string>> = {
   uoj: ONCE,
 }
 
-const REMEMBER_HINT = '密码交给系统的钥匙串保存，钥匙串没有加密时不会保存。以你的身份运行的程序，以及能操作这台已解锁电脑的人，仍能取出它。'
-
 export function signInHint(kind: OjKind, mode: SignInMode, remember: boolean): string {
-  return mode === 'token' ? PASTE_HINTS[kind] : remember ? REMEMBER_HINT : PASSWORD_HINTS[kind]
+  return mode === 'token' ? PASTE_HINTS[kind] : remember ? '密码加密后保存在这台电脑上，保护方式见「环境」页的「保存的密码」。' : PASSWORD_HINTS[kind]
 }
 
-/** Why the operating system cannot keep passwords. */
-export const RememberBlocked = createContext<RememberProblem | null>(null)
+/** Why no password can be saved now, if so. */
+export const RememberBlocked = createContext<'locked' | 'broken' | null>(null)
 
-const REMEMBER_PROBLEMS: Readonly<Record<RememberProblem, readonly [reason: string, fix: string]>> = {
-  missing: ['没有安装 secret-tool', '需要先安装 secret-tool 与 GNOME 钥匙串，再刷新面板。'],
-  unencrypted: ['系统的钥匙串没有加密', '密码会以明文写进文件，所以不能保存。请用「密码和密钥」程序（软件包名 seahorse）给默认钥匙串设置一个非空的密码，再刷新面板。'],
+export function rememberProblem({ status }: SecretsState): 'locked' | 'broken' | null {
+  return status === 'open' ? null : status
 }
 
-/** Choice to have the operating system keep the password. */
+const REMEMBER_PROBLEMS = {
+  locked: ['已锁定', '输入主密码解锁后才能保存。'],
+  broken: ['保存的文件已损坏', '请到「环境」页的「保存的密码」处理。'],
+} as const
+
+/** Choice to save the password, encrypted. */
 export function RememberCheck(props: { readonly what?: string; readonly label?: string; readonly checked: boolean; readonly onChange: (checked: boolean) => void }): ReactElement {
   const problem = useContext(RememberBlocked)
   const [reason, fix] = problem === null ? ['', ''] : REMEMBER_PROBLEMS[problem]
@@ -59,7 +61,7 @@ export function RememberCheck(props: { readonly what?: string; readonly label?: 
         <input type="checkbox" checked={problem === null && props.checked} disabled={problem !== null} onChange={(event) => props.onChange(event.target.checked)} />
         {problem === null ? props.label ?? '记住密码，登录失效后自动重新登录' : `记住${props.what ?? '密码'}（不可用：${reason}）`}
       </label>
-      {problem === null ? null : <p className="aho-hint">{props.what === undefined ? fix : fix.replace('密码会以明文', `${props.what}会以明文`)}</p>}
+      {problem === null ? null : <p className="aho-hint">{fix}</p>}
     </>
   )
 }

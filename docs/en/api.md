@@ -92,7 +92,7 @@ They also limit only `algohone api`, not the other `algohone` commands.
 Connections are added in the OJ tab of the panel. The external interface cannot create them. Interfaces that need a login use the first of these that is available:
 
 1. `login` in the request: `{"password": "…"}` or `{"token": "…"}`. It is used for this call only and never saved. AlgoGauge accepts only `token`.
-2. The [password remembered](panel.md#remember-password) when logging in from the panel.
+2. The [password remembered](panel.md#remember-password) when logging in from the panel, not available once a master password is set.
 3. The [environment variable](reference.md#environment-variables) named in the connection.
 
 If you only logged in from the panel without choosing to remember the password, the login stays in the panel process and the external interface cannot use it.
