@@ -144,7 +144,9 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/retest.json`, `benchmark.json` | Settings for [retesting](checking.md#retesting-after-a-timeout) and [timeouts](checking.md#how-timeouts-are-decided), including the standard environment |
 | `~/.algohone/panel.json`, `guide.json` | Where batch operations and topic groups are shown, how many problems run at once; whether the [guide](panel.md#guide) was shown, and the latest speed comparison |
 | `~/.algohone/appearance.json` | [Colors](panel.md#view-problem-files) of code in the panel |
-| `~/.algohone/passwords.json` | Which logins and model APIs have a remembered password or key; on Windows also their contents, encrypted with DPAPI, see [Remember password](panel.md#remember-password) |
+| `~/.algohone/secrets.json` | Remembered judge passwords and model API keys, encrypted, see [Remember password](panel.md#remember-password) |
+| `~/.algohone/secrets.key` | The key that decrypts them; do not share it. Absent when a master password is set |
+| `~/.algohone/passwords.json` | Record of version 0.11.2 and earlier, only used to move passwords over from the operating system |
 | `~/.algohone/cache/` | Compiled checkers, interactors, validators, and acceleration core, and the latest update check. Can be deleted at any time |
 | `~/.algohone/templates/`, `presets/`, `presets.json` | [Template presets](presets.md#template-presets): "My preset", other presets you created, and which one is in use |
 | `~/.algohone/machines.json` | [Reference machines](checking.md#reference-machine) you added |

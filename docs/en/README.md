@@ -116,7 +116,7 @@ The following are available only in Chinese:
 - Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. Importing the package manually also requires that version.
 - On DOMjudge, QDUOJ, and UOJ Community Edition, the panel can publish, compare, and update problems and create contests, but cannot read results. This too was verified only on locally hosted instances.
 - For HUSTOJ, Luogu, and DMOJ, only packages are generated and you import them yourself. HUSTOJ and Luogu packages have not been tested on a real instance.
-- Windows is only partly tested: checking, verifying, and packaging problems, the panel, and remembered passwords were tried on Windows 11, and automated tests cover validating data, regenerating data, and stress testing. macOS has not been tested.
+- Windows is only partly tested: checking, verifying, and packaging problems, as well as the panel, were tried on Windows 11, and automated tests cover validating data, regenerating data, and stress testing. macOS has not been tested.
 - Cursor, Antigravity, Devin, Cline, and Kiro have not been tested. Model APIs have only been tested with a simulated service.
 
 The versions verified for each judge are listed in [What has been verified](publishing.md#what-has-been-verified).

@@ -12,6 +12,7 @@ import { CheckIcon, PlugIcon, TrashIcon } from './icons.js'
 import { DetailHead, Dot, SplitView } from './layout.js'
 import type { Tone } from './layout.js'
 import { ModelDetail, modelStatus, modelTone } from './models.js'
+import { SecretsDetail, secretsStatus, secretsTone } from './secrets.js'
 import { copyText } from './shared.js'
 import type { RunAction } from './shared.js'
 
@@ -67,6 +68,9 @@ export function environmentStatus(entry: EnvironmentEntry): string {
 /** List entry of the check of this computer, next to the agents. */
 const LOCAL_TOOLS = 'local-tools'
 
+/** List entry of the passwords and keys that are remembered. */
+const SECRETS = 'secrets'
+
 /** List entries of the models start with this; `model:` alone adds one. */
 const MODEL = 'model:'
 
@@ -115,7 +119,7 @@ export function EnvironmentsTab(props: {
   readonly run: RunAction
 }): ReactElement {
   const [scope, setScope] = useState<EnvironmentScope>('user')
-  const [agent, setAgent] = useState<string>(LOCAL_TOOLS)
+  const [agent, setAgent] = useState<string>(props.state.secrets.status === 'open' ? LOCAL_TOOLS : SECRETS)
   const [pendingRemove, setPendingRemove] = useState<string | null>(null)
   const disabled = props.busy !== null
   const entries = props.state.environments.filter((entry) => entry.scope === scope)
@@ -139,7 +143,7 @@ export function EnvironmentsTab(props: {
   const { models } = props.state
   const onModel = agent.startsWith(MODEL)
   const model = onModel ? models.find((candidate) => MODEL + candidate.id === agent) : undefined
-  const entry = onModel || agent === LOCAL_TOOLS || agent === OTHER_CLIENTS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
+  const entry = onModel || agent === LOCAL_TOOLS || agent === SECRETS || agent === OTHER_CLIENTS ? undefined : entries.find((candidate) => candidate.agent === agent) ?? entries[0]
   const native = entry === undefined ? undefined : nativeOf(entry)
   const parts = entry === undefined ? [] : partsOf(entry)
   const installed = parts.some((part) => part.state === 'current' || part.state === 'outdated')
@@ -149,7 +153,9 @@ export function EnvironmentsTab(props: {
   return (
     <SplitView
       label="环境列表"
-      items={[{ key: LOCAL_TOOLS, title: '本机编译环境', meta: '体检' }, ...models.map((candidate, index) => ({
+      items={[{ key: LOCAL_TOOLS, title: '本机编译环境', meta: '体检' }, {
+        key: SECRETS, title: '保存的密码', meta: <><Dot tone={secretsTone(props.state.secrets)} />{secretsStatus(props.state.secrets)}</>,
+      }, ...models.map((candidate, index) => ({
         key: MODEL + candidate.id,
         title: candidate.name,
         meta: <><Dot tone={modelTone(candidate)} />{modelStatus(candidate)}</>,
@@ -185,7 +191,8 @@ export function EnvironmentsTab(props: {
           key={model?.id ?? MODEL} entry={model} models={models} disabled={disabled} run={props.run}
           onDone={(id) => setAgent(id === undefined ? LOCAL_TOOLS : MODEL + id)}
         />
-      ) : agent === OTHER_CLIENTS ? <OtherClients root={props.state.root} /> : entry === undefined ? (
+      ) : agent === SECRETS ? <SecretsDetail secrets={props.state.secrets} disabled={disabled} run={props.run} />
+        : agent === OTHER_CLIENTS ? <OtherClients root={props.state.root} /> : entry === undefined ? (
         <>
           <DetailHead title="本机编译环境">
             <button type="button" className="aho-btn primary" disabled={disabled} onClick={() => void props.run('doctor', '环境体检', { kind: 'doctor' })}>

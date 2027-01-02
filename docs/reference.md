@@ -144,7 +144,9 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/retest.json`、`benchmark.json` | [重测](checking.md#超时后重测)与[判断超时](checking.md#怎样判断超时)的设置，包括标准环境 |
 | `~/.algohone/panel.json`、`guide.json` | 批量操作与知识点大类的显示位置，同时处理的题数；是否看过[引导](panel.md#引导)，最近一次测速的结果 |
 | `~/.algohone/appearance.json` | 面板中代码的[配色](panel.md#查看题目文件) |
-| `~/.algohone/passwords.json` | 哪些登录与模型 API 记住了密码或密钥；在 Windows 上还保存用 DPAPI 加密后的内容，见[记住密码](panel.md#记住密码) |
+| `~/.algohone/secrets.json` | 记住的 OJ 密码与模型 API 密钥，已加密，见[记住密码](panel.md#记住密码) |
+| `~/.algohone/secrets.key` | 解密用的钥匙，不要发给别人。设了主密码时没有这个文件 |
+| `~/.algohone/passwords.json` | 0.11.2 及更早版本的记录，只用来把操作系统保管的密码转移过来 |
 | `~/.algohone/cache/` | checker、interactor、校验程序与加速内核的编译缓存、最近一次检查更新的结果，可以随时删除 |
 | `~/.algohone/templates/`、`presets/`、`presets.json` | [模板预设](presets.md#模板预设)：「我的预设」、其他自建的预设、正在使用哪一套 |
 | `~/.algohone/machines.json` | 添加的[参考环境](checking.md#参考环境) |

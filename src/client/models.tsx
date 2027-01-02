@@ -147,7 +147,7 @@ export function ModelDetail(props: {
             </button>
           </div>
           {NOTES[provider] === undefined ? null : <p className="aho-hint">{NOTES[provider]}</p>}
-          <RememberCheck what="密钥" label="记住密钥，交给操作系统加密保管" checked={wanted} onChange={setRemember} />
+          <RememberCheck what="密钥" label="记住密钥，加密后保存在这台电脑上" checked={wanted} onChange={setRemember} />
           <p className="aho-hint">不勾选时只留在内存，关闭面板后要重新填写。密钥不写入题目目录、日志和 git。</p>
           <div className="aho-row"><button type="submit" className="aho-btn primary" disabled={disabled || !changed || [name, base, model].some((text) => text.trim() === '')}>保存并测试</button></div>
         </form>

@@ -51,6 +51,7 @@ This page explains names used throughout the documentation and the panel. The Ch
 | Name | Meaning |
 |---|---|
 | Connection (连接) | The address and account of a judge, managed in the OJ tab of the panel. It contains no password |
+| Master password (主密码) | Optional. Unlocks the remembered judge passwords and model API keys, entered once each time the panel is opened |
 | Credential name (凭据名) | The name of the environment variable that holds a password, cookie, or token, for example `HYDRO_PASSWORD` |
 | Dry run (预演) | Lists the planned operations without changing problems or contests on the judge. In scripts it is `--dry-run` |
 | Login state (登录状态) | The cookie or token obtained by logging in. Log in again after it expires |

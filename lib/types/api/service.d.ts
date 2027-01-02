@@ -87,6 +87,7 @@ export declare class WorkbenchService {
     private readonly passwords;
     /** Passwords the user asked to remember, by {@link tokenName}. */
     private readonly vault;
+    private readonly systemPasswords;
     /** When a login was last seen working, by {@link tokenName}. */
     private readonly checkedAt;
     /** Why a remembered password no longer signs in, by {@link tokenName}; it is not tried again until the next sign-in. */
@@ -314,8 +315,10 @@ export declare class WorkbenchService {
         readonly message: string;
     }>;
     private keepLogin;
-    /** Delete the passwords in an unencrypted keyring, including those of connections that are gone. */
+    /** Delete the passwords early versions left readable in a keyring and lost track of. */
     private clearExposed;
+    /** Change how remembered passwords and keys are protected. */
+    private changeSecrets;
     /** Store or forget the credential of one OJ profile. */
     private changeCredential;
     /**
