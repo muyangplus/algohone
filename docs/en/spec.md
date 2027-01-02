@@ -9,7 +9,7 @@ This page lists all common fields of the problem configuration file `spec.json`.
 | `title` | Title | The name of the problem directory |
 | `pid` | Problem ID, also used when publishing and updating | Hydro assigns one, HOJ uses `P1001` |
 | `tags` | Topics, used to [pick problems by criteria](contests.md#pick-problems-by-criteria) and written to packages | No tags |
-| `difficulty` | Difficulty, an integer from 1 to 10, used to pick problems and written to Hydro and HOJ packages | Not picked by difficulty |
+| `difficulty` | Difficulty, an integer from 1 to 10, used to pick problems and written to Hydro and HOJ packages. HOJ has only a few levels, see [Difficulty levels](panel.md#difficulty-levels) | Not picked by difficulty |
 | `hidden` | Whether the problem is hidden after importing the Hydro package | `false` |
 | `auth` | Visibility on HOJ: `1` public, `2` private, `3` in contest | `1` |
 | `examplesLimit` | How many samples from `sample/` go into the statement of packages for HOJ and others | `2` |
@@ -25,7 +25,8 @@ This page lists all common fields of the problem configuration file `spec.json`.
 | `stackLimit` | Stack size, written like `memory` | Same as the memory limit on HOJ, decided by the judge elsewhere |
 | `io` | `{"type": "file", "input": "a.in", "output": "a.out"}` means file I/O | Standard input and output |
 | `compile.cpp` | Compiler options for C++ solutions, for example `-O2 -std=c++20 -static`, see [below](#compiler-options) | `-O2 -std=c++14 -static` |
-| `languages` | Languages allowed on HOJ, using HOJ's names. If the connection has a [language mapping](panel.md#language-mapping), names of local languages such as `C++` or `Java` are replaced using it | `["C++"]`, plus the C++ version that matches `compile.cpp` and the C, Java, or Python used by the model solution |
+| `languages` | Languages allowed on HOJ, using HOJ's names. `C++` and `C` stand for every version of the language. If the connection has a [language mapping](panel.md#language-mapping), names of local languages such as `C++` or `Java` are replaced using it | `["C++"]`, plus the C, Java, or Python used by the model solution |
+| `codeTemplates` | Code filled in beforehand in the HOJ submission box, for example `[{"language": "C++ 17 With O2", "code": "int main() {}"}]`. The language must be allowed and the code cannot be empty | No code template |
 
 Time limits, factors, compiler options, and memory limits that cannot be recognized cause an error instead of falling back to the default. For file I/O on Hydro, the `.in` and `.out` files must have the same base name.
 

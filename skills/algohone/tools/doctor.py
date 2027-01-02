@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
 
+import plain_paths  # noqa: E402,F401  临时目录改用纯英文的短路径
 import utf8_output  # noqa: E402,F401  输出固定为 UTF-8
 
 MIN_PYTHON = (3, 10)

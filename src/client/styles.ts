@@ -906,7 +906,8 @@ export const STYLES = `
   font-weight: 650;
 }
 .aho-verify-cases .is-wa,
-.aho-verify-cases .is-re {
+.aho-verify-cases .is-re,
+.aho-verify-cases .is-se {
   background: color-mix(in srgb, var(--aho-danger) 24%, transparent);
 }
 .aho-verify-cases .is-tle,
@@ -2564,6 +2565,19 @@ export const STYLES = `
 }
 .aho-language-map .is-off :is(th, .aho-tag) {
   color: var(--aho-text-2);
+}
+.aho-language-map.is-levels {
+  width: auto;
+}
+.aho-language-map.is-levels .aho-input {
+  width: min(120px, 24vw);
+}
+.aho-language-map.is-levels .is-number .aho-input {
+  width: 52px;
+}
+.aho-language-map.is-levels .is-number .aho-row {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .aho-language-ids {
   display: flex;

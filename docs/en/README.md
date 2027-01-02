@@ -39,7 +39,7 @@ You can also work without an agent: enter a [model API](panel.md#use-a-model-api
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.2 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.3 with an example problem.
 
 ## Quick start
 

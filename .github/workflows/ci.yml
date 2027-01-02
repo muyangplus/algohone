@@ -93,6 +93,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: g++ --version
+      # 系统编码不是 65001 也不是 936 时，含中文的路径最容易出错
+      - run: python -c "import ctypes; print('ANSI code page', ctypes.windll.kernel32.GetACP())"
       - run: python tools/test_platform.py
 
   # 加密保存密码，以及转移早期版本交给操作系统保管的密码。后者只有在真实系统上才能测试。

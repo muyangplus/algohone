@@ -38,11 +38,14 @@ from solutions import main_std
 # HOJ 自带的 C++ 语言名称。没有列出的标准与优化级别，HOJ 上没有对应的语言。
 CPP_NAMES = {"c++14": "C++", "c++17": "C++ 17", "c++20": "C++ 20"}
 OPTIMIZE_NAMES = {"O0": "", "O2": " With O2"}
+# spec.json 中的 C++ 与 C 指这种语言的全部版本。HOJ 上叫 C++ 的语言只是不开优化的 C++14，单独开放时选手用不了 O2。
+VERSIONS = {"C++": [name + suffix for name in CPP_NAMES.values() for suffix in OPTIMIZE_NAMES.values()], "C": ["C", "C With O2"]}
+# 本地难度不超过左边的数时，使用右边的 HOJ 难度：0 简单、1 中等、2 困难。网站可以修改档位，发布时用 --difficulty 指定。
+DIFFICULTY_LEVELS = ((3, 0), (6, 1), (10, 2))
 # HOJ 给 C 与 C++ 以外的语言固定两倍时限与内存，不能按题目修改。它没有 Kotlin。
 TIME_RATES = {"java": 2, "python": 2}
 VALID_JUDGE_MODES = {"default", "spj", "interactive"}
 VALID_CASE_MODES = {"default", "subtask_lowest", "subtask_average"}
-DEFAULT_CODE_TEMPLATES = [{"code": "", "language": "C++"}]
 
 # 题面内联样例条数：按规范『样例 1-2 内联，大样例只随附件 zip 提供』，
 # HOJ 的 problem.examples 默认只放前 2 组；spec.json 可用 examplesLimit 覆盖
@@ -188,21 +191,40 @@ def cpp_language(options):
     return None if name is None or suffix is None else name + suffix
 
 
+def all_versions(names):
+    """C++ 与 C 换成它们在 HOJ 上的全部版本，其余名称不变。"""
+    return list(dict.fromkeys(version for name in map(str, names) for version in VERSIONS.get(name, (name,))))
+
+
+def site_difficulty(difficulty, levels=DIFFICULTY_LEVELS):
+    """本地的难度（1 到 10）对应 HOJ 的哪一档。没有填写难度时用最低的一档。"""
+    return next((level for highest, level in levels if difficulty <= highest), levels[-1][1])
+
+
+def template_errors(spec):
+    """代码模板由用户在 spec.json 中填写。HOJ 接受空模板，但之后在网页上保存这道题时会一直报错。"""
+    templates = spec.get("codeTemplates") or []
+    if not isinstance(templates, list) or not all(isinstance(entry, dict) and entry.get("language") for entry in templates):
+        return ['codeTemplates 应写成 [{"language": "C++ With O2", "code": "……"}]']
+    return ["codeTemplates 中 %s 的代码模板是空的，请填写内容，不需要模板时删除这一项" % entry["language"]
+            for entry in templates if not str(entry.get("code") or "").strip()]
+
+
 def package_notes(spec, pdir):
     """HOJ 不能表达的编译选项与语言时限。"""
     std = main_std(pdir)
-    compiles = cpp_language(spec_support.resolve_compile(spec)) is not None and not spec.get("languages")
+    wanted = cpp_language(spec_support.resolve_compile(spec))
+    compiles = wanted is not None and wanted in all_versions(spec.get("languages") or ["C++"])
     return spec_support.language_notes(spec, "HOJ", language_of(std) if std else None, compiles, TIME_RATES)
 
 
-def default_languages(pdir, options=spec_support.CompileOptions()):
-    """没有写 languages 时允许提交的语言：C++，与编译选项一致的 C++，以及标程使用的语言。"""
+def default_languages(pdir):
+    """没有写 languages 时允许提交的语言：C++，以及标程使用的语言。"""
     std = main_std(pdir)
     language = language_of(std) if std else CPP
     if language.oj_name is None:
         print("[warn] HOJ 没有 %s，题目只允许提交 C++。请在 spec.json 的 languages 中写明允许的语言" % language.name)
-    chosen = None if options.usual else cpp_language(options)
-    return ["C++"] + ([chosen] if chosen and chosen != "C++" else []) + ([language.oj_name] if language is not CPP and language.oj_name else [])
+    return ["C++"] + ([language.oj_name] if language is not CPP and language.oj_name else [])
 
 
 def parse_problem_md_sections(pdir):
@@ -356,7 +378,7 @@ def find_judge_source(spec, pdir):
     return None
 
 
-def build_hoj_payload(spec, cases, pdir):
+def build_hoj_payload(spec, cases, pdir, levels=DIFFICULTY_LEVELS):
     data_dir = os.path.join(pdir, "data")
     pairs = data_pairs(data_dir)
     case_lookup = {c["input"]: c for c in cases}
@@ -419,9 +441,9 @@ def build_hoj_payload(spec, cases, pdir):
     memory = spec_support.parse_memory_mb(spec.get("memory", spec_support.DEFAULT_MEMORY))
     io_mode, io_in, io_out = spec_support.resolve_io(spec)
     file_io = {"input": io_in, "output": io_out} if io_mode == "file" else {}
-    languages = spec.get("languages") or default_languages(pdir, spec_support.resolve_compile(spec))
+    languages = all_versions(spec.get("languages") or default_languages(pdir))
     tags = spec.get("tags") or []
-    code_templates = spec.get("codeTemplates") or DEFAULT_CODE_TEMPLATES
+    code_templates = spec.get("codeTemplates") or []
     hint = spec.get("hint")
     if not hint:
         hint = notes
@@ -439,7 +461,7 @@ def build_hoj_payload(spec, cases, pdir):
         "input": spec.get("input", inp),
         "output": spec.get("output", out),
         "examples": spec.get("examples", examples),
-        "difficulty": int(spec.get("difficulty", 0) or 0),
+        "difficulty": site_difficulty(float(spec.get("difficulty") or 0), levels),
         "ioScore": full_score if full_score is not None else spec.get("ioScore", 100),
         "codeShare": bool(spec.get("codeShare", True)),
         "isRemoveEndBlank": bool(spec.get("isRemoveEndBlank", True)),
@@ -492,7 +514,7 @@ def build_hoj_payload(spec, cases, pdir):
 
 def validate_spec(spec, cases, data_dir):
     reason = spec_support.unsupported_reason(spec)
-    errors = ([reason] if reason else []) + spec_support.limit_errors(spec)
+    errors = ([reason] if reason else []) + spec_support.limit_errors(spec) + template_errors(spec)
     if not cases:
         errors.append("samples 为空：data/ 下没有可用测试数据")
     for c in cases:

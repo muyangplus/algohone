@@ -7,10 +7,12 @@ remote_problem.py —— 取回 HOJ 上的题目，与本地题目比较并更�
 接口来自 HOJ 源码 AdminProblemController、TestCaseController 与 CommonController。
 """
 
+import argparse
 import json
 import os
 import shutil
 import sys
+import tempfile
 import time
 import zipfile
 
@@ -20,10 +22,13 @@ from team import open_place
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
 import oj_languages  # noqa: E402,F401
 import problem_diff  # noqa: E402
-from build_hoj_package import (build_case_list, build_hoj_payload, data_pairs,  # noqa: E402
+from build_hoj_package import (DIFFICULTY_LEVELS, build_case_list, build_hoj_payload, data_pairs,  # noqa: E402
                                load_spec, validate_spec)
 
 DATA = "测试数据"
+TEMPLATES = "代码模板"
+# 测试数据压缩后超过这个大小时，发布前提醒
+LARGE_DATA_MB = 50
 # HOJ 在响应之后才整理测试数据，最多等待这么久
 SETTLE_TIMEOUT = 60
 VISIBILITY = {1: "公开", 2: "私有", 3: "仅比赛"}
@@ -54,6 +59,34 @@ TEXTS = (("题目描述", "description"), ("输入格式", "input"), ("输出格
 JUDGE_KEYS = ("type", "judgeMode", "judgeCaseMode", "spjCode", "spjLanguage")
 
 
+def difficulty_levels(text):
+    """命令行参数 3:0,6:1,10:2 转成 ((3, 0), (6, 1), (10, 2))，供 argparse 使用。"""
+    try:
+        levels = tuple((float(highest), int(level)) for highest, level in (part.split(":") for part in text.split(",")))
+    except ValueError:
+        levels = ()
+    if not levels or any(level < 0 for _, level in levels) or any(a[0] >= b[0] for a, b in zip(levels, levels[1:])):
+        raise argparse.ArgumentTypeError("应写成 3:0,6:1,10:2，表示难度 3 以下用第 0 档、6 以下用第 1 档，其余用第 2 档")
+    return levels
+
+
+def add_difficulty_argument(ap):
+    ap.add_argument("--difficulty", type=difficulty_levels, default=DIFFICULTY_LEVELS, metavar="档位",
+                    help="本地难度对应 HOJ 的哪一档，默认 3:0,6:1,10:2。网站修改过档位时使用")
+
+
+def data_size_note(problem_dir):
+    """测试数据很大时的提醒，没有时为空。数据没有压缩就不大时不用压缩一遍。"""
+    data_dir = os.path.join(problem_dir, "data")
+    limit = LARGE_DATA_MB * 1024 * 1024
+    if sum(entry.stat().st_size for entry in os.scandir(data_dir) if entry.is_file()) <= limit:
+        return ""
+    with tempfile.TemporaryDirectory(prefix="hoj-size-") as tmp:
+        size = os.path.getsize(make_testcase_zip(problem_dir, os.path.join(tmp, "testcase.zip")))
+    return "" if size <= limit else (f"测试数据压缩后有 {size / 1024 / 1024:.0f} MB，可能超过 HOJ 或它前面反向代理的上传上限"
+                                     "（nginx 是 client_max_body_size）。上传失败时不会建题，可以先调大上限或减小数据")
+
+
 def make_testcase_zip(problem_dir, out_zip):
     """data/ 中的文件。HOJ 只整理 zip 根目录的文件，不进入子目录。"""
     data_dir = os.path.join(problem_dir, "data")
@@ -64,7 +97,7 @@ def make_testcase_zip(problem_dir, out_zip):
     return out_zip
 
 
-def load_local(problem_dir, pid=None):
+def load_local(problem_dir, pid=None, levels=DIFFICULTY_LEVELS):
     """读取并校验题目，返回 (spec, payload, 测试点)；有错误时退出。"""
     pdir = os.path.normpath(problem_dir)
     spec = load_spec(pdir)
@@ -77,7 +110,7 @@ def load_local(problem_dir, pid=None):
         for e in errors:
             print(f"[error] {e}", file=sys.stderr)
         sys.exit("spec/数据校验失败")
-    payload, ordered = build_hoj_payload(spec, cases, pdir)
+    payload, ordered = build_hoj_payload(spec, cases, pdir, levels)
     return spec, payload, ordered
 
 
@@ -99,6 +132,10 @@ class RemoteProblem:
         self.cases = self.place.get_cases(key) or []
         self.archive, self.files, self.info = None, {}, None
         self.settled = self.fetch_data()
+
+    def blank_templates(self):
+        """启用了却没有内容的代码模板。0.11.2 及以前的版本会随题目建一个，HOJ 的编辑页因此拒绝保存。"""
+        return [entry for entry in self.templates if entry.get("status") is not False and not str(entry.get("code") or "").strip()]
 
     def fetch_data(self):
         """下载测试数据。HOJ 整理完成后才写入与题目版本一致的 info，返回是否等到了它。"""
@@ -167,6 +204,11 @@ def snapshots(remote, spec, payload, pdir):
     if spec.get("tags"):
         online.fields["标签"] = "、".join(sorted(str(tag.get("name")) for tag in remote.tags))
         mine.fields["标签"] = "、".join(sorted(map(str, spec["tags"])))
+    blank = remote.blank_templates()
+    if blank:
+        names = {entry.get("id"): entry.get("name") for entry in remote.languages}
+        online.fields[TEMPLATES] = "%s 的模板是空的，在 HOJ 的编辑页无法保存" % "、".join(str(names.get(entry.get("lid")) or "某种语言") for entry in blank)
+        mine.fields[TEMPLATES] = "去掉空模板"
     for label, key in TEXTS:
         online.texts[label], mine.texts[label] = current.get(key), wanted.get(key)
     grouped = wanted["judgeCaseMode"] in ("subtask_lowest", "subtask_average")
@@ -180,10 +222,10 @@ def snapshots(remote, spec, payload, pdir):
     return online, mine
 
 
-def examine(oj, problem_dir, pid, folder, gid=None):
+def examine(oj, problem_dir, pid, folder, gid=None, levels=DIFFICULTY_LEVELS):
     """取回题目并比较，返回 (核对结果, (线上, spec, payload))。"""
     pdir = os.path.normpath(problem_dir)
-    spec, payload, _ = load_local(pdir, pid)
+    spec, payload, _ = load_local(pdir, pid, levels)
     remote = RemoteProblem(oj, payload["problem"]["problemId"], folder, gid)
     # 团队中的题目可以不写团队简称，两种写法的确认码相同
     pid = spec["pid"] = payload["problem"]["problemId"] = remote.place.full_id(payload["problem"]["problemId"])
@@ -239,7 +281,7 @@ def back_up(remote, folder, pid):
 
 
 def update(sides, problem_dir, result, scratch):
-    """按差异更新。没有列出的设置、语言与代码模板保持线上的值。"""
+    """按差异更新。没有列出的设置、语言与有内容的代码模板保持线上的值。"""
     remote, spec, payload = sides
     oj = remote.oj
     changed = {entry["name"] for entry in result["changes"]}
@@ -249,7 +291,7 @@ def update(sides, problem_dir, result, scratch):
         problem[key] = wanted.get(key)
     dto = {"problem": problem, "samples": [], "isUploadTestCase": True, "uploadTestcaseDir": "",
            "judgeMode": problem.get("judgeMode"), "changeModeCode": False, "changeJudgeCaseMode": False,
-           "languages": remote.languages, "codeTemplates": remote.templates,
+           "languages": remote.languages, "codeTemplates": [entry for entry in remote.templates if entry not in remote.blank_templates()],
            "tags": tag_entries(remote.place, spec["tags"]) if "标签" in changed else remote.tags}
     touched = any(entry["area"] == DATA or entry["name"] == "测试点与分值" for entry in result["changes"])
     if touched or result["extras"] or any(key in JUDGE_KEYS for key in keys):

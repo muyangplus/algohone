@@ -57,7 +57,7 @@ from answer_bound import check_answer
 from benchmark import ON_TIMEOUT, busy_reason, conversion, relaxation, rules, wide_factor, widen
 from check_state import TIMEOUTS, Recorder, changed_files, input_names, load_record, timeout_choices, tools_digest, write_record
 from local_judge import FAR, STOP_SLACK, Evaluator, load_spec, stop_at
-from solutions import KINDS, ROLES, UNLABELED_LIMIT, VERDICTS, SolutionError, load_solutions, score_text
+from solutions import KINDS, ROLES, UNLABELED_LIMIT, ALL_VERDICTS, SolutionError, load_solutions, score_text
 from stress_test import find_counterexample
 
 # 标程最慢的测试点应不超过时限的几分之一
@@ -398,7 +398,7 @@ def print_solution(report):
         expect = "" if report["role"] == "std" and not report["declared"] else "，预期 %s" % "/".join(report["expect"])
         limit = "" if report["timeFactor"] == 1 else "，时限 %dms（C++ 的 %g 倍）" % (report["timeMs"], report["timeFactor"])
         print("  %s%s%s%s" % (score_text(report), slowest, limit, expect))
-    for verdict in VERDICTS[1:]:
+    for verdict in ALL_VERDICTS[1:]:
         names = [name for name, case in report["cases"].items() if case["verdict"] == verdict and name not in report["pending"]]
         if names:
             print("  %s %d 个：%s" % (verdict, len(names), case_list(sorted(names, key=natural_key))))

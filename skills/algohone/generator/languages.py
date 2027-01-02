@@ -159,6 +159,8 @@ def build(source, folder, name, memory_mb=None, static=True, optimize="-O2"):
         return (None, error) if error else (_jvm(JAVA, memory_mb, "-cp", target, main_class), None)
     if language is KOTLIN:
         jar = target + ".jar"
+        if os.name == "nt" and not source.isascii():     # Java 打不开这样的路径，见 plain_paths.py
+            source = shutil.copyfile(source, target + ".kt")
         error = _compile([tool("kotlinc"), source, "-include-runtime", "-d", jar], folder)
         return (None, error) if error else (_jvm(KOTLIN, memory_mb, "-jar", jar), None)
     return None, "不支持这种语言: %s（支持 %s）" % (os.path.basename(source), NAMES)

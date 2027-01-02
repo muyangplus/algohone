@@ -38,7 +38,7 @@ Antigravity、Qwen Code、Kimi Code、Devin Desktop、Cline、Kiro、Qoder CLI �
   <img src="https://raw.githubusercontent.com/muyangplus/algohone/dev/docs/images/verify-counterexample-light.png" alt="一键验题的结果：一份错误解法得了满分，并列出找到的反例">
 </picture>
 
-一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.11.2，图中是示例题。
+一键验题：错误解法得分过高时提醒，并自动寻找能让它出错的反例。界面为 0.11.3，图中是示例题。
 
 ## 快速开始
 

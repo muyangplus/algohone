@@ -212,6 +212,8 @@ python generator/blind_review.py <路径>...
 - 支持 stdio 与 `spec.json` 中的 `fileIO`
 - 输出比较：OI 全文比较（过滤行末空格及文末换行）
 - 逐点输出 AC/WA/TLE/MLE/OLE/RE 与得分。先出现哪个问题就判哪个：内存或输出一超限就结束，超过时限以后再出现的问题不改变 TLE
+- checker 或 interactor 崩溃，或返回 3（testlib 的 `_fail`）时判 SE，`local_judge.py` 退出码为 1；对拍遇到时停止并显示这组数据
+- Windows 上路径含中文时，checker、interactor、校验程序与生成器收到的是相对路径，见 `plain_paths.py`
 - 计分：逐点相加；`acm` 模式全部通过才得分；`subtasks` 按 `type` 取最低（`min`，默认）、求和（`sum`）或最高（`max`），
   依赖的子任务全部通过后才计分
 - 内存：超过题目的 `memory` 时立即结束，判 MLE；macOS 上只看结束后的峰值，Windows 上不检查

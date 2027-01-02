@@ -22,6 +22,12 @@ const MTIME_TOLERANCE_NS = 2_000
 
 type JsonRecord = Record<string, unknown>
 
+/** 一个文件的大小、修改时间与内容摘要。 */
+type FileDigest = readonly [size: number, modified: number, digest: string]
+
+/** 影响 OJ 上题目的文件，以相对于题目目录的路径为键。 */
+export type PublishedFiles = Readonly<Record<string, FileDigest>>
+
 interface VerifyRecord {
   readonly ok: boolean
   /** 没有不符合预期的，但有的测试点要等机器空闲后复测。 */
@@ -39,6 +45,8 @@ interface PublishedRecord {
   /** 发布到团队时写明连接与团队：同一连接的全站与各个团队分开记录。 */
   readonly profileId?: string
   readonly team?: TeamRef
+  /** 发布时各个文件的内容，用来判断之后有没有改动。0.11.2 及以前的记录没有这一项。 */
+  readonly files?: PublishedFiles
 }
 
 function isRecord(value: unknown): value is JsonRecord {
@@ -77,9 +85,6 @@ function verifyRecord(dir: string): VerifyRecord | undefined {
   parsed.set(file, { modified, record })
   return record
 }
-
-/** 一个文件的大小、修改时间与内容摘要。 */
-type FileDigest = readonly [size: number, modified: number, digest: string]
 
 /** 同时计算摘要的文件数。 */
 const MAX_HASHING = 4
@@ -122,23 +127,40 @@ function knownDigests(dir: string): Map<string, FileDigest> {
   return known
 }
 
-/** 修改时间变了、大小没变的文件，内容是否仍与记录相同。只改了修改时间的文件，例如复制来的题库，只需读取一次。 */
-async function sameContents(dir: string, files: readonly { readonly name: string; readonly size: number; readonly modified: number; readonly digest: string }[]): Promise<boolean> {
+interface FileVersion {
+  readonly name: string
+  readonly size: number
+  readonly modified: number
+}
+
+/** 大小与修改时间都没有变的文件沿用算过的摘要，其余的要读取。 */
+function isKnown(known: ReadonlyMap<string, FileDigest>, { name, size, modified }: FileVersion): boolean {
+  const saved = known.get(name)
+  return saved?.[0] === size && saved[1] === modified
+}
+
+/** 各个文件的摘要，没有算过的读取一次并记下。读不出来的文件不在结果中。 */
+async function readDigests(dir: string, files: readonly FileVersion[]): Promise<ReadonlyMap<string, FileDigest>> {
   const known = knownDigests(dir)
-  const unread = files.filter(({ name, size, modified }) => {
-    const saved = known.get(name)
-    return saved?.[0] !== size || saved[1] !== modified
-  })
-  // 已知有不同的就不必再读其余的。
-  if (files.some((file) => !unread.includes(file) && known.get(file.name)![2] !== file.digest)) return false
+  const unread = files.filter((file) => !isKnown(known, file))
   if (unread.length > 0) {
     await Promise.all(unread.map(async ({ name, size, modified }) => {
       const digest = await hashFile(join(dir, name), size).catch(() => undefined)
-      if (digest !== undefined) known.set(name, [size, modified, digest])
+      if (digest === undefined) known.delete(name)
+      else known.set(name, [size, modified, digest])
     }))
     await writeState(dir, DIGESTS, { files: Object.fromEntries(known) })
   }
-  return files.every((file) => known.get(file.name)?.[2] === file.digest)
+  return known
+}
+
+/** 修改时间变了、大小没变的文件，内容是否仍与记录相同。只改了修改时间的文件，例如复制来的题库，只需读取一次。 */
+async function sameContents(dir: string, files: readonly (FileVersion & { readonly digest: string })[]): Promise<boolean> {
+  const known = knownDigests(dir)
+  // 已知有不同的就不必再读其余的。
+  if (files.some((file) => isKnown(known, file) && known.get(file.name)![2] !== file.digest)) return false
+  const read = await readDigests(dir, files)
+  return files.every((file) => read.get(file.name)?.[2] === file.digest)
 }
 
 /** 与 Python 的 `json.dumps(value, sort_keys=True, ensure_ascii=False)` 相同的文本。 */
@@ -193,24 +215,49 @@ function publishedRecords(dir: string): Record<string, PublishedRecord> {
   }))
 }
 
+/** 影响 OJ 上题目的文件。 */
+function publishedVersions(dir: string, dataFiles: readonly string[]): FileVersion[] {
+  const inside = (folder: string, names: readonly string[]): string[] => names.map((name) => `${folder}/${name}`)
+  return ['problem.md', 'spec.json', ...inside('data', dataFiles), ...['sample', 'additional_file', 'checker'].flatMap((folder) => inside(folder, listNames(join(dir, folder))))].flatMap((name) => {
+    const info = statSync(join(dir, name), { throwIfNoEntry: false })
+    return info?.isFile() === true ? [{ name, size: info.size, modified: info.mtimeMs }] : []
+  })
+}
+
+/** 读取影响 OJ 上题目的文件，随发布记录保存。在开始发布时调用，发布期间的改动才会算作之后的改动。 */
+export async function publishedFiles(dir: string): Promise<PublishedFiles> {
+  const versions = publishedVersions(dir, listNames(join(dir, 'data')))
+  const read = await readDigests(dir, versions)
+  return Object.fromEntries(versions.flatMap(({ name }) => (read.has(name) ? [[name, read.get(name)!]] : [])))
+}
+
 /**
- * 发布到过哪些 OJ 连接，以及之后本地有没有改动。
+ * 发布到过哪些 OJ 连接，以及之后本地有没有改动。比较的是内容：解压或复制来的文件，修改时间可能晚于发布时间。
  * @param dataFiles - `data/` 中的文件名，由调用方读取一次后共用。
  */
-export function publicationsOf(dir: string, dataFiles: readonly string[]): ProblemPublication[] {
+export async function publicationsOf(dir: string, dataFiles: readonly string[]): Promise<ProblemPublication[]> {
   const records = Object.entries(publishedRecords(dir))
   if (records.length === 0) return []
-  const modified = (path: string): number => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0
-  const inside = (folder: string, names: readonly string[]): string[] => [join(dir, folder), ...names.map((name) => join(dir, folder, name))]
-  const latest = Math.max(...[
-    join(dir, 'problem.md'),
-    join(dir, 'spec.json'),
-    ...inside('data', dataFiles),
-    ...['sample', 'additional_file', 'checker'].flatMap((folder) => inside(folder, listNames(join(dir, folder)))),
-  ].map(modified))
-  return records.map(([key, { profileId = key, team, pid, base, at }]) => ({
-    profileId, ...(team === undefined ? {} : { team }), pid, base, stale: latest > at, ...(at === 0 ? {} : { at: new Date(at).toISOString() }),
+  const versions = publishedVersions(dir, dataFiles)
+  const changed = async ({ at, files }: PublishedRecord): Promise<boolean> => {
+    if (at === 0) return true
+    // 以前的记录没有文件内容，只能比较修改时间。
+    if (!isRecord(files)) return versions.some(({ modified }) => modified > at)
+    if (versions.length !== Object.keys(files).length || versions.some(({ name, size }) => files[name]?.[0] !== size)) return true
+    return !await sameContents(dir, versions.flatMap((version) => {
+      const [, modified, digest] = files[version.name]!
+      return modified === version.modified ? [] : [{ ...version, digest }]
+    }))
+  }
+  return Promise.all(records.map(async ([key, record]) => {
+    const { profileId = key, team, pid, base, at } = record
+    return { profileId, ...(team === undefined ? {} : { team }), pid, base, stale: await changed(record), ...(at === 0 ? {} : { at: new Date(at).toISOString() }) }
   }))
+}
+
+/** 只要发布过的位置与编号，不判断有没有改动。 */
+export function publishedPlaces(dir: string): Pick<ProblemPublication, 'profileId' | 'team' | 'pid' | 'base'>[] {
+  return Object.entries(publishedRecords(dir)).map(([key, { profileId = key, team, pid, base }]) => ({ profileId, ...(team === undefined ? {} : { team }), pid, base }))
 }
 
 /** 写入 `.aho/` 中的一份记录。写不进去时忽略：记录只用于提示与加速，不影响已经完成的操作。 */

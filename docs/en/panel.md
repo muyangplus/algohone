@@ -24,7 +24,7 @@ For the standalone panel, you can set it with `--root <directory>`. Problem dire
   <img src="../images/overview-light.png" alt="Overview with progress, next steps, contests, and judge connections">
 </picture>
 
-The Overview tab (总览, 0.11.2).
+The Overview tab (总览, 0.11.3).
 
 | Tab | Purpose |
 |---|---|
@@ -68,7 +68,7 @@ Each row of the problem list shows the English name, Chinese title, difficulty, 
   <img src="../images/problems-light.png" alt="Problem list and problem files, with the title, difficulty, topics, and progress of each problem">
 </picture>
 
-Problem list and details (0.11.2).
+Problem list and details (0.11.3).
 
 - Below the search box, you can show only problems in progress (制作中), ready to publish (待发布), or published (已发布).
 - The search box accepts English names, Chinese titles, topics, aliases, groups, and difficulty levels. Separate several words with spaces, and a problem must match all of them.
@@ -86,7 +86,7 @@ In the Problems (题目) tab, click New problem (新建题目), fill in the form
   <img src="../images/new-problem-light.png" alt="Form for creating a problem">
 </picture>
 
-Creating a problem (0.11.2).
+Creating a problem (0.11.3).
 
 - The directory is relative to the workspace root and ends with the English name, for example `graph/last-metro`. Missing parent directories are created, up to four levels. An existing directory is never overwritten.
   The form warns about repeated names as you type. The same directory cannot be used. A name that a problem in another directory already has is allowed, but the two problems cannot be in the same contest.
@@ -150,7 +150,7 @@ Without any agent, you can enter your own model API and let the model write prob
   <img src="../images/model-api-light.png" alt="Reviewing the changes of a model: the changed file with its differences, and the results of the checks below">
 </picture>
 
-Reviewing an editorial written by a model (0.11.2). The model in the picture is simulated.
+Reviewing an editorial written by a model (0.11.3). The model in the picture is simulated.
 
 | Provider | Notes |
 |---|---|
@@ -222,7 +222,7 @@ Tick the boxes in front of the titles in the Problems (题目) list, and a bar w
   <img src="../images/batch-light.png" alt="Three problems selected in the list, with the batch bar at the bottom">
 </picture>
 
-The batch bar after selecting problems (0.11.2).
+The batch bar after selecting problems (0.11.3).
 
 | Operation | Description |
 |---|---|
@@ -308,7 +308,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
 
 1. Add a connection in the OJ tab with the type, address, and [login method](#login-methods), and click Save and log in (保存并登录). If you add it while publishing a problem or contest, you return to that page after logging in.
 2. If a connection is not logged in, you can also log in where you publish.
-3. Select a problem in the Problems (题目) tab and open Publish (发布). Do a dry run, check the plan, and confirm.
+3. Select a problem in the Problems (题目) tab and open Publish (发布). Do a dry run, check the plan, and confirm. For HOJ, the dry run warns you when the compressed test data exceeds 50 MB and may be over the upload limit. You can also choose who can see the problem: private, only in contests, or public. Private is the default.
 4. To use an HOJ team, click Load teams (读取团队) and choose it under Place in (放在), see [Publish to a team](publishing.md#publish-to-a-team). On Hydro you can choose [another domain](publishing.md#publish-to-a-hydro-domain) in the same way. This works for publishing problems, creating contests, and batch publishing.
 5. After publishing to any judge except AlgoGauge, the problem is compared automatically and the result appears in the output. Then confirm it on the judge's website, see [Check after publishing](publishing.md#check-after-publishing).
 6. If publishing fails, fix the cause and click Retry (重试) in the output to publish again with the same settings, see [Retry after a failure](publishing.md#retry-after-a-failure).
@@ -319,7 +319,7 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
   <img src="../images/publish-preview-light.png" alt="Publish step of a problem, with a dry run, publishing, and package export">
 </picture>
 
-Publishing a problem (0.11.2) with an example connection.
+Publishing a problem (0.11.3) with an example connection.
 
 Write a Hydro domain other than the default in the address, for example `https://hydro.example.com/d/<domain>`.
 
@@ -327,7 +327,7 @@ Write a Hydro domain other than the default in the address, for example `https:/
 
 A judge may split one language into several versions, for example `C++` and `C++ With O2` on HOJ. Select a Hydro, HOJ, or QDUOJ connection in the OJ tab to set which of its languages stand for each local one:
 
-1. After logging in, click Read languages (读取 OJ 上的语言). The first time, languages are matched by name and compile command. For C++, the version with C++14 and O2 is preferred.
+1. After logging in, click Read languages (读取 OJ 上的语言). The first time, languages are matched by name and compile command. On HOJ, every version of C and C++ is chosen. On other judges, the C++ version with C++14 and O2 is preferred.
 2. Click a chosen language to remove it, and use Add (添加) to choose others. One local language can have several. Point at a language to see its compile command.
 3. Check Allow submission (允许提交) for the languages contestants may use. Changes are saved immediately.
 
@@ -337,8 +337,21 @@ A judge may split one language into several versions, for example `C++` and `C++
 - If an HOJ problem has [`languages`](spec.md#limits-and-io) in `spec.json`, the problem decides. Names of local languages in it, such as `C++`, are replaced using the mapping.
 - Problems that are already published are not affected. Updates keep the languages set on the website.
 - If the judge adds or removes languages, click Read again (重新读取). Languages that are gone are removed from the mapping. Publishing stops while the mapping still uses one.
-- Without a mapping nothing changes: HOJ allows C++ and the language of the model solution, Hydro and QDUOJ allow everything.
+- Without a mapping, HOJ allows every C++ version and the language of the model solution, Hydro and QDUOJ allow everything.
 - DOMjudge and UOJ do not take allowed languages with a problem, and AlgoGauge only has C and C++, so they do not have this setting. Packages you export by hand do not use the mapping either.
+
+### Difficulty levels
+
+HOJ has only a few difficulty levels: easy, medium, and hard by default, and a site can change them. Select an HOJ connection in the OJ tab and fill in the local difficulty each level stands for (难度档位):
+
+| Column | Value |
+|---|---|
+| Local difficulty (本地难度) | The highest difficulty in this level. The last level must reach 10 |
+| Value on HOJ (HOJ 的数值) | An integer from 0, in the order of the difficulty list on HOJ's problem edit page |
+| Name on HOJ (HOJ 显示的名称) | Only for your reference, never uploaded |
+
+- Unless changed, 1 to 3 is easy, 4 to 6 is medium, and 7 to 10 is hard. Restore default (恢复默认) goes back to this.
+- Publishing, comparing, and updating all use the levels. In the scripts, use `--difficulty 3:0,6:1,10:2`, with the highest local difficulty before the colon and the value on HOJ after it.
 
 ### Problem IDs
 

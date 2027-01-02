@@ -102,6 +102,7 @@ export const ACTIONS: Readonly<Record<ActionKind, OpenAction | Closed>> = {
   // 会把读到的语言写进连接，所以不算只读。
   'oj-languages': { scopes: ['manage_settings'], fields: '', connection: 'id' },
   'oj-languages-save': { scopes: ['manage_settings'], fields: 'choice', confirm: true, connection: 'id' },
+  'oj-levels-save': { scopes: ['manage_settings'], fields: 'levels', confirm: true, connection: 'id' },
 
   'git-init': { scopes: ['manage_git'], fields: '' },
   'git-save': { scopes: ['manage_git'], fields: 'dir? dirs? message? data? ignored?' },

@@ -44,6 +44,8 @@ from languages import NAMES, SUFFIXES
 
 ROLES = {"std": "标程", "brute": "暴力解法", "wrong": "错误解法"}
 VERDICTS = ("AC", "WA", "TLE", "MLE", "OLE", "RE")
+# 评测时还可能得到 SE：checker 或 interactor 自己出错。不能写进预期。
+ALL_VERDICTS = (*VERDICTS, "SE")
 DEFAULT_EXPECT = {"std": ("AC",), "brute": ("AC", "TLE", "MLE"), "wrong": ("WA", "TLE", "MLE", "OLE")}
 # 类别: (名称, 最高得分)。detail 能否满分由 expect 检查，因此不另设上限。
 KINDS = {"detail": ("细节错误", None), "idea": ("思路错误", 75), "slow": ("做法太慢", 75), "close": ("慢一档", 99)}
@@ -95,7 +97,7 @@ class Solution:
     def problems(self, verdicts, score, accept=False):
         """对照实际结果，返回不符合预期的地方，{哪一项: 说明}；全部符合时为空。accept 表示超时也算符合预期。"""
         found, expect = {}, self.expect + (("TLE",) if accept else ())
-        unexpected = [v for v in VERDICTS if v != "AC" and v not in expect and v in verdicts]
+        unexpected = [v for v in ALL_VERDICTS if v != "AC" and v not in expect and v in verdicts]
         if unexpected:
             found["verdict"] = "出现了预期之外的 %s" % "、".join(unexpected)
         if "AC" not in self.expect and not any(v in expect for v in verdicts):

@@ -204,7 +204,7 @@ test('以前的检查结果搬到新目录后仍然有效，不必重新验题',
   // 面板与脚本都可能先读到旧目录。
   const readers = {
     面板: async () => assert.equal(await verifiedState(dir, data), 'ok'),
-    发布记录: () => assert.equal(publicationsOf(dir, data)[0].pid, 'P1'),
+    发布记录: async () => assert.equal((await publicationsOf(dir, data))[0].pid, 'P1'),
     已保存的结果: async () => assert.deepEqual(await service.savedChecks('apple'), saved),
     脚本: () => assert.doesNotMatch(python('tools/check_problem.py', dir).stdout, /过期|没有通过/),
   }

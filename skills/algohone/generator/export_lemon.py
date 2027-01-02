@@ -35,6 +35,7 @@ import tempfile
 import zipfile
 
 import oj_targets
+import plain_paths  # noqa: F401  临时目录改用纯英文的短路径
 import spec_support
 from solutions import main_std
 
@@ -257,11 +258,15 @@ def write_files(contest_dir, problems):
             # 源码放在可执行文件旁边：换一种系统时需要重新编译，算衡导入时也读取源码。
             shutil.copyfile(p["checker"], os.path.join(dst_data, os.path.basename(p["checker"])))
             binary = os.path.join(dst_data, checker_binary(p))
-            built = subprocess.run(
-                ["g++", "-O2", "-std=c++14", "-static", "-I", os.path.join(HERE, "testlib"), p["checker"], "-o", binary],
-                capture_output=True, text=True, errors="replace")
-            if built.returncode != 0:
-                sys.exit("[error] %s 的 checker 编译失败\n%s" % (p["file"], built.stderr))
+            # 在 Windows 上，链接器写不进含中文的目录，所以先编译到临时目录。
+            with tempfile.TemporaryDirectory(prefix="aho-lemon-", ignore_cleanup_errors=True) as tmp:
+                made = os.path.join(tmp, "checker.exe")
+                built = subprocess.run(
+                    ["g++", "-O2", "-std=c++14", "-static", "-I", os.path.join(HERE, "testlib"), p["checker"], "-o", made],
+                    capture_output=True, text=True, errors="replace")
+                if built.returncode != 0:
+                    sys.exit("[error] %s 的 checker 编译失败\n%s" % (p["file"], built.stderr))
+                shutil.copy2(made, binary)
             print("  [lemon] 已编译 %s 的 checker" % p["file"])
 
 

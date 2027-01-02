@@ -36,6 +36,7 @@ from spec_support import letter
 from team import add_team_argument, open_place
 
 CONTEST_TYPES = {"acm": 0, "oi": 1}
+YES_NO = {True: "是", False: "否"}
 
 
 def connect(args):
@@ -58,7 +59,8 @@ def connect(args):
 def publish(args, start):
     print("[step 1/5] 核对参数")
     begin = start.astimezone()
-    print(f"[plan] 比赛: {args.title}  赛制={args.rule.upper()}  时长={args.duration:g} 小时  可见={'是' if args.visible else '否'}")
+    print(f"[plan] 比赛: {args.title}  赛制={args.rule.upper()}  时长={args.duration:g} 小时")
+    print(f"[plan] 对选手可见: {YES_NO[args.visible]}  赛外榜单: {YES_NO[args.open_rank]}  赛后补题: {YES_NO[args.late_submit]}")
     print(f"[plan] 开始: {begin:%Y-%m-%d %H:%M}（本机时区 UTC{begin:%z}）")
     print(f"[plan] 题目: {'、'.join(f'{letter(i)}={pid}' for i, pid in enumerate(args.pids))}")
     print(f"[plan] 说明: {args.content or args.title}")
@@ -76,7 +78,10 @@ def publish(args, start):
     found = [place.contest_source(pid) for pid in args.pids]
     missing = [pid for pid, key in zip(args.pids, found) if key is None]
     if missing:
-        sys.exit(f"[error] {where}没有这些题目，未创建比赛: {'、'.join(missing)}。请先发布题目，或填写实际编号")
+        reasons = [place.why_not(pid) for pid in missing]
+        absent = [pid for pid, reason in zip(missing, reasons) if not reason]
+        sys.exit("[error] 未创建比赛。" + "；".join([*filter(None, reasons), *(
+            [f"{where}没有这些题目: {'、'.join(absent)}，请先发布题目，或填写实际编号"] if absent else [])]))
 
     print("[step 4/5] 创建比赛")
     before = place.contest_ids(args.title)
@@ -87,8 +92,8 @@ def publish(args, start):
         "type": CONTEST_TYPES[args.rule], "auth": 0, "pwd": "", "visible": args.visible,
         "startTime": iso(begin), "endTime": iso(begin + timedelta(seconds=seconds)), "duration": seconds,
         "sealRank": False, "autoRealRank": True, "openPrint": False, "openAccountLimit": False,
-        "rankShowName": "username", "starAccount": [], "openRank": False,
-        "oiRankScoreType": "Recent", "allowEndSubmit": False,
+        "rankShowName": "username", "starAccount": [], "openRank": args.open_rank,
+        "oiRankScoreType": "Recent", "allowEndSubmit": args.late_submit,
         "uid": me["uid"], "author": me.get("username") or args.user,
     })
     # 创建接口不返回 id，用创建前后的差别找出新比赛
@@ -128,6 +133,8 @@ def main():
     ap.add_argument("--pids", nargs="+", required=True, help="题目展示编号，按出场顺序")
     ap.add_argument("--content", default="", help="比赛说明，默认用标题")
     ap.add_argument("--visible", action="store_true", help="创建后立即对选手可见")
+    ap.add_argument("--open-rank", action="store_true", help="开放赛外榜单：没有参加比赛的人也能看榜单")
+    ap.add_argument("--late-submit", action="store_true", help="比赛结束后仍可以在比赛中提交")
     add_team_argument(ap)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()

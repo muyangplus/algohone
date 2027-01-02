@@ -107,6 +107,10 @@ class Site:
         """比赛要用的题目，返回交给 add_contest_problem 的值；没有时返回 None。"""
         return self.find_problem(pid)
 
+    def why_not(self, pid):
+        """题目存在却不能用在比赛中的原因，没有这道题时为空。"""
+        return ""
+
     def add_contest_problem(self, cid, source, label):
         self.oj.add_contest_problem_from_public({"pid": source, "cid": cid, "displayId": label})
 
@@ -177,6 +181,16 @@ class Team(Site):
         found = pages(lambda page: self.oj.list_public_problems(limit=PAGE, current_page=page, keyword=pid))
         public = next((record["pid"] for record in found if same_id(record, pid)), None)
         return None if public is None else ("public", public)
+
+    def why_not(self, pid):
+        try:
+            record = next((entry for entry in pages(lambda page: self.oj.list_problems(limit=PAGE, current_page=page, keyword=pid)) if same_id(entry, pid)), None)
+        except HojError:
+            return ""  # 团队管理员通常看不到后台的列表
+        if record is None:
+            return ""
+        state = {2: "私有的", 3: "「仅比赛」的"}.get(record.get("auth"), "不公开的")
+        return f"{pid} 在全站题库中是{state}，团队比赛只能使用公开的题目，请先在 HOJ 后台把它改为公开，或发布到团队「{self.name}」"
 
     def add_contest_problem(self, cid, source, label):
         kind, key = source

@@ -17,12 +17,14 @@ hoj_api.py —— HOJ（HimitZH/HOJ）REST 客户端。
 """
 
 import base64
+import gzip
 import json
 import mimetypes
 import os
 import sys
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from http.cookiejar import CookieJar
 from urllib import error, parse, request
@@ -36,6 +38,9 @@ DEFAULT_UA = "algohone-hoj-bridge/0.2"
 UPLOAD_TIMEOUT = 600
 UPLOAD_TRIES = 2
 UPLOAD_RETRY_WAIT = 3
+# 一次读取的题目数，与同时读取的页数
+LIST_PAGE = 200
+LIST_WORKERS = 4
 
 
 class HojError(RuntimeError):
@@ -96,7 +101,7 @@ class HojClient:
         if params:
             url += ("&" if "?" in url else "?") + parse.urlencode(
                 {k: v for k, v in params.items() if v is not None})
-        hdrs = {"User-Agent": DEFAULT_UA}
+        hdrs = {"User-Agent": DEFAULT_UA, "Accept-Encoding": "gzip"}
         if self.session_cookie:
             hdrs["Cookie"] = self.session_cookie
         if self.auth_token:
@@ -132,6 +137,8 @@ class HojClient:
         try:
             with self.opener.open(req, timeout=timeout or self.timeout) as resp:
                 body = resp.read()
+                if resp.headers.get("Content-Encoding", "").lower() == "gzip":
+                    body = gzip.decompress(body)
                 self._capture_refreshed_token(dict(resp.headers))
                 if raw:
                     return resp.status, body, dict(resp.headers)
@@ -266,20 +273,25 @@ class HojClient:
         })
 
     def list_problem_ids(self):
-        """返回本站题目的编号（problemId），不含远程题目。"""
-        rows, page = [], 1
-        while True:
-            data = self.list_problems(limit=100, current_page=page, oj="Mine") or {}
-            found = data.get("records") or []
-            rows += found
-            if not found or len(rows) >= int(data.get("total") or 0):
-                return [row["problemId"] for row in rows if row.get("problemId")]
-            page += 1
+        """返回本站题目的编号（problemId），不含远程题目。
 
-    def list_public_problems(self, limit=20, current_page=1, keyword=None):
+        后台的列表带有每道题的完整题面，题目多时有几十 MB。公开的题目改从题库页的列表读取，它只有编号与标题；
+        后台的列表只用来读取私有与「仅比赛」的题目。
+        """
+        sources = [lambda page: self.list_public_problems(limit=LIST_PAGE, current_page=page, oj="Mine"),
+                   *(lambda page, auth=auth: self.list_problems(limit=LIST_PAGE, current_page=page, auth=auth, oj="Mine") for auth in (2, 3))]
+        with ThreadPoolExecutor(LIST_WORKERS) as pool:
+            first = list(pool.map(lambda read: read(1) or {}, sources))
+            rest = [(read, page) for read, data in zip(sources, first)
+                    for page in range(2, -(-int(data.get("total") or 0) // LIST_PAGE) + 1)]
+            found = first + list(pool.map(lambda entry: entry[0](entry[1]) or {}, rest))
+        ids = (row.get("problemId") for data in found for row in data.get("records") or [])
+        return list(dict.fromkeys(pid for pid in ids if pid))
+
+    def list_public_problems(self, limit=20, current_page=1, keyword=None, oj=None):
         """题库页能看到的公开题目，不需要后台权限。"""
         return self._request_data("GET", "api/get-problem-list",
-                                  params={"limit": limit, "currentPage": current_page, "keyword": keyword})
+                                  params={"limit": limit, "currentPage": current_page, "keyword": keyword, "oj": oj})
 
     def get_problem(self, pid):
         return self._request_data("GET", "api/admin/problem", params={"pid": pid})

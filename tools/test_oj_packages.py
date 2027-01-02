@@ -747,6 +747,16 @@ class PackageTest(unittest.TestCase):
         out = self.run_tool("local_judge.py", pdir, "--source", "brute.cpp")[1]
         self.assertLess(float(re.search(r": TLE .*\(([0-9.]+)ms > 2000ms\)", out).group(1)), 3600, out)
 
+    def test_interactive_slow_solution_ends_first(self):
+        # 选手程序先超时，interactor 读到文件尾才判答错，仍是超时。
+        self.judging()
+        (self.root / "home/retest.json").write_text('{"enabled": false}')
+        pdir = self.problem(count=1, files={"data/it.cpp": INTERACTOR, "brute.cpp": "#include <ctime>\nint main() { while (clock() < 1.1 * CLOCKS_PER_SEC); }"},
+                            time="1000ms", judge={"type": "interactive", "interactor": "it.cpp"})
+        for native in ("1", "0"):
+            with self.subTest(native=native), unittest.mock.patch.dict(os.environ, AHO_NATIVE=native):
+                self.assertIn("1.in: TLE", self.run_tool("local_judge.py", pdir, "--source", "brute.cpp")[1])
+
     def test_interactive_time_factor(self):
         code = "import time\nx = int(input())\nwhile time.process_time() < 0.75: pass\nprint(x + 1, flush=True)\n"
         for factor, verdict in ((2, "AC"), (1, "TLE")):
@@ -791,11 +801,14 @@ class PackageTest(unittest.TestCase):
             with zipfile.ZipFile(package) as archive:
                 rates = load_yaml(archive.read("testdata/config.yaml").decode())["time_limit_rate"]
             self.assertEqual((rates["java"], rates["kt.jvm"], rates["py.pypy3"]), (rate, 2, 2.5 if spec else 2))
-        for flags, names in (("-O2 -std=c++14", ["C++"]), ("-O2 -std=c++17", ["C++", "C++ 17 With O2"]), ("-O0 -std=c++20", ["C++", "C++ 20"]), ("-O3 -std=c++20", ["C++"])):
-            out = self.run_tool("build_hoj_package.py", self.problem(compile={"cpp": flags}), "--out", package)[1]
+        versions = ["C++", "C++ With O2", "C++ 17", "C++ 17 With O2", "C++ 20", "C++ 20 With O2"]
+        for spec, names in (({}, versions), ({"languages": ["C++", "Java"]}, versions + ["Java"]), ({"languages": ["C++ 17 With O2"]}, ["C++ 17 With O2"]),
+                            ({"compile": {"cpp": "-O2 -std=c++17"}}, versions), ({"compile": {"cpp": "-O3 -std=c++20"}}, versions)):
+            out = self.run_tool("build_hoj_package.py", self.problem(**spec), "--out", package)[1]
             with zipfile.ZipFile(package) as archive:
-                self.assertEqual(json.loads(archive.read("problem_P7.json"))["languages"], names)
-            self.assertEqual("不能指定" in out, "O3" in flags, out)
+                content = json.loads(archive.read("problem_P7.json"))
+            self.assertEqual((content["languages"], content["codeTemplates"]), (names, []))
+            self.assertEqual("不能指定" in out, "O3" in str(spec), out)
         self.assertIn("固定把Java的时限放宽为 2 倍", self.run_tool("build_hoj_package.py", self.problem(timeFactors={"java": 3}), "--out", package)[1])
 
     # ---------- 一键验题 ----------
