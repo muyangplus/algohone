@@ -84,6 +84,17 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y g++
       - run: node --test scripts/test_system.mjs scripts/test_publish.mjs scripts/test_update.mjs scripts/test_rename.mjs scripts/test_analysis.mjs scripts/test_git.mjs scripts/test_batch.mjs scripts/test_models.mjs
 
+  # 换行、输出编码与工具链在 Windows 上不同，只有在真实系统上才能测试。Linux 上由 validate 运行同一份测试。
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: g++ --version
+      - run: python tools/test_platform.py
+
   # 记住的 OJ 密码由各操作系统保管，只有在真实系统上才能测试。
   passwords:
     strategy:
