@@ -37,6 +37,17 @@ export function ProfilePicker(props: {
   )
 }
 
+type Visibility = 'hidden' | 'public' | 'contest'
+
+/** Names HOJ uses for who can see a problem. */
+const VISIBILITY: Readonly<Record<Visibility, string>> = { hidden: '私有', contest: '仅比赛', public: '公开' }
+
+const VISIBILITY_HINTS: Readonly<Record<Visibility, string>> = {
+  hidden: '私有的题目选手看不到，全站的题目公开后才能加入团队比赛。',
+  contest: '仅比赛的题目不出现在题库中，只能在比赛里看到，也不能加入团队比赛。',
+  public: '公开的题目会立即出现在题库中。',
+}
+
 /** Where the id that was filled in comes from, and what to watch out for. */
 function IdHint({ place, plan, onUse }: { readonly place: string; readonly plan: NextIds; readonly onUse: (id: string) => void }): ReactElement {
   const item = plan.items[0]!
@@ -80,7 +91,7 @@ export function PublishForm(props: {
   // The id typed by the user; `null` follows the numbering.
   const [pid, setPid] = useState<string | null>(null)
   const [plan, setPlan] = useState<NextIds | null>(null)
-  const [hidden, setHidden] = useState(true)
+  const [visibility, setVisibility] = useState<Visibility>('hidden')
   const [previewed, setPreviewed] = useState(false)
   const profile = profiles.find((entry) => entry.id === profileId)
   const signedIn = profile !== undefined && props.state.credentials[profile.id]?.configured === true
@@ -113,7 +124,7 @@ export function PublishForm(props: {
   const id = (pid ?? (suggested?.problem === undefined ? suggested?.id : undefined) ?? '').trim()
   const typed = pid?.trim() ?? ''
   const action = (dryRun: boolean): WorkbenchAction => ({
-    kind: 'publish', dir: problem.path, profileId: profile.id, ...(team === undefined ? {} : { team }), pid: numbered ? '' : id, hidden, dryRun,
+    kind: 'publish', dir: problem.path, profileId: profile.id, ...(team === undefined ? {} : { team }), pid: numbered ? '' : id, hidden: visibility === 'hidden', ...(visibility === 'contest' && profile.kind === 'hoj' ? { contestOnly: true } : {}), dryRun,
   })
 
   const moveTo = (id: string, next: TeamRef | undefined): void => {
@@ -170,13 +181,20 @@ export function PublishForm(props: {
             placeholder={numbered ? '只在核对时填写' : plan === null ? '正在编排' : ''}
           />
         </label>
-        {profile.kind === 'domjudge' ? null : (
+        {profile.kind === 'domjudge' ? null : profile.kind === 'hoj' ? (
+          <label className="aho-field is-short">
+            <span>谁能看到</span>
+            <select className="aho-select" value={visibility} disabled={disabled} onChange={(event) => { setVisibility(event.target.value as Visibility); setPreviewed(false) }}>
+              {Object.entries(VISIBILITY).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        ) : (
           <label className="aho-check">
             <input
               type="checkbox"
-              checked={hidden}
+              checked={visibility === 'hidden'}
               disabled={disabled}
-              onChange={(event) => { setHidden(event.target.checked); setPreviewed(false) }}
+              onChange={(event) => { setVisibility(event.target.checked ? 'hidden' : 'public'); setPreviewed(false) }}
             />
             <span>对选手隐藏</span>
           </label>
@@ -204,6 +222,7 @@ export function PublishForm(props: {
       {plan === null || pid !== null ? null : <IdHint place={placeName(profile, team)} plan={plan} onUse={(next) => { setPid(next); setPreviewed(false) }} />}
       <p className="aho-hint">
         {configured ? '先预演核对标题与编号，再确认发布。预演不会发送任何内容。' : '此连接还没有登录：可以先预演，在下面登录后再发布。'}
+        {profile.kind === 'hoj' ? VISIBILITY_HINTS[visibility] : ''}
         {profile.kind === 'domjudge' ? '题目会进入题库，加入比赛之前参赛队看不到。' : numbered ? '新题目的编号由 UOJ 分配。' : ''}
         {team === undefined ? (hasTeams(profile.kind) ? `要放进${profile.kind === 'hydro' ? '其他域' : '团队'}，先读取${teamWord(profile.kind)}再选择。` : '')
           : profile.kind === 'hydro' ? `题目建在域「${team.name}」中，谁能看到由这个域的权限决定。` : `只有「${team.name}」的成员能看到，HOJ 会在题目编号前面加上团队简称。`}

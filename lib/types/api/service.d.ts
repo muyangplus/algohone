@@ -295,8 +295,12 @@ export declare class WorkbenchService {
     private ojLanguages;
     private ojLanguagesSave;
     private requireMappedProfile;
-    /** Change the languages of a connection, unless it was changed to another server or deleted meanwhile. */
+    /** Change which difficulties of a HOJ the local ones stand for. */
+    private ojLevelsSave;
+    /** Change the languages of a connection. */
     private changeLanguages;
+    /** Change a connection, unless it was changed to another server or deleted meanwhile. */
+    private changeProfile;
     /** Probe one OJ profile with an unauthenticated GET; only the HTTP status is reported. */
     private ojTest;
     /** Sign in with the stored credential and report the account; nothing on the OJ changes. */

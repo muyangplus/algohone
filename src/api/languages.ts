@@ -19,11 +19,11 @@ const NAMES: Readonly<Record<ContestLanguage, RegExp>> = {
   python: /^(?:python|pypy)(?!\s*2)/i,
 }
 
-/** What a map starts as: languages with the same name, for C and C++ those compiled like the local ones where the OJ tells. */
+/** What a map starts as: languages with the same name, for C and C++ those compiled like the local ones where the OJ tells. On HOJ every version, as without a map. */
 export function suggestLanguages(kind: OjKind, online: readonly OjLanguage[]): LanguageChoice {
   const ids = Object.fromEntries(LOCAL_LANGUAGES.map((key) => {
     const named = online.filter(({ name }) => NAMES[key].test(name.trim()))
-    const optimized = key === 'cpp' || key === 'c' ? named.filter(({ name, command }) => /\bO2\b/i.test(`${name} ${command}`)) : []
+    const optimized = kind !== 'hoj' && (key === 'cpp' || key === 'c') ? named.filter(({ name, command }) => /\bO2\b/i.test(`${name} ${command}`)) : []
     const usual = key === 'cpp' ? optimized.filter(({ name, command }) => /c\+\+\s*14/i.test(`${name} ${command}`)) : []
     return [key, [usual, optimized, named].find((found) => found.length > 0)?.map(({ id }) => id) ?? []]
   })) as Record<ContestLanguage, string[]>

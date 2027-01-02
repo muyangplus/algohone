@@ -9,7 +9,7 @@
 | `title` | 题名 | 题目目录的名称 |
 | `pid` | 题目编号，也是发布和更新时使用的编号 | Hydro 自动编号，HOJ 使用 `P1001` |
 | `tags` | 知识点，用于[按条件选题](contests.md#按条件选题)，也会写进题目包 | 没有标签 |
-| `difficulty` | 难度，1 到 10 的整数，用于选题，也会写进 Hydro 与 HOJ 题目包 | 不参与按难度选题 |
+| `difficulty` | 难度，1 到 10 的整数，用于选题，也会写进 Hydro 与 HOJ 题目包。HOJ 只有几档难度，对应关系见[难度档位](panel.md#难度档位) | 不参与按难度选题 |
 | `hidden` | Hydro 题目包导入后是否隐藏 | `false` |
 | `auth` | HOJ 题目的可见性：`1` 公开，`2` 私有，`3` 比赛中 | `1` |
 | `examplesLimit` | HOJ 等题目包的题面中，取自 `sample/` 的样例组数 | `2` |
@@ -25,7 +25,8 @@
 | `stackLimit` | 栈空间，写法与 `memory` 相同 | HOJ 与内存限制相同，其他由 OJ 决定 |
 | `io` | `{"type": "file", "input": "a.in", "output": "a.out"}` 表示文件读写 | 标准输入输出 |
 | `compile.cpp` | C++ 解法的编译选项，例如 `-O2 -std=c++20 -static`，见[下文](#编译选项) | `-O2 -std=c++14 -static` |
-| `languages` | HOJ 上允许提交的语言，使用 HOJ 中的名称。连接设置了[语言映射](panel.md#语言映射)时，`C++`、`Java` 等本地语言的名称换成映射中的语言 | `["C++"]`，再加上与 `compile.cpp` 对应的 C++ 版本，以及标程使用的 C、Java 或 Python |
+| `languages` | HOJ 上允许提交的语言，使用 HOJ 中的名称，其中 `C++` 与 `C` 指这种语言的全部版本。连接设置了[语言映射](panel.md#语言映射)时，`C++`、`Java` 等本地语言的名称换成映射中的语言 | `["C++"]`，以及标程使用的 C、Java 或 Python |
+| `codeTemplates` | HOJ 提交框中预先填好的代码，例如 `[{"language": "C++ 17 With O2", "code": "int main() {}"}]`。语言要在允许提交的语言中，内容不能为空 | 不创建代码模板 |
 
 无法识别的时限、倍数、编译选项与内存写法会报错，不会改用默认值。Hydro 的文件读写只支持主名相同的 `.in` 与 `.out`。
 

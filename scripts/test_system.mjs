@@ -1839,7 +1839,7 @@ test('对外接口：本地难以撤销的操作先预演，确认码不能换�
   }
   // 剩下的要有版本仓库或连接，版本的在下面测试。
   const rest = Object.keys(ACTIONS).filter((kind) => ACTIONS[kind].confirm === true && !(kind in requests))
-  assert.deepEqual(rest.filter((kind) => !kind.startsWith('git-')), ['oj-languages-save'])
+  assert.deepEqual(rest.filter((kind) => !kind.startsWith('git-')), ['oj-languages-save', 'oj-levels-save'])
   assert.deepEqual(snapshot(), before, '预演不能改动任何内容')
 
   // 字段的类型不对是请求有误，不是执行失败。

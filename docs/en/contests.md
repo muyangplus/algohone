@@ -84,14 +84,14 @@ python <skill-dir>/hydro-bridge/publish_contest.py \
 - If any problem cannot be found on the judge, the contest is not created.
 - Rule: see the table below. In the panel, the rule of the contest's [template preset](presets.md#template-presets) is selected by default.
 - Description: the panel fills in the preset's contest description (比赛说明), and the dry run shows the full text. In the script, use `--content`.
-- Start time: Hydro uses the time zone set in the account, and the other judges use the time zone of the computer running the script.
+- Start time: Hydro uses the time zone set in the account, and the other judges use the time zone of the computer running the script. The description filled in by the panel names the time zone after each time.
 - HOJ makes problems added to a contest visible only in contests, so problems that were public can no longer be opened from the problem set. To make them public after the contest, change them in the admin site.
 - If adding problems fails halfway, the contest already created stays on the judge and the error message contains its ID. Add the missing problems on the website instead of retrying.
 
 | Judge | Rules | After creation |
 |---|---|---|
 | Hydro | `oi`, `ioi`, `acm`, and others | Appears in the contest list |
-| HOJ | `oi`, `acm` | Hidden from contestants. Make it visible in the admin site after checking it |
+| HOJ | `oi`, `acm` | Hidden from contestants. Make it visible in the admin site after checking it, or [choose to show it at once](#hoj-contest-options) |
 | DOMjudge | `acm` | Teams see the contest from one hour before the start, and the problems from the start. It is open to all teams, with no scoreboard freeze |
 | QDUOJ | `oi`, `acm`, the same as the rule of the problems | Hidden from contestants. Make it visible in the admin site after checking it. Problems are copied into the contest, and later updates do not change the copies |
 | UOJ Community Edition | `oi`, `ioi` | Appears in the contest list, unrated. Contestants must register, and you start the final tests in the contest's admin page after it ends |
@@ -100,13 +100,24 @@ python <skill-dir>/hydro-bridge/publish_contest.py \
 - UOJ sorts problems by ID. For another order, publish the problems in contest order. Titles are limited to 50 characters.
 - The description is only written to Hydro, HOJ, and QDUOJ.
 
+### HOJ contest options
+
+Open More settings (更多设置) in the panel, or add the options to the script. All are off by default:
+
+| Option | Script | Effect |
+|---|---|---|
+| Visible after creation (创建后立即可见) | `--visible` | Contestants see the contest in the list at once. Otherwise, make it visible on the HOJ website |
+| Public scoreboard (赛外榜单) | `--open-rank` | People who did not take part can see the scoreboard |
+| Late submissions (赛后补题) | `--late-submit` | Submissions in the contest stay open after it ends |
+
 ### HOJ team contests
 
 Choose a team under Place in (放在), or use `--gid` in the script, and only members of that team can take part. This requires a team administrator, see [Publish to a team](publishing.md#publish-to-a-team).
 
-- Problems are looked up in the team and among the public problems of the whole site. You can leave out the team's short name in the IDs.
+- Problems are looked up in the team and among the public problems of the whole site. You can leave out the team's short name in the IDs. If you enter no IDs in the panel, it uses the ones in this team, or else the ones published to the whole site.
+- A problem of the whole site that is private or only visible in contests cannot be added. Make it public first, or publish it to the team.
 - Public problems stay public after being added to a team contest. Problems in the team become visible only in contests.
-- The contest is hidden from members at first. After checking it, make it visible in the team's management page on the HOJ website.
+- By default, the contest is hidden from members at first. After checking it, make it visible in the team's management page on the HOJ website.
 
 ### Contests in another Hydro domain
 

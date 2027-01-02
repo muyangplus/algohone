@@ -192,7 +192,19 @@ export interface OjProfile {
     readonly idRule?: string;
     /** Languages of the OJ and which local ones they stand for; see `languages.ts`. Left out, new problems allow what the OJ or the package decides. */
     readonly languages?: OjLanguages;
+    /** HOJ only: which difficulty of the site the local ones stand for; see {@link DEFAULT_OJ_LEVELS}. */
+    readonly levels?: readonly OjLevel[];
 }
+/** One difficulty of an OJ. Local ones up to `upTo`, and above the entry before it, become `level`. */
+export interface OjLevel {
+    readonly upTo: number;
+    /** The number the OJ stores. */
+    readonly level: number;
+    /** What the OJ shows for it, only for the reader of the panel. */
+    readonly name: string;
+}
+/** The difficulties of HOJ as released. `generator/build_hoj_package.py` has the same list. */
+export declare const DEFAULT_OJ_LEVELS: readonly OjLevel[];
 /** A language contestants can choose on an OJ. */
 export interface OjLanguage {
     /** What the OJ calls it in problem settings, such as `cc.cc14o2` on Hydro and `C++ With O2` on HOJ. */
@@ -1807,6 +1819,12 @@ export type WorkbenchAction =
     readonly id: string;
     readonly choice: LanguageChoice | null;
 }
+/** Change which difficulties of a HOJ the local ones stand for; `null` goes back to {@link DEFAULT_OJ_LEVELS}. */
+ | {
+    readonly kind: 'oj-levels-save';
+    readonly id: string;
+    readonly levels: readonly OjLevel[] | null;
+}
 /** Sign in with the stored credential, without changing anything on the OJ. */
  | {
     readonly kind: 'oj-login';
@@ -1866,6 +1884,8 @@ export type WorkbenchAction =
     readonly pid?: string;
     /** Create the problem hidden/private; anything but `false` counts as true. */
     readonly hidden?: boolean;
+    /** HOJ only: show the problem in contests and nowhere else. Takes the place of `hidden`. */
+    readonly contestOnly?: boolean;
     /** Only show the plan; anything but `false` counts as true. */
     readonly dryRun?: boolean;
 }
@@ -1963,6 +1983,10 @@ export type WorkbenchAction =
     readonly pids?: readonly string[];
     /** Hydro only: open the contest to these user groups of the domain; empty for everyone there. */
     readonly groups?: readonly string[];
+    /** HOJ only, all off by default: show the contest at once, open its ranking to everyone, and accept submissions after the end. */
+    readonly visible?: boolean;
+    readonly openRank?: boolean;
+    readonly lateSubmit?: boolean;
     /** Only `false` contacts the OJ. */
     readonly dryRun?: boolean;
 } | {

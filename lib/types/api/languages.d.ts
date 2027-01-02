@@ -1,7 +1,7 @@
 import type { ContestLanguage, LanguageChoice, OjKind, OjLanguage } from './contract.js';
 /** Local languages in the order they are shown. */
 export declare const LOCAL_LANGUAGES: readonly ContestLanguage[];
-/** What a map starts as: languages with the same name, for C and C++ those compiled like the local ones where the OJ tells. */
+/** What a map starts as: languages with the same name, for C and C++ those compiled like the local ones where the OJ tells. On HOJ every version, as without a map. */
 export declare function suggestLanguages(kind: OjKind, online: readonly OjLanguage[]): LanguageChoice;
 /** A choice in a uniform shape, or what is wrong with it. */
 export declare function readChoice(value: unknown): LanguageChoice | string;

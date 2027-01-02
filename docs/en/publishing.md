@@ -73,12 +73,13 @@ Local judging uses [`timeFactors` and `compile.cpp`](spec.md#limits-and-io) in `
 | Judge | Time limit per language | C++ standard and optimization level |
 |---|---|---|
 | Hydro | Written to the package | Chosen by the contestant when submitting |
-| HOJ | Always 2 times the time and memory for languages other than C and C++, cannot be changed | For C++14, 17, or 20 with `-O0` or `-O2`, the matching language is added to the allowed languages |
+| HOJ | Always 2 times the time and memory for languages other than C and C++, cannot be changed | C++14, 17, and 20 are allowed, each without optimization and with `-O2`. Chosen by the contestant |
 | AlgoGauge | Only C and C++, so there is no difference | Written to the package |
 | HUSTOJ, DOMjudge | Decided by the server settings | Decided by the server settings |
 | QDUOJ, Luogu, UOJ, DMOJ | Decided by the judge | Chosen by the judge or the contestant |
 
-By default, HOJ only allows the language named `C++`, which is C++14 without optimization. If you need `-O2`, write `["C++ With O2"]` in `languages`, or set a [language mapping](panel.md#language-mapping) for the connection in the panel.
+By default, every C++ version is allowed on HOJ. The language named `C++` there is C++14 without optimization. To allow only some versions, name them in `languages`, for example `["C++ With O2", "C++ 17 With O2"]`,
+or set a [language mapping](panel.md#language-mapping) for the connection in the panel. Problems published by 0.11.2 or earlier may allow only `C++`. Updates keep what is set on the website, so add the others there.
 
 When exporting to LemonLime, the compiler configuration is chosen from `compile.cpp`, for example "C++20 O2". LemonLime must have a configuration with the same name in its compiler settings.
 
@@ -133,7 +134,7 @@ python <skill-dir>/hoj-bridge/publish_problem.py --problem-dir apple --direct --
 ```
 
 - HOJ puts the team's short name in front of the ID. With the short name `CLASS1`, `T1` appears as `CLASS1T1` on the website. You can use either form when you compare, update, or create a contest later.
-- If you tick the option to hide the problem, ordinary team members cannot see it either.
+- If you choose Private (私有) under Who can see it (谁能看到), ordinary team members cannot see the problem either.
 - The same problem can be published both to the whole site and to a team. The workbench records them separately.
 - Updating a team problem created by someone else requires the team's owner or an HOJ administrator.
 - For team contests, see [Contests](contests.md#hoj-team-contests).
@@ -269,6 +270,8 @@ python <skill-dir>/hydro-bridge/update_problem.py --problem-dir apple \
 - The confirmation code stands for the differences you saw. If the online or local content changes afterwards, the update stops and you need to compare again.
 - The ID, visibility, submissions, and content set only on the website, such as allowed languages and statements in other languages, stay the same.
 - Settings missing locally, such as tags or difficulty, are not compared and not cleared.
+- Empty code templates on HOJ are listed as a difference and removed by the update. Templates with content are kept. Problems published by 0.11.2 or earlier have an empty C++ template, and saving them on HOJ's edit page fails because the template cannot be empty.
+  If you do not want to update, turn off the C++ code template on the edit page before saving.
 - Extra test data online is kept on Hydro by default, and you can tick a box to delete it (`--delete-extra` in the script). The other judges replace the whole data set, so it is always deleted.
 - Before updating, the online content to be changed is backed up to `~/.algohone/backups`, which is never cleaned automatically. UOJ offers no data download, so its backups contain no test data.
 - If a DOMjudge problem is already in a contest, an update affects the contest immediately. QDUOJ contests use a copy of the problem, which an update does not change. The comparison warns about both.
