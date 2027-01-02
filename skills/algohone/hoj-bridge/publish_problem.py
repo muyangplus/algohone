@@ -35,10 +35,10 @@ import sys
 import tempfile
 import zipfile
 
-from remote_problem import oj_languages  # 同时把 generator/ 加入模块路径
+from remote_problem import VISIBILITY, add_difficulty_argument, oj_languages  # 同时把 generator/ 加入模块路径
 from team import add_team_argument, print_teams
 import spec_support
-from build_hoj_package import cpp_language
+from build_hoj_package import VERSIONS, cpp_language
 from solutions import main_std
 from spec_support import run_captured
 
@@ -71,17 +71,17 @@ def verify(oj, args, pid):
     from team import open_place
     print("[step 5/5] 核对线上内容")
     with tempfile.TemporaryDirectory(prefix="hoj-check-") as tmp:
-        problem_diff.verify_after(lambda: examine(oj, args.problem_dir, pid, os.path.join(tmp, "remote"), args.gid),
+        problem_diff.verify_after(lambda: examine(oj, args.problem_dir, pid, os.path.join(tmp, "remote"), args.gid, args.difficulty),
                                   f"已发布: {open_place(oj, args.gid).url(str(pid).upper())}")
 
 
 def direct_publish(oj, problem_dir, args):
-    from remote_problem import language_ids, load_local, tag_entries, upload_cases
+    from remote_problem import data_size_note, language_ids, load_local, tag_entries, upload_cases
     from team import open_place
 
     pdir = os.path.normpath(problem_dir)
     # 用外部指定 ID（例如整卷批量上传时统一编号）覆盖 spec 里的 pid
-    spec, payload, ordered = load_local(pdir, args.problem_id)
+    spec, payload, ordered = load_local(pdir, args.problem_id, args.difficulty)
     if args.languages:
         own = spec.get("languages")
         std, options = main_std(pdir), spec_support.resolve_compile(spec)
@@ -92,17 +92,20 @@ def direct_publish(oj, problem_dir, args):
             print("[warn] " + note)
         if own:
             print("[note] 题目在 spec.json 的 languages 中写明了 %s，不使用连接中「允许提交」的选择" % "、".join(own))
-    if args.hidden:
-        payload["problem"]["auth"] = 2  # 1 公开 / 2 私有 / 3 比赛
+    if args.hidden or args.contest_only:
+        payload["problem"]["auth"] = 2 if args.hidden else 3  # 1 公开 / 2 私有 / 3 仅比赛
     if args.dry_run:
         print("[dry-run] 将直接创建题目（admin API）")
+        large = data_size_note(pdir)
+        if large:
+            print("[warn] " + large)
         print("[plan] 允许提交: %s" % "、".join(payload["languages"]))
         print(json.dumps({"problemId": payload["problem"]["problemId"],
                           "title": payload["problem"]["title"],
                           "type": "OI" if payload["problem"]["type"] == 1 else "ACM",
                           "judgeMode": payload["judgeMode"],
                           "judgeCaseMode": payload["problem"]["judgeCaseMode"],
-                          "visibility": {1: "公开", 2: "私有", 3: "仅比赛"}.get(payload["problem"]["auth"]),
+                          "visibility": VISIBILITY.get(payload["problem"]["auth"]),
                           "samples": len(ordered)}, ensure_ascii=False, indent=2))
         if args.gid is not None:
             print(f"[note] 将放入团队 {args.gid}，HOJ 会在题目 ID 前面加上团队简称")
@@ -122,7 +125,9 @@ def direct_publish(oj, problem_dir, args):
 
         print("[step 4/5] 创建题目")
         known = language_ids(oj)
-        names = payload.get("languages") or ["C++"]
+        # C++ 与 C 的各个版本，旧的 HOJ 不一定都有
+        optional = {name for versions in VERSIONS.values() for name in versions[1:]} if args.languages is None else set()
+        names = [name for name in payload["languages"] if name in known or name not in optional]
         unknown = [name for name in names if name not in known]
         if unknown:
             sys.exit("[error] HOJ 没有这些语言，未创建题目: %s。可用: %s%s" % (
@@ -137,9 +142,9 @@ def direct_publish(oj, problem_dir, args):
             problem["author"] = me.get("username") or args.user
         code_templates = []
         for template in payload.get("codeTemplates") or []:
-            lid = template.get("lid") or (known.get(template.get("language")) or {}).get("id")
-            if lid:
-                code_templates.append({"lid": lid, "code": template.get("code", ""), "status": template.get("status", True)})
+            if template["language"] not in names:
+                sys.exit("[error] 代码模板的语言 %s 不在允许提交的语言中，未创建题目。可以写: %s" % (template["language"], "、".join(names)))
+            code_templates.append({"lid": known[template["language"]].get("id"), "code": template["code"], "status": True})
         place.add_problem({
             "problem": problem,
             "samples": samples,
@@ -189,6 +194,8 @@ def main():
     add_team_argument(ap)
     ap.add_argument("--list-teams", action="store_true", help="列出当前账号可以管理的团队，不发布")
     ap.add_argument("--hidden", action="store_true", help="创建为私有题目（仅 --direct）")
+    ap.add_argument("--contest-only", action="store_true", help="创建为「仅比赛」题目，只能在比赛中看到（仅 --direct）")
+    add_difficulty_argument(ap)
     oj_languages.add_argument(ap)
     ap.add_argument("--check-login", action="store_true", help="只确认能否登录，不发布")
     ap.add_argument("--print-login", action="store_true", help="与 --check-login 一起使用，输出登录状态，供面板保存；不要在共享的终端中使用")
@@ -201,8 +208,10 @@ def main():
         sys.exit("需要 --zip / --hydro-zip / --problem-dir 之一")
     if args.gid is not None and not (args.problem_dir and args.direct):
         sys.exit("--gid 需要与 --problem-dir --direct 一起使用")
-    if args.hidden and not (args.problem_dir and args.direct):
-        sys.exit("--hidden 需要与 --problem-dir --direct 一起使用")
+    if args.hidden and args.contest_only:
+        sys.exit("--hidden 与 --contest-only 不能同时使用")
+    if (args.hidden or args.contest_only) and not (args.problem_dir and args.direct):
+        sys.exit("--hidden 与 --contest-only 需要与 --problem-dir --direct 一起使用")
     if args.languages and not (args.problem_dir and args.direct):
         sys.exit("--languages 需要与 --problem-dir --direct 一起使用")
 

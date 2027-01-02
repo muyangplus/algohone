@@ -36,7 +36,7 @@ export function LanguageMap({ profile, configured, disabled, run }: {
         </div>
         <p className="aho-hint">
           设置本地语言对应 {label} 上的哪些语言，例如 C++ 对应开启 O2 的版本。
-          没有设置时，{profile.kind === 'hoj' ? '新题目只允许提交 C++ 与标程使用的语言。' : '新题目可以用任何语言提交。'}
+          没有设置时，{profile.kind === 'hoj' ? '新题目允许提交全部 C++ 版本与标程使用的语言。' : '新题目可以用任何语言提交。'}
         </p>
       </section>
     )

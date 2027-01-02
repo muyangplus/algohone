@@ -35,6 +35,7 @@ import type {
   OjKind,
   OjLanguage,
   OjLanguages,
+  OjLevel,
   OjProfile,
   OjTeam,
   PanelHost,
@@ -74,7 +75,8 @@ import { COMMAND_TIMEOUT_MS, runCommand, type RunOptions } from './command.js'
 import { openDirectory } from './desktop.js'
 import { HARNESS_ID, HARNESS_LABEL, HarnessPlugin } from './harness.js'
 import { AGENT_IDS, EnvironmentError, EnvironmentManager, agentLabel, defaultHomeDir } from './environments.js'
-import { publicationsOf, recordPublication, verifiedState } from './flow.js'
+import { publicationsOf, publishedFiles, publishedPlaces, recordPublication, verifiedState } from './flow.js'
+import type { PublishedFiles } from './flow.js'
 import { GitError, ProblemHistory } from './git.js'
 import { environmentProxy } from './lines.js'
 import { ModelError, pause } from './model-client.js'
@@ -242,6 +244,8 @@ const RULE_NAMES: Readonly<Record<ContestRule, string>> = { oi: 'OI', ioi: 'IOI'
 
 /** Limit of one OJ reachability probe, in milliseconds. The script gives up on each address earlier. */
 const OJ_TEST_TIMEOUT_MS = 30_000
+/** A large site takes longer to list its problems. */
+const LIST_IDS_TIMEOUT_MS = 120_000
 
 /** How long a login that worked is used without checking it again, when an expired one can be renewed. */
 const LOGIN_TRUST_MS = 10 * 60_000
@@ -641,7 +645,7 @@ export class WorkbenchService {
         path,
         badges,
         stages: problemStages(path, badges, dataFiles),
-        publications: publicationsOf(path, dataFiles),
+        publications: await publicationsOf(path, dataFiles),
         verified: await verifiedState(path, dataFiles),
       }
     }
@@ -957,6 +961,7 @@ export class WorkbenchService {
       case 'oj-test': return this.ojTest(action)
       case 'oj-languages': return this.ojLanguages(action)
       case 'oj-languages-save': return this.ojLanguagesSave(action)
+      case 'oj-levels-save': return this.ojLevelsSave(action)
       case 'oj-login': return this.ojLogin(action)
       case 'oj-sign-in': return this.ojSignIn(action)
       case 'oj-exposed-clear': return this.clearExposed()
@@ -1818,9 +1823,9 @@ export class WorkbenchService {
     const profiles = [...oj.profiles]
     const index = profiles.findIndex((entry) => entry.id === given.id)
     const before = profiles[index]
-    // The languages have their own actions, and belong to one server.
-    const languages = before?.kind === given.kind && before.base === given.base ? before.languages : undefined
-    const profile: OjProfile = { ...given, ...(languages === undefined ? {} : { languages }) }
+    // The languages and difficulties have their own actions, and belong to one server.
+    const { languages, levels } = before?.kind === given.kind && before.base === given.base ? before : {}
+    const profile: OjProfile = { ...given, ...(languages === undefined ? {} : { languages }), ...(levels === undefined ? {} : { levels }) }
     // A cookie or token belongs to one account on one server.
     if (before !== undefined && tokenName(before) !== tokenName(profile)) await this.forgetLogin(before)
     if (index >= 0) profiles[index] = profile
@@ -1897,18 +1902,31 @@ export class WorkbenchService {
     return profile
   }
 
-  /** Change the languages of a connection, unless it was changed to another server or deleted meanwhile. */
-  private async changeLanguages({ id, kind, base }: OjProfile, change: (before: OjLanguages | undefined) => OjLanguages | undefined): Promise<void> {
+  /** Change which difficulties of a HOJ the local ones stand for. */
+  private async ojLevelsSave(action: Extract<WorkbenchAction, { kind: 'oj-levels-save' }>): Promise<ActionOutcome> {
+    const profile = await this.requireOjProfile(action.id)
+    if (profile.kind !== 'hoj') throw new BadRequestError(`${OJ_LABELS[profile.kind]} 不需要设置难度档位`)
+    const levels = action.levels === null ? undefined : readLevels(action.levels)
+    if (typeof levels === 'string') throw new BadRequestError(levels)
+    await this.changeProfile(profile, ({ levels: _, ...rest }) => (levels === undefined ? rest : { ...rest, levels }))
+    return { ok: true, message: `${levels === undefined ? '已恢复默认的' : '已保存'}难度档位：${profile.name || profile.id}`, state: await this.state() }
+  }
+
+  /** Change the languages of a connection. */
+  private async changeLanguages(profile: OjProfile, change: (before: OjLanguages | undefined) => OjLanguages | undefined): Promise<void> {
+    await this.changeProfile(profile, ({ languages: before, ...rest }) => {
+      const languages = change(before)
+      return languages === undefined ? rest : { ...rest, languages }
+    })
+  }
+
+  /** Change a connection, unless it was changed to another server or deleted meanwhile. */
+  private async changeProfile({ id, kind, base }: OjProfile, change: (before: OjProfile) => OjProfile): Promise<void> {
     await configTurn(async () => {
       const oj = await this.readOjConfig()
       if (!oj.profiles.some((entry) => entry.id === id && entry.kind === kind && entry.base === base)) throw new BadRequestError('连接在读取期间被修改，请重试')
       await this.writeOjConfig({
-        ...oj, profiles: oj.profiles.map((entry) => {
-          if (entry.id !== id) return entry
-          const { languages: before, ...rest } = entry
-          const languages = change(before)
-          return languages === undefined ? rest : { ...rest, languages }
-        }),
+        ...oj, profiles: oj.profiles.map((entry) => (entry.id === id ? change(entry) : entry)),
       })
     })
   }
@@ -2066,7 +2084,9 @@ export class WorkbenchService {
   private async publish(action: Extract<WorkbenchAction, { kind: 'publish' }>): Promise<ActionOutcome> {
     const { dir, profile, team, args } = await this.publishTarget(action, '发布到算衡需要先选择场次')
     if (profile.kind === 'hoj') args.push('--direct')
-    if (action.hidden !== false) args.push('--hidden')
+    if (action.contestOnly === true && profile.kind !== 'hoj') throw new BadRequestError('只有 HOJ 可以把题目设为「仅比赛」')
+    if (action.contestOnly === true) args.push('--contest-only')
+    else if (action.hidden !== false) args.push('--hidden')
     args.push(...languageArgs(profile))
     const basic = isBasicOj(profile.kind)
 
@@ -2086,12 +2106,12 @@ export class WorkbenchService {
     return this.startJob({ problem: this.toRootRelative(dir), steps: basic ? 5 : 6, message: '检查题目' }, placeName(profile, team), async (job) => {
       const checked = await this.check({ kind: 'check', dir })
       if (!checked.ok) return { ...job, status: 'failed', message: checked.message, ...(checked.command === undefined ? {} : { command: checked.command }) }
-      const startedAt = Date.now()
+      const version = await versionOf(dir)
       const result = await this.runPublishJob(job, 'publish_problem.py', profile, args, secret)
       if (result.status !== 'ok') return result
       // Some OJs choose the id themselves, so the script reports it.
       const [published, shown] = result.command === undefined ? [undefined, undefined] : takeReport<{ readonly pid: string }>(result.command, 'published')
-      await this.remember(dir, profile, published?.pid ?? action.pid, startedAt, team)
+      await this.remember(dir, profile, published?.pid ?? action.pid, version, team)
       return shown === undefined ? result : { ...result, command: shown }
     }, ({ step }) => {
       // With an id the script stops when the problem is already there. An OJ that numbers problems itself would get a second one.
@@ -2101,11 +2121,11 @@ export class WorkbenchService {
   }
 
   /** Keep where a problem was published, so that the panel can tell what is left to do. */
-  private async remember(dir: string, profile: OjProfile, pid: unknown, at: number, team?: TeamRef): Promise<void> {
+  private async remember(dir: string, profile: OjProfile, pid: unknown, version: PublishedVersion, team?: TeamRef): Promise<void> {
     const given = typeof pid === 'string' ? pid.trim() : ''
     const spec = given === '' ? await readJsonFile(join(dir, 'spec.json')) : undefined
     const own = isRecord(spec) && (typeof spec.pid === 'string' || typeof spec.pid === 'number') ? String(spec.pid).trim() : ''
-    await recordPublication(dir, profile.id, { pid: given || own, base: profile.base, at, ...(team === undefined ? {} : { team }) })
+    await recordPublication(dir, profile.id, { pid: given || own, base: profile.base, ...version, ...(team === undefined ? {} : { team }) })
     this.onlineIds.clear()
   }
 
@@ -2121,7 +2141,7 @@ export class WorkbenchService {
     const pid = typeof action.pid === 'string' ? action.pid.trim() : ''
     const team = requireTeam(action.team, profile)
     if (pid !== '' && !problemIdOf(team).test(pid)) throw new BadRequestError(`题目编号无效: ${pid}`)
-    return { dir, profile, team, args: ['--problem-dir', dir, ...(pid === '' ? [] : [profile.kind === 'hydro' ? '--pid' : '--problem-id', pid]), ...teamArgs(team)] }
+    return { dir, profile, team, args: ['--problem-dir', dir, ...(pid === '' ? [] : [profile.kind === 'hydro' ? '--pid' : '--problem-id', pid]), ...teamArgs(team), ...levelArgs(profile)] }
   }
 
   private async ojNextIds(action: Extract<WorkbenchAction, { kind: 'oj-next-ids' }>): Promise<ActionOutcome> {
@@ -2170,7 +2190,7 @@ export class WorkbenchService {
     } catch {
       return { ids: [], checked: false }
     }
-    const command = await this.runPublisher(profile, teamArgs(team), secret, { timeoutMs: OJ_TEST_TIMEOUT_MS }, 'list_ids.py')
+    const command = await this.runPublisher(profile, teamArgs(team), secret, { timeoutMs: LIST_IDS_TIMEOUT_MS }, 'list_ids.py')
     const [ids] = takeReport<readonly string[]>(command, 'ids')
     if (ids === undefined) return { ids: [], checked: false, failure: resultLine(command, '读取超时') }
     this.onlineIds.set(name, { at: Date.now(), ids })
@@ -2184,11 +2204,11 @@ export class WorkbenchService {
     const secret = await this.requireSecret(profile)
     const checked = await this.check({ kind: 'check', dir })
     if (!checked.ok) return checked
-    const startedAt = Date.now()
+    const version = await versionOf(dir)
     const command = await this.runPublisher(profile, args, secret, { timeoutMs: PUBLISH_TIMEOUT_MS }, 'update_problem.py')
     const [comparison, shown] = takeReport<OjComparison>(command, 'compare')
     // Also covers problems published from the command line.
-    if (comparison !== undefined) await this.remember(dir, profile, comparison.pid, comparison.same ? startedAt : 0, team)
+    if (comparison !== undefined) await this.remember(dir, profile, comparison.pid, comparison.same ? version : { at: 0 }, team)
     return { ok: command.ok, message: resultLine(command, '核对失败'), command: shown, ...(comparison === undefined ? {} : { comparison }) }
   }
 
@@ -2206,12 +2226,12 @@ export class WorkbenchService {
     return this.startJob({ problem: this.toRootRelative(dir), update: true, steps: 6, message: '检查题目' }, placeName(profile, team), async (job) => {
       const checked = await this.check({ kind: 'check', dir })
       if (!checked.ok) return { ...job, status: 'failed', message: checked.message, ...(checked.command === undefined ? {} : { command: checked.command }) }
-      const startedAt = Date.now()
+      const version = await versionOf(dir)
       const result = await this.runPublishJob(job, 'update_problem.py', profile, args, secret)
       if (result.status === 'ok') {
         // The comparison before this update noted the id on the OJ.
-        const known = publicationsOf(dir, []).find((entry) => isPublishedAt(entry, profile, team))?.pid
-        await this.remember(dir, profile, action.pid?.trim() || known, startedAt, team)
+        const known = publishedPlaces(dir).find((entry) => isPublishedAt(entry, profile, team))?.pid
+        await this.remember(dir, profile, action.pid?.trim() || known, version, team)
       }
       return result
     }, () => action)
@@ -2276,10 +2296,10 @@ export class WorkbenchService {
     return this.startJob({ ...subject, steps: 5, message: '检查题目' }, placeName(profile), async (job) => {
       const failed = await checkAll()
       if (failed !== undefined) return { ...job, status: 'failed', message: failed.message, ...(failed.command === undefined ? {} : { command: failed.command }) }
-      const startedAt = Date.now()
+      const versions = new Map(await Promise.all(dirs.map(async (dir) => [dir, await versionOf(dir)] as const)))
       const result = await this.runPublishJob(job, 'publish_problem.py', profile, args, secret)
       // AlgoGauge names a problem after its directory unless told otherwise.
-      if (result.status === 'ok') await Promise.all(dirs.map((dir) => this.remember(dir, profile, ident || basename(dir), startedAt)))
+      if (result.status === 'ok') await Promise.all(dirs.map((dir) => this.remember(dir, profile, ident || basename(dir), versions.get(dir)!)))
       return result
     }, () => action)
   }
@@ -2331,14 +2351,17 @@ export class WorkbenchService {
     const team = requireTeam(action.team, profile)
     const groups = requireGroups(action.groups, profile)
     const pids = await this.contestPids(contest, action.pids, profile, team)
-    const description = this.contestDescription(contest, action.start, hours, action.rule)
+    const extras = [action.visible === true ? '--visible' : '', action.openRank === true ? '--open-rank' : '', action.lateSubmit === true ? '--late-submit' : ''].filter((flag) => flag !== '')
+    if (extras.length > 0 && profile.kind !== 'hoj') throw new BadRequestError('只有 HOJ 可以在创建时设置可见、赛外榜单与赛后补题')
+    // Hydro reads the time in the time zone of the account, which is not known here.
+    const description = this.contestDescription(contest, action.start, hours, action.rule, profile.kind === 'hydro' ? undefined : zoneAt)
     const args = [`--title=${contest.title}`, `--content=${description}`, '--start', action.start, '--duration', String(hours), '--rule', action.rule,
-      ...(isBasicOj(profile.kind) ? [`--slug=${contest.id}`] : []), ...teamArgs(team), ...(groups.length === 0 ? [] : [`--assign=${groups.join(',')}`]), '--pids', ...pids]
+      ...(isBasicOj(profile.kind) ? [`--slug=${contest.id}`] : []), ...teamArgs(team), ...(groups.length === 0 ? [] : [`--assign=${groups.join(',')}`]), ...extras, '--pids', ...pids]
 
     if (action.dryRun !== false) {
       const command = await this.runPublisher(profile, [...args, '--dry-run'], undefined, {}, 'publish_contest.py')
       const problems = await Promise.all(contest.problems.map(async (problem, index) => ({
-        problem, pid: pids[index]!, published: publicationsOf(await this.requireProblemDir(problem), []).some((entry) => isPublishedAt(entry, profile, team) && entry.pid === pids[index]),
+        problem, pid: pids[index]!, published: publishedPlaces(await this.requireProblemDir(problem)).some((entry) => (isPublishedAt(entry, profile, team) || isPublishedAt(entry, profile)) && entry.pid === pids[index]),
       })))
       return { ok: command.ok, message: command.ok ? '预演通过，尚未发送任何内容' : resultLine(command, '预演失败'), command, contestPlan: { problems, description } }
     }
@@ -2438,7 +2461,9 @@ export class WorkbenchService {
     } else {
       pids = await Promise.all(contest.problems.map(async (problem) => {
         const dir = await this.requireProblemDir(problem)
-        const published = publicationsOf(dir, []).find((entry) => isPublishedAt(entry, profile, team))?.pid ?? ''
+        const places = publishedPlaces(dir)
+        // A contest of a HOJ team can also use the public problems of the site.
+        const published = (places.find((entry) => isPublishedAt(entry, profile, team)) ?? (profile.kind === 'hoj' ? places.find((entry) => isPublishedAt(entry, profile)) : undefined))?.pid ?? ''
         if (published !== '') return published
         if (profile.kind === 'uoj') throw new BadRequestError(`${problem} 没有从这里发布到 ${profile.name || profile.id}，请先发布，或填写每道题在 UOJ 上的编号`)
         const spec = await readJsonFile(join(dir, 'spec.json'))
@@ -2460,17 +2485,20 @@ export class WorkbenchService {
   }
 
   /** The description shown on the OJ, from the template of the contest's preset. */
-  private contestDescription(contest: ContestEntry, start: string, hours: number, rule: ContestRule): string {
+  private contestDescription(contest: ContestEntry, start: string, hours: number, rule: ContestRule, zone?: (moment: Date) => string): string {
     // Read as UTC on both sides, so that the time zone of this machine does not matter.
     const minutes = Math.round(hours * 60)
     const length = [[Math.floor(minutes / 60), '小时'], [minutes % 60, '分钟']] as const
-    const end = new Date(Date.parse(`${start}:00Z`) + hours * 3_600_000).toISOString().slice(0, 16)
+    const lasting = hours * 3_600_000
+    const end = new Date(Date.parse(`${start}:00Z`) + lasting).toISOString().slice(0, 16)
+    // Contestants may be in another time zone than this machine.
+    const shown = (time: string): string => `${time.replace('T', ' ')}${zone === undefined ? '' : `（${zone(new Date(time))}）`}`
     return fillContest(this.presets.detail(this.presetOf(contest)).texts.contest.text, {
       比赛名称: contest.title,
       题数: String(contest.problems.length),
       赛制: RULE_NAMES[rule],
-      开始时间: start.replace('T', ' '),
-      结束时间: end.replace('T', ' '),
+      开始时间: shown(start),
+      结束时间: shown(end),
       时长: length.filter(([value]) => value > 0).map(([value, unit]) => `${value} ${unit}`).join(' '),
     })
   }
@@ -3389,6 +3417,38 @@ function languageArgs({ languages }: OjProfile): string[] {
   return languages === undefined ? [] : ['--languages', JSON.stringify({ submit: languages.submit, ids: languages.ids })]
 }
 
+/** What a publication is compared with later: when it began, and the files at that time. */
+type PublishedVersion = { readonly at: 0 } | { readonly at: number; readonly files: PublishedFiles }
+
+async function versionOf(dir: string): Promise<PublishedVersion> {
+  const at = Date.now()
+  return { at, files: await publishedFiles(dir) }
+}
+
+/** The time zone of this machine at a moment, such as `UTC+8`. */
+function zoneAt(moment: Date): string {
+  const minutes = -moment.getTimezoneOffset()
+  const [hours, rest] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60]
+  return `UTC${minutes < 0 ? '-' : '+'}${hours}${rest === 0 ? '' : `:${String(rest).padStart(2, '0')}`}`
+}
+
+/** Difficulties sent by the panel, or what is wrong with them. */
+function readLevels(value: unknown): readonly OjLevel[] | string {
+  if (!Array.isArray(value) || value.length === 0) return '至少要有一个难度档位'
+  const levels: OjLevel[] = []
+  for (const entry of value) {
+    if (!isRecord(entry) || typeof entry.upTo !== 'number' || !Number.isSafeInteger(entry.level) || (entry.level as number) < 0) return '每个档位要有 HOJ 的数值（不小于 0 的整数）与对应的本地难度'
+    if (entry.upTo <= (levels.at(-1)?.upTo ?? 0)) return '各档位的本地难度要从小到大，不能重叠'
+    levels.push({ upTo: entry.upTo, level: entry.level as number, name: typeof entry.name === 'string' ? entry.name.trim() : '' })
+  }
+  return levels.at(-1)!.upTo === MAX_DIFFICULTY ? levels : `最后一个档位要到难度 ${MAX_DIFFICULTY}`
+}
+
+/** Tells the scripts for HOJ which difficulties the site has. */
+function levelArgs({ levels }: OjProfile): string[] {
+  return levels === undefined ? [] : [`--difficulty=${levels.map(({ upTo, level }) => `${upTo}:${level}`).join(',')}`]
+}
+
 /** The languages saved with a connection, ignoring what is not usable. */
 function coerceLanguages(kind: OjKind, value: unknown): Pick<OjProfile, 'languages'> {
   if (!isRecord(value) || !mapsLanguages(kind) || !Array.isArray(value.online) || typeof value.readAt !== 'string') return {}
@@ -3444,6 +3504,7 @@ function coerceOjProfile(value: unknown): OjProfile | undefined {
   if (!isRecord(value)) return undefined
   if (typeof value.id !== 'string' || value.id === '') return undefined
   const kind: OjKind = isOjKind(value.kind) ? value.kind : 'hydro'
+  const levels = kind === 'hoj' && value.levels !== undefined ? readLevels(value.levels) : undefined
   return {
     id: value.id,
     kind,
@@ -3455,6 +3516,7 @@ function coerceOjProfile(value: unknown): OjProfile | undefined {
     ...(value.route === 'proxy' && typeof value.proxy === 'string' ? { proxy: value.proxy } : {}),
     ...(typeof value.idRule === 'string' && choosesIds(kind) && ruleProblem(kind, value.idRule) === undefined ? { idRule: value.idRule } : {}),
     ...coerceLanguages(kind, value.languages),
+    ...(levels === undefined || typeof levels === 'string' ? {} : { levels }),
   }
 }
 

@@ -355,6 +355,7 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 | `machine-remove` | `id` | 删除参考环境 | 要 |
 | `oj-languages` | `connection`、`login?` | 读取 OJ 支持的语言，写进连接的语言映射 | |
 | `oj-languages-save` | `connection`、`choice`、`login?` | 修改语言映射，`null` 表示停用 | 要 |
+| `oj-levels-save` | `connection`、`levels` | 修改 HOJ 的[难度档位](panel.md#难度档位)，每档写 `upTo`、`level` 与 `name`，`null` 表示恢复默认 | 要 |
 
 ### 题目版本
 

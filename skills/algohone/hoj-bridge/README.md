@@ -51,6 +51,9 @@ python hoj-bridge/publish_problem.py --base https://oj.example.com --check-login
 # 直接通过 admin API 创建（需要 problem_admin/admin）；加 --hidden 创建为私有题目
 python hoj-bridge/publish_problem.py --base ... --problem-dir examples/demo --direct
 
+# 创建为「仅比赛」题目；网站改过难度档位时，写明本地难度对应的数值
+python hoj-bridge/publish_problem.py --base ... --problem-dir examples/demo --direct --contest-only --difficulty 3:0,6:1,10:2
+
 # 覆盖题目展示 ID（整卷批量上传时连续编号）
 python hoj-bridge/publish_problem.py --base ... --problem-dir ... --direct --problem-id X1241
 
@@ -68,6 +71,7 @@ export HOJ_PASSWORD='你的密码'
 python hoj-bridge/manage_hoj.py problem-list --base ... --user root --limit 10
 
 # 创建 OI 比赛并加入已发布的题目，默认对选手隐藏；先预演，确认后去掉 --dry-run
+# --visible 立即可见，--open-rank 开放赛外榜单，--late-submit 允许赛后补题
 python hoj-bridge/publish_contest.py --base ... --user root --title "OI 模拟赛" \
   --start 2026-03-01T08:30 --duration 3.5 --rule oi --pids T1 T2 T3 --dry-run
 
@@ -108,6 +112,8 @@ python hoj-bridge/manage_hoj.py judge-rejudge --base ... --user root --submit-id
 - **不要明文写密码**；优先 `--cookie` 或环境变量 `HOJ_PASSWORD`。
 - HOJ `/api/file/import-problem` 仅 `root` 可用；非 root 请用 `--direct`。
 - 批量管理先加 `--dry-run`。
-- `PUT /api/admin/problem` 会删除没有提交的标签、语言与代码模板，并整套替换测试数据；`update_problem.py` 会带上线上的原值。
+- `PUT /api/admin/problem` 会删除没有提交的标签、语言与代码模板，并整套替换测试数据；`update_problem.py` 会带上线上的原值，空的代码模板除外。
+- HOJ 接受空的代码模板，但之后在网页的编辑页无法保存，所以只写入 `spec.json` 的 `codeTemplates` 中填了内容的模板。
+- 后台的题目列表带有完整题面，题目多时有几十 MB；只要编号时从公开的题库列表读取，后台只读私有与「仅比赛」的。
 - `api/languages` 包含其他 OJ 的同名语言，只能使用 `oj` 为 `ME` 的。
 - 导入后到网页核对：分数表、`judgeCaseMode`、`spj/interactive`、file IO、题面渲染。
