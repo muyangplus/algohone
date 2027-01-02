@@ -386,9 +386,6 @@ class PackageTest(unittest.TestCase):
         pdir = self.problem(count=1, time="%dms" % verdict["limit_ms"], memory="%dm" % verdict["limit_mb"])
         evaluator = self.quiet_evaluator(pdir)
         evaluator.output_bytes = 1000
-        # 算砚在内存、输出超限时立即结束，所以用时已经超过时限的都是超时在先。样例第 3 版还没有这样约定，更新后删去。
-        earlier = {"超过时限并崩溃", "超过时限并返回 1", "超过时限和内存限制后崩溃", "输出过多，同时超过时限"}
-        self.assertLessEqual(earlier, {case["name"] for case in verdict["cases"]})
         endings = {"ok": 0, "exit1": 1, "crash": -6}
         for case in verdict["cases"]:
             if case["end"] == "not_started":     # 还没有 SE，启动失败显示为 RE
@@ -407,7 +404,7 @@ class PackageTest(unittest.TestCase):
                 language = {"java": languages.JAVA, "python": languages.PYTHON}.get(case.get("language"), languages.CPP)
                 command = languages.Command(["program"], language, cap_address_space=language is not languages.JAVA)
                 found = evaluator._run_apart(command, evaluator.limits_of(command, 1 / evaluator.factors.get(language.key, 1)), None, None, "1.in", "1.out")
-                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), "TLE" if case["name"] in earlier else case["expect"], found.detail)
+                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), case["expect"], found.detail)
         for row in verdict["output_limits"]:
             with self.subTest(row), unittest.mock.patch.object(os.path, "getsize", lambda _, size=row["answer_mb"]: size << 20):
                 self.assertEqual(self.quiet_evaluator(pdir).output_bytes, row["limit_mb"] << 20)
