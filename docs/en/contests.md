@@ -16,7 +16,7 @@ If you do not like the result, click the button for another batch (换一批), o
   <img src="../images/contest-pick-light.png" alt="Criteria by number, difficulty, and topic, with the chosen problems below">
 </picture>
 
-Picking problems by criteria (0.11.2).
+Picking problems by criteria (0.11.3).
 
 - Difficulty and topics come from `difficulty` and `tags` in `spec.json`. You can also choose a difficulty level, and search for topics by name, alias, or group, see [Topics and difficulty](presets.md#topics-and-difficulty).
 - If a group lists several topics, matching one of them is enough.

@@ -150,7 +150,7 @@ python <skill-dir>/generator/verify_solutions.py apple
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying in the panel (0.11.2): a wrong solution got full marks, and a counterexample was found.
+Verifying in the panel (0.11.3): a wrong solution got full marks, and a counterexample was found.
 
 Solutions are found by file name. For the languages you can use, see [Solution languages](#solution-languages):
 
