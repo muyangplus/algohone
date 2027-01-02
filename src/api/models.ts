@@ -1,7 +1,7 @@
 /**
  * 模型 API：保存的接口、密钥与用量，以及让模型在题目副本里完成一条指令。
  *
- * 密钥与记住的 OJ 密码一样交给操作系统保管，没有勾选时只留在这个进程的内存中。它不写进配置、日志与题目，
+ * 密钥与记住的 OJ 密码一样加密后保存，没有勾选时只留在这个进程的内存中。它不写进配置、日志与题目，
  * 也不传给题目的程序。
  *
  * @module @muyangplus/algohone/api/models
@@ -15,8 +15,8 @@ import { copyProblem, describeChanges, differences, takeRecords, writeBack, type
 import type { Inbox } from './inbox.js'
 import { chat, listModels, ModelError, normalizeBase, pause, type Endpoint, type Message, type ToolSpec } from './model-client.js'
 import { runTool, toolStep, TOOL_SPECS, type Workspace } from './model-tools.js'
-import type { PasswordVault } from './passwords.js'
 import { isAlive, type Running } from './running.js'
+import type { SecretVault } from './secrets.js'
 
 /** 一条指令最多请求多少次，以及输入输出合计的上限。防止模型反复尝试，用掉大量额度。 */
 const MAX_ROUNDS = 200
@@ -62,7 +62,7 @@ interface Run extends ModelRun {
 export interface ModelHost {
   readonly homeDir: string
   readonly rootDir: string
-  readonly vault: PasswordVault
+  readonly vault: SecretVault
   readonly inbox: Inbox
   readonly running: Running
   readonly proxyFor: (url: URL) => string | undefined
@@ -103,7 +103,7 @@ export class ModelStore {
   private readonly file: string
   private readonly usageFile: string
   private readonly drafts: string
-  /** 没有勾选记住的密钥，与从系统取出过的密钥，以 {@link keyName} 为键。 */
+  /** 没有勾选记住的密钥，与取出过的密钥，以 {@link keyName} 为键。 */
   private readonly keys = new Map<string, string>()
   /** 这个进程正在处理的指令。 */
   private readonly active = new Map<string, AbortController>()

@@ -1880,24 +1880,24 @@ esac
   return Object.assign(() => readdirSync(store), { setMode })
 }
 
-test('记住密码：由系统保管，重开面板或登录失效后自动重新登录，被拒绝后不再重试', { skip: process.platform !== 'linux' }, async (t) => {
+test('记住密码：加密保存，重开面板或登录失效后自动重新登录，被拒绝后不再重试', async (t) => {
   const { home, service, connect } = workbench(t)
-  const kept = keyring(t, home)
+  const data = join(home, 'data')
+  const saved = () => Object.keys(JSON.parse(readFileSync(join(data, 'secrets.json'), 'utf8')).entries)
   const oj = await hoj(t)
   const logins = () => oj.requests.filter((line) => line === 'POST /api/admin/login').length
-  const open = () => new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: new ProcessCredentials() })
+  const open = (credentials = new ProcessCredentials()) => new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: data, python: PYTHON, credentials })
   await connect({ kind: 'hoj', base: oj.base })
-  assert.equal((await service.state()).rememberProblem, null)
 
   await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET })
-  assert.deepEqual(kept(), [], '没有勾选时不应保存')
+  assert.equal(existsSync(join(data, 'secrets.json')), false, '没有勾选时不应保存')
   const signedIn = await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
   assert.equal(signedIn.ok, true, signedIn.message)
   assert.ok(!JSON.stringify(signedIn).includes(SECRET))
   assert.deepEqual(signedIn.state.credentials.oj, { configured: true, signedIn: true, remembered: true })
-  assert.equal(kept().length, 1)
-  for (const name of readdirSync(join(home, 'data'), { withFileTypes: true })) {
-    if (name.isFile()) assert.ok(!readFileSync(join(home, 'data', name.name), 'utf8').includes(SECRET))
+  assert.equal(saved().length, 1)
+  for (const name of readdirSync(data, { withFileTypes: true })) {
+    if (name.isFile()) assert.ok(!readFileSync(join(data, name.name), 'utf8').includes(SECRET))
   }
 
   // 重开面板：两个同时进行的操作只登录一次，之后不再登录。
@@ -1910,100 +1910,145 @@ test('记住密码：由系统保管，重开面板或登录失效后自动重�
 
   // 登录状态失效。
   const stale = new ProcessCredentials()
-  const third = new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: stale })
-  await stale.set(kept()[0], HOJ_TOKEN.replace(/.$/, 'X'))
-  assert.equal((await third.act({ kind: 'oj-login', id: 'oj' })).ok, true)
+  await stale.set(saved()[0], HOJ_TOKEN.replace(/.$/, 'X'))
+  assert.equal((await open(stale).act({ kind: 'oj-login', id: 'oj' })).ok, true)
   assert.equal(logins(), before + 2)
 
-  // 密码在 OJ 上改过：只试一次。
-  writeFileSync(join(home, 'keyring', kept()[0]), Buffer.from('changed').toString('base64'))
-  const fourth = open()
-  for (let round = 0; round < 3; round += 1) await assert.rejects(fourth.act({ kind: 'oj-login', id: 'oj' }), /自动重新登录失败.*用户名或密码错误.*请在 OJ 页重新登录/)
-  assert.equal(logins(), before + 3)
+  // 设了主密码：没有解锁时不登录，有环境变量时改用它；解锁后照常。
+  assert.equal((await service.act({ kind: 'secrets-protect', password: '一个 主密码 123' })).ok, true)
+  const locked = open()
+  assert.equal((await locked.state()).secrets.status, 'locked')
+  await assert.rejects(locked.act({ kind: 'oj-login', id: 'oj' }), /已锁定，请先在面板中输入主密码/)
+  assert.match((await locked.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })).message, /但没有记住密码：.*已锁定/)
+  const wrong = await locked.act({ kind: 'secrets-unlock', password: SECRET })
+  assert.deepEqual([wrong.ok, wrong.message], [false, '主密码不正确'])
+  const another = open()
+  assert.equal((await another.act({ kind: 'secrets-unlock', password: '一个 主密码 123' })).ok, true)
+  assert.equal((await another.act({ kind: 'oj-login', id: 'oj' })).ok, true)
 
-  await fourth.act({ kind: 'oj-credential-clear', id: 'oj' })
-  assert.deepEqual(kept(), [])
-  assert.deepEqual((await fourth.state()).credentials.oj, { configured: false })
+  // 密码在 OJ 上改过：只试一次。
+  await another.vault.set(saved()[0], 'changed')
+  const fourth = open()
+  await fourth.act({ kind: 'secrets-unlock', password: '一个 主密码 123' })
+  const count = logins()
+  for (let round = 0; round < 3; round += 1) await assert.rejects(fourth.act({ kind: 'oj-login', id: 'oj' }), /自动重新登录失败.*用户名或密码错误.*请在 OJ 页重新登录/)
+  assert.equal(logins(), count + 1)
+
+  // 没有解锁也能删除。
+  const last = open()
+  await last.act({ kind: 'oj-credential-clear', id: 'oj' })
+  assert.deepEqual(saved(), [])
+  assert.deepEqual((await last.state()).credentials.oj, { configured: false })
 })
 
-test('记住密码：DOMjudge 重开后取出密码，换账号或删除连接时清除', { skip: process.platform !== 'linux' }, async (t) => {
+test('记住密码：没有解锁时使用环境变量', async (t) => {
   const { home, service, connect } = workbench(t)
-  const kept = keyring(t, home)
+  const oj = await hydro(t, home)
+  await connect({ kind: 'hydro', base: oj.base })
+  await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
+  await service.act({ kind: 'secrets-protect', password: 'master password' })
+  const credentials = new ProcessCredentials()
+  const { credentialEnv } = (await service.state()).oj.profiles[0]
+  await credentials.set(credentialEnv, SECRET)
+  const other = new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials })
+  const login = await other.act({ kind: 'oj-login', id: 'oj' })
+  assert.equal(login.ok, true, login.message)
+})
+
+test('记住密码：DOMjudge 重开后取出密码，换账号或删除连接时清除', async (t) => {
+  const { home, service, connect } = workbench(t)
   const oj = await domjudge(t, home)
   await connect({ kind: 'domjudge', base: oj.base })
   await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
   const next = new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: join(home, 'data'), python: PYTHON, credentials: new ProcessCredentials() })
   assert.equal((await next.act({ kind: 'oj-login', id: 'oj' })).ok, true)
   await connect({ kind: 'domjudge', base: oj.base, user: 'other' })
-  assert.deepEqual(kept(), [])
+  assert.equal((await service.state()).secrets.count, 0)
 })
 
-test('记住密码：钥匙串没有加密时不保存，已经存进去的提醒清除', { skip: process.platform !== 'linux' }, async (t) => {
+test('记住密码：以前由系统保管的自动转移，读不出的留在原处', { skip: process.platform !== 'linux' }, async (t) => {
   const { home, service, connect } = workbench(t)
   const kept = keyring(t, home)
   const oj = await hoj(t)
-  const signIn = () => service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
-  await connect({ kind: 'hoj', base: oj.base })
-  await signIn()
-  const [name] = kept()
-  assert.equal((await service.state()).exposedPasswords, 0)
-
-  // 以前的版本不检查，会留下明文；其中一个已经没有记录。
-  kept.setMode('plain')
-  writeFileSync(join(home, 'keyring', `AHO_LOGIN_${'0'.repeat(24)}`), 'x')
-  const refused = await signIn()
-  assert.equal(refused.ok, true, '登录本身应当成功')
-  assert.match(refused.message, /但没有记住密码：.*没有加密/)
-  assert.equal(refused.state.rememberProblem, 'unencrypted', '之后不用登录就应说明不可用')
-  assert.equal(refused.state.exposedPasswords, 2)
-  assert.equal(kept().length, 2, '试写的随机值应当删除')
-
-  kept.setMode('locked')
-  const failed = await service.act({ kind: 'oj-exposed-clear' })
-  assert.equal(failed.ok, false)
-  assert.match(failed.message, /有 2 个密码没有清除，可以再试一次/)
-  assert.equal(failed.state.exposedPasswords, 2)
-  kept.setMode('plain')
-  const cleared = await service.act({ kind: 'oj-exposed-clear' })
-  assert.equal(cleared.ok, true, cleared.message)
-  assert.equal(cleared.state.exposedPasswords, 0)
-  assert.equal(cleared.state.credentials.oj.remembered, undefined)
-  assert.ok(!kept().includes(name))
-  assert.match((await signIn()).message, /没有记住密码/)
-  assert.deepEqual(kept(), [])
-
-  // 只看默认钥匙串：另一个已加密，换成默认后可以使用；没有 secret-tool 时说明缺少它。
-  const keyrings = join(home, 'xdg', 'keyrings')
-  const problem = async () => (await service.state()).rememberProblem
-  writeFileSync(join(keyrings, 'other.keyring'), 'GnomeKeyring\n\r\0\n')
-  writeFileSync(join(keyrings, 'default'), 'test')
-  assert.equal(await problem(), 'unencrypted')
-  writeFileSync(join(keyrings, 'default'), 'other\n')
-  assert.equal(await problem(), null)
-  rmSync(join(home, 'bin', 'secret-tool'))
-  if (!process.env.PATH.split(':').some((dir) => existsSync(join(dir, 'secret-tool')))) assert.equal(await problem(), 'missing')
-})
-
-test('记住密码：钥匙串没有删除时如实报错，解锁后可以再删', { skip: process.platform !== 'linux' }, async (t) => {
-  const { home, service, connect } = workbench(t)
-  const kept = keyring(t, home)
-  const oj = await hoj(t)
+  const data = join(home, 'data')
+  const open = () => new WorkbenchService({ rootDir: join(home, 'ws'), homeDir: data, python: PYTHON, credentials: new ProcessCredentials() })
   await connect({ kind: 'hoj', base: oj.base })
   await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })
-  kept.setMode('locked')
-  const failure = /记住的密码没有清除，可以再试一次.*没有解锁/
-  for (const action of [{ kind: 'oj-credential-clear', id: 'oj' }, { kind: 'oj-delete', id: 'oj' }]) await assert.rejects(service.act(action), failure)
-  await assert.rejects(connect({ kind: 'hoj', base: oj.base, user: 'other' }), failure)
-  const signedIn = await service.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET })
-  assert.equal(signedIn.ok, true)
-  assert.match(signedIn.message, /以前记住的密码没有清除/)
-  const { oj: { profiles }, credentials } = await service.state()
-  assert.equal(profiles[0].user, 'root')
-  assert.equal(credentials.oj.remembered, true)
-  kept.setMode('encrypted')
-  assert.match((await service.act({ kind: 'oj-credential-clear', id: 'oj' })).message, /已清除/)
+  const [name] = Object.keys(JSON.parse(readFileSync(join(data, 'secrets.json'), 'utf8')).entries)
+  const before = (value = SECRET) => {
+    writeFileSync(join(home, 'keyring', name), Buffer.from(value).toString('base64'))
+    writeFileSync(join(data, 'passwords.json'), JSON.stringify({ [name]: '' }))
+  }
+  const forget = () => { for (const file of ['secrets.json', 'secrets.key']) rmSync(join(data, file), { force: true }) }
+
+  // 打开面板后自动转移，原来的删除。
+  forget()
+  before()
+  const panel = open()
+  const close = panel.openPanel()
+  await panel.vault.moveAll()
+  close()
   assert.deepEqual(kept(), [])
-  assert.deepEqual((await service.state()).credentials.oj, { configured: false })
+  const { secrets, credentials } = await panel.state()
+  assert.deepEqual([secrets.count, secrets.waiting, credentials.oj.remembered], [1, 0, true])
+  assert.equal((await panel.act({ kind: 'oj-login', id: 'oj' })).ok, true)
+
+  // 命令行等没有面板的程序，在用到时转移。
+  forget()
+  before()
+  assert.equal((await open().act({ kind: 'oj-login', id: 'oj' })).ok, true)
+  assert.deepEqual(kept(), [])
+
+  // 钥匙串锁定：什么都不丢，解锁后可以再试。
+  forget()
+  before()
+  kept.setMode('locked')
+  const stuck = open()
+  const failed = await stuck.act({ kind: 'secrets-move' })
+  assert.equal(failed.ok, false)
+  assert.match(failed.message, /还有 1 个没有转移：.*没有解锁/)
+  assert.equal(kept().length, 1)
+  assert.equal(failed.state.credentials.oj.remembered, true)
+  await assert.rejects(stuck.act({ kind: 'oj-credential-clear', id: 'oj' }), /记住的密码没有清除，可以再试一次.*没有解锁/)
+  // 重新登录后以新的为准，旧的留待删除，不会盖掉新的。
+  before('old')
+  assert.equal((await stuck.act({ kind: 'oj-sign-in', id: 'oj', password: SECRET, remember: true })).ok, true)
+  assert.equal((await stuck.state()).secrets.waiting, 1)
+  kept.setMode('encrypted')
+  assert.equal((await stuck.act({ kind: 'secrets-move' })).ok, true)
+  assert.deepEqual(kept(), [])
+  assert.equal(await stuck.vault.get(name), SECRET)
+
+  // 设了主密码：解锁前不动系统中的，解锁后转移。
+  await stuck.act({ kind: 'secrets-protect', password: 'master password' })
+  await stuck.vault.delete(name)
+  before()
+  const later = open()
+  await later.vault.moveAll()
+  assert.equal(kept().length, 1)
+  await later.act({ kind: 'secrets-unlock', password: 'master password' })
+  await later.vault.moveAll()
+  assert.deepEqual(kept(), [])
+  assert.equal(await later.vault.get(name), SECRET)
+
+  // 清空时一起删除。
+  before()
+  assert.equal((await later.act({ kind: 'secrets-reset' })).ok, true)
+  assert.deepEqual(kept(), [])
+  const { secrets: empty } = await later.state()
+  assert.deepEqual([empty.count, empty.waiting, empty.master, empty.status], [0, 0, false, 'open'])
+
+  // 早期版本在没有加密的钥匙串中留下、已经没有记录的。
+  const lost = `AHO_LOGIN_${'0'.repeat(24)}`
+  writeFileSync(join(home, 'keyring', lost), 'x')
+  writeFileSync(join(home, 'xdg', 'keyrings', 'test.keyring'), `[keyring]\nvalue=${lost}\n`)
+  kept.setMode('locked')
+  assert.match((await later.act({ kind: 'oj-exposed-clear' })).message, /有 1 个密码没有清除，可以再试一次/)
+  kept.setMode('plain')
+  const cleared = await later.act({ kind: 'oj-exposed-clear' })
+  assert.equal(cleared.ok, true, cleared.message)
+  assert.equal(cleared.state.exposedPasswords, 0)
+  assert.deepEqual(kept(), [])
 })
 
 test('网络线路：直连忽略代理，走代理忽略 NO_PROXY，没有代理时说明', async (t) => {

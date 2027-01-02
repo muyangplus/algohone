@@ -95,7 +95,7 @@ jobs:
       - run: g++ --version
       - run: python tools/test_platform.py
 
-  # 记住的 OJ 密码由各操作系统保管，只有在真实系统上才能测试。
+  # 加密保存密码，以及转移早期版本交给操作系统保管的密码。后者只有在真实系统上才能测试。
   passwords:
     strategy:
       fail-fast: false
@@ -107,15 +107,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test scripts/test_secrets.mjs
       - if: runner.os != 'Linux'
         run: python tools/test_password_vault.py
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y gnome-keyring libsecret-tools dbus
           dbus-run-session -- bash -c 'printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null && python tools/test_password_vault.py'
-          # 密码为空的默认钥匙串是明文文件，应当拒绝保存。
-          export XDG_DATA_HOME="$RUNNER_TEMP/plain"
-          mkdir -p -m 700 "$XDG_DATA_HOME/keyrings"
-          printf '[keyring]\ndisplay-name=plain\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$XDG_DATA_HOME/keyrings/plain.keyring"
-          printf plain > "$XDG_DATA_HOME/keyrings/default"
-          dbus-run-session -- bash -c 'gnome-keyring-daemon --start --components=secrets >/dev/null && python tools/test_password_vault.py --plain'

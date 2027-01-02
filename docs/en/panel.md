@@ -166,7 +166,7 @@ What the model can and cannot do:
 - Programs it writes are compiled and run on this computer without isolation.
 - The problem does not change before you confirm. Files that you edited after the model started cannot be written, so copy the parts you need yourself. Changes that did not pass the checks can still be written if you decide so.
 - Each instruction makes at most 200 requests and uses at most 20 million tokens. Beyond that it stops, and what was finished can still be reviewed. Three run at once and the others wait.
-- Keys are kept like [remembered passwords](#remember-password): encrypted by the operating system if you tick the box, otherwise only in memory. After changing the website of the address, enter the key again.
+- Keys are kept like [remembered passwords](#remember-password): encrypted if you tick the box, otherwise only in memory. After changing the website of the address, enter the key again.
 - Closing the panel stops running instructions.
 
 ### Confirm suggestions from an agent
@@ -394,23 +394,21 @@ If the connection uses an account and password, the variable holds the password,
 ### Remember password
 
 Select 记住密码 (remember password) when you log in with an account and password, and the panel logs in again by itself after the login expires or the panel is reopened. It is off by default and chosen for each connection.
-The operating system keeps the password:
+AlgoHone encrypts the password itself with AES-256-GCM and keeps it in the data directory of the workbench. It does not use the keychain or keyring of the system, and nothing else has to be installed. Choose the protection on the Environments (环境) page, under 保存的密码 (saved passwords):
 
-| System | Where it is kept |
-|---|---|
-| Windows | Encrypted with DPAPI in `passwords.json` in the data directory of the workbench. Windows manages the key |
-| macOS | The login keychain |
-| Linux | The GNOME keyring. It needs `secret-tool` (package `libsecret-tools` on Debian and Ubuntu). The keyring must be encrypted |
+| Protection | In use | Protects against | Does not protect against |
+|---|---|---|---|
+| No master password (default) | Nothing to enter | Someone who only gets the ciphertext, `secrets.json`; other ordinary users of the computer, if the data directory is in your home directory | People or programs that can read the whole data directory, full backups included, because the key `secrets.key` is in it too |
+| Master password | Entered once each time the panel is opened | Someone who copies the whole data directory. The longer the password, the harder it is to guess; at least 8 characters | Malicious programs running as you after it is unlocked |
 
-- Someone who only has the files or a backup, or another user of the computer, cannot read the password directly. On Linux and macOS this is only as safe as the password of the keyring itself.
-- On Linux, a default keyring with an empty password is a plain-text file, which is common in WSL. If the panel finds that the keyring is not encrypted, or that `secret-tool` is not installed, 记住密码 cannot be selected and the reason is shown.
-  Otherwise this is checked when saving. If encryption cannot be confirmed, the password is not saved, and the login still works.
-  To fix it, install `seahorse`, open Passwords and Keys, right-click the default keyring, choose Change Password, set a password that is not empty, and refresh the panel.
-- Early betas of 0.9.0 did not check this. If the panel says that passwords are in an unencrypted keyring, click 清除这些密码 (clear these passwords). If the keyring file was ever backed up or synced, change the password on the judge as well.
-- Malicious programs running as you, or anyone who can use your unlocked computer, can still use it.
+- The master password is not stored and cannot be recovered. If you forget it, you can only clear everything on the same page and enter each password again.
+- Setting, changing, or removing the master password makes a new key and encrypts everything again, so a `secrets.key` copied earlier does not open what is saved later. Earlier backups still open the way they did then. If one may have leaked, change the passwords on the judges as well.
+- Everything else works while it is locked. The command line, MCP, and the [external interface](api.md) cannot ask for the master password, so once it is set they use the credentials in environment variables.
+- To move to another computer, copy `secrets.json` and `secrets.key` together. With a master password there is only the first file.
+- Version 0.11.1 and earlier left passwords to the operating system. They are moved the first time the panel is opened after the update, and deleted there only once they can be read back. The system may ask you to allow it. What could not be moved stays where it was, and can be moved again under 保存的密码. If you go back to an older version after that, log in again.
+- Early betas of 0.9.0 may have left passwords in an unencrypted keyring. If the panel says so, click 清除这些密码 (clear these passwords). If the keyring file was ever backed up or synced, change the password on the judge as well.
 - After the judge refuses the remembered password, it is not tried again until you log in.
 - To delete it, click 重新登录 (log in again), then 清除登录状态与密码 (clear login and password). It is also deleted when you change the address or user name, paste a login instead, or delete the connection.
-  If it cannot be deleted, for example because the keyring is locked, you get an error and can try again after unlocking it.
 
 ### Network route
 
@@ -479,7 +477,7 @@ If you do not see a card, the tools still return text and work as usual.
 - The standalone panel only listens on your own computer and cannot be reached from others.
 - By default, no other web page can embed the standalone panel. The program that starts it can [allow one local page](api.md#embed-the-panel).
 - In DeepSeek Harness 0.2.2 and earlier, the panel API requires no login and only accepts access through an IP address or localhost. We recommend 0.2.3 or later.
-- The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, the operating system keeps it, see [Remember password](#remember-password).
+- The workbench never saves plain-text passwords or logins in its own files. In DeepSeek Harness, its credential service stores logins. In the standalone panel they stay in memory, so after closing it you need to log in again or use environment variables. If you choose to remember a password, it is saved encrypted, see [Remember password](#remember-password).
 - The panel can only write credential names that start with `HYDRO_`, `HOJ_`, `SYNCOJ_`, `DOMJUDGE_`, `QDUOJ_`, `UOJ_`, or `AHO_`.
 - Pushing problem versions does not read or save your git account or token, and login information is removed from the repository address shown.
 - Updating a published problem always requires comparing and then confirming, and the online content is backed up first.
