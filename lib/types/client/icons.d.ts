@@ -64,6 +64,8 @@ export declare function HomeIcon(props: GlyphProps): ReactElement;
 export declare function SendIcon(props: GlyphProps): ReactElement;
 /** Publish to an OJ. */
 export declare function UploadIcon(props: GlyphProps): ReactElement;
+/** Fold or unfold the sidebar. */
+export declare function SidebarIcon(props: GlyphProps): ReactElement;
 /** Software update. */
 export declare function DownloadIcon(props: GlyphProps): ReactElement;
 /** Eye: preview. */

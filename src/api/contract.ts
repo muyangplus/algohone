@@ -385,6 +385,18 @@ export type BatchView = 'bar' | 'page'
 /** Where the groups are in the list of knowledge points: in a column beside it, or as tags above it. */
 export type TopicView = 'side' | 'top'
 
+/** What the sidebar of the panel turns into when it is folded: a row at the top, nothing but a button, or a column of icons. */
+export type SidebarFold = 'top' | 'hidden' | 'icons'
+
+/** How the sidebar of the panel is shown. */
+export interface SidebarSettings {
+  readonly fold: SidebarFold
+  /** Folded while the panel is open by itself. */
+  readonly folded: boolean
+  /** Folded while the panel is inside another program, which usually has a sidebar of its own. */
+  readonly foldedInside: boolean
+}
+
 /** What to do with a tag that is not in the list of knowledge points. Topics and groups are given by name. */
 export type TagChange =
   /** Make it an alias of a topic; the problems get the name of the topic. */
@@ -1175,6 +1187,7 @@ export interface WorkbenchState {
   readonly machines: { readonly current: string; readonly list: readonly ReferenceMachine[] }
   readonly batchView: BatchView
   readonly topicView: TopicView
+  readonly sidebar: SidebarSettings
   /** Problems a batch check handles at once; `null` for one per processor core. */
   readonly batchJobs: number | null
   /** Processor cores of this computer. */
@@ -1508,6 +1521,8 @@ export type WorkbenchAction =
   | { readonly kind: 'batch-stop' }
   | { readonly kind: 'batch-view'; readonly view: BatchView }
   | { readonly kind: 'knowledge-view'; readonly view: TopicView }
+  /** Change how the sidebar of the panel is shown; what is left out stays as it is. */
+  | { readonly kind: 'sidebar-view'; readonly sidebar: Partial<SidebarSettings> }
   /** Change how many problems a batch check handles at once; `null` for one per processor core. */
   | { readonly kind: 'batch-jobs'; readonly jobs: number | null }
   /** Change difficulty and tags of several problems. */

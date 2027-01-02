@@ -83,7 +83,7 @@ import { isLegacyCredential, setting, stateFolder } from './legacy.js'
 import { CreateError, problemFiles, readNewProblem, untouchedFiles, writeProblem } from './create.js'
 import { contestsByProblem, describeGroup, factsText, MAX_DIFFICULTY, foldTopic, pickProblems, shortageText, topicResolver } from './pick.js'
 import { planTagChange, replaceListed, type TagPlan } from './tag-change.js'
-import { BatchRunner, checkListener, isBatchJobs, readBatchSettings, saveBatchSettings } from './batch.js'
+import { BatchRunner, checkListener, isBatchJobs, readBatchSettings, readSidebarChange, saveBatchSettings } from './batch.js'
 import type { BatchResult } from './batch.js'
 import { Inbox, TEXT_LIMIT } from './inbox.js'
 import { ProposalError, ProposalStore, type ProposalHandler } from './proposals.js'
@@ -912,6 +912,12 @@ export class WorkbenchService {
       case 'knowledge-view': {
         if (action.view !== 'side' && action.view !== 'top') throw new BadRequestError('view 无效')
         saveBatchSettings(this.homeDir, { topicView: action.view })
+        return { ok: true, message: '已保存', state: await this.state() }
+      }
+      case 'sidebar-view': {
+        const change = readSidebarChange(action.sidebar)
+        if (change === undefined) throw new BadRequestError('sidebar 无效')
+        saveBatchSettings(this.homeDir, { sidebar: { ...readBatchSettings(this.homeDir).sidebar, ...change } })
         return { ok: true, message: '已保存', state: await this.state() }
       }
       case 'batch-jobs': {

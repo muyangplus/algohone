@@ -143,6 +143,7 @@ export const ACTIONS: Readonly<Record<ActionKind, OpenAction | Closed>> = {
   'batch-jobs': '请用 algohone config batch-jobs',
   'batch-view': VIEW,
   'knowledge-view': VIEW,
+  'sidebar-view': VIEW,
   'code-theme': VIEW,
   'guide-done': VIEW,
   open: '在使用者的桌面上打开目录，对调用方没有用',
