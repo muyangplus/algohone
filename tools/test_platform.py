@@ -26,16 +26,141 @@ DEMO = SKILL / "examples" / "demo"
 INTERNAL = {"python_host.py", "run_limited.py"}
 
 
-def run(script, *args):
-    """像用户那样直接运行脚本并把输出存成文件，返回 (退出码, 输出)。"""
+def run(script, *args, temp=None):
+    """像用户那样直接运行脚本并把输出存成文件，返回 (退出码, 输出)。temp 是另外指定的临时目录。"""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
     env["AHO_IGNORE_BUSY"] = "1"     # 其他检查可能同时运行，不让机器正忙影响结论
     if os.name != "nt":     # Windows 以外的系统默认就是 UTF-8，换成写不出中文的编码才能发现问题
         env.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+    if temp:     # Java 在 C 编码下打不开中文路径，这是系统设置的问题，不在检查范围内
+        env.update(TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp), LC_ALL="C.UTF-8")
     with tempfile.TemporaryFile() as out:
         done = subprocess.run([sys.executable, str(script), *map(str, args)], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env)
         out.seek(0)
         return done.returncode, out.read().decode("utf-8")
+
+
+CHECKER = """#include "testlib.h"
+int main(int argc, char* argv[]) {
+    registerTestlibCmd(argc, argv);
+    int a = inf.readInt(), b = inf.readInt(), jury = ans.readInt(), user = ouf.readInt();
+    if (jury != a + b) quitf(_fail, "wrong answer file");
+    if (user != jury) quitf(_wa, "expected %d, found %d", jury, user);
+    quitf(_ok, "%d", user);
+}
+"""
+INTERACTOR = """#include "testlib.h"
+#include <csignal>
+int main(int argc, char* argv[]) {
+#ifndef _WIN32
+    signal(SIGPIPE, SIG_IGN);
+#endif
+    registerInteraction(argc, argv);
+    int a = inf.readInt(), b = inf.readInt(), jury = ans.readInt();
+    printf("%d %d\\n", a, b);
+    fflush(stdout);
+    int user = ouf.readInt();
+    tout << user << std::endl;
+    if (user != jury) quitf(_wa, "expected %d, found %d", jury, user);
+    quitf(_ok, "%d", user);
+}
+"""
+VALIDATOR = """#include "testlib.h"
+int main(int argc, char* argv[]) {
+    registerValidation(argc, argv);
+    inf.readInt(1, 100, "a"); inf.readSpace(); inf.readInt(1, 100, "b"); inf.readEoln(); inf.readEof();
+}
+"""
+GENERATOR = """#include <cstdio>
+#include <string>
+int main(int, char* argv[]) {
+    for (int i = 1; i <= 2; i++) {
+        FILE* f = fopen((std::string(argv[1]) + "/" + std::to_string(i) + ".in").c_str(), "w");
+        if (!f) return 1;
+        fprintf(f, "%d %d\\n", i, i == 1 ? 1 : 100);
+        fclose(f);
+    }
+}
+"""
+SMALL = """#include <cstdio>
+#include <cstdlib>
+int main(int, char* argv[]) { int seed = atoi(argv[1]); printf("%d %d\\n", seed % 9 + 1, seed % 7 + 1); }
+"""
+SUM = "#include <stdio.h>\nint main() { int a, b; scanf(\"%%d%%d\", &a, &b); printf(\"%%d\\n\", a + b%s); fflush(stdout); return 0; }\n"
+JAVA = """import java.util.Scanner;
+public class Main {
+    public static void main(String[] args) { Scanner in = new Scanner(System.in); System.out.println(in.nextInt() + in.nextInt()); }
+}
+"""
+
+
+class ChineseFolder:
+    """题目放在中文目录里，或者临时目录含有中文（Windows 的用户名是中文）时，结论不变。"""
+
+    parent, temp = "我的 题库", "temp"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / self.temp).mkdir()
+
+    def problem(self, judge, **files):
+        pdir = self.root / self.parent / "sum"
+        for name, text in {"std/std.cpp": SUM % "", "brute.cpp": SUM % "", "wrong_one.cpp": SUM % " + 1", "validator.cpp": VALIDATOR,
+                           "generator/gen.cpp": GENERATOR, "generator/gen_small.cpp": SMALL,
+                           "data/1.in": "1 1\n", "data/1.out": "2\n", "data/2.in": "2 100\n", "data/2.out": "102\n", **files}.items():
+            path = pdir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode("utf-8"))
+        (pdir / "spec.json").write_text(json.dumps({"title": "加法", "time": "2000ms", "memory": "256m", "judge": judge}), encoding="utf-8")
+        return pdir
+
+    def check(self, expected, script, *args, code=0):
+        with self.subTest(script=script, args=args[1:]):
+            actual, output = run(GEN / script, *args, temp=self.root / self.temp)
+            self.assertEqual(actual, code, output)
+            self.assertIn(expected, output)
+
+    def test_checker(self):
+        pdir = self.problem({"spj": True, "checker": "checker.cpp"}, **{"checker/checker.cpp": CHECKER})
+        self.check("[result] 100/100", "local_judge.py", pdir)
+        self.check("expected 2, found 3", "local_judge.py", pdir, "--source", "wrong_one.cpp")
+        self.check("[ok]", "validate_spj.py", "--problem", pdir)
+        self.check("[result]", "verify_solutions.py", pdir)
+
+    def test_validator_generator_and_stress(self):
+        pdir = self.problem({"spj": True, "checker": "checker.cpp"}, **{"checker/checker.cpp": CHECKER})
+        self.check("[result] 2/2 个输入合法", "validate_data.py", pdir)
+        self.check("最大值已取到", "validate_data.py", pdir)
+        self.check("不变 2 组", "make_data.py", pdir)
+        self.check("没有找到反例", "stress_test.py", pdir, "--rounds", 20)
+        self.check("expected", "stress_test.py", pdir, "--source", "wrong_one.cpp", "--rounds", 20, code=1)
+
+    def test_interactor(self):
+        pdir = self.problem({"type": "interactive", "spj": True, "interactor": "interactor.cpp"}, **{"checker/interactor.cpp": INTERACTOR})
+        self.check("[result] 100/100", "local_judge.py", pdir)
+        self.check("expected 2, found 3", "local_judge.py", pdir, "--source", "wrong_one.cpp")
+        self.check("立即退出时正常判错", "validate_spj.py", "--problem", pdir)
+
+    def test_other_languages(self):
+        pdir = self.problem({}, **{"std/std.c": SUM % "", "std/std.java": JAVA, "std/std.py": "print(sum(map(int, input().split())))\n",
+                                   "std/std.kt": "fun main() { println(readln().split(\" \").sumOf { it.toInt() }) }\n"})
+        for tool, name in (("gcc", "std.c"), ("python", "std.py"), ("javac", "std.java"), ("kotlinc", "std.kt")):
+            if tool == "python" or shutil.which(tool):
+                self.check("[result] 100/100", "local_judge.py", pdir, "--source", "std/" + name, "--time", 20000)
+
+
+class ChineseProblemFolderTest(ChineseFolder, unittest.TestCase):
+    pass
+
+
+class ChineseTempFolderTest(ChineseFolder, unittest.TestCase):
+    parent, temp = "problems", "用户 张三"
+
+
+class ChineseFoldersTest(ChineseFolder, unittest.TestCase):
+    parent, temp = "题库", "临时"
 
 
 class PlatformTest(unittest.TestCase):
