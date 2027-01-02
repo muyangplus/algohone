@@ -1,11 +1,13 @@
 // 加速内核：启动程序并限制时间与内存，以及比较大输出。由 runner.py 编译和调用，不支持 Windows。
 //
 //   native_core check                                      输出版本，用来确认能在本机运行
-//   native_core run <结果文件> <秒> <地址空间字节> <命令...>   运行一次，与 run_limited.py 的用法、结果相同
+//   native_core run <结果文件> <秒> <地址空间> <文件大小> <内存> <命令...>
+//                                                          运行一次，与 run_limited.py 的用法、结果相同
 //   native_core serve                                      从标准输入逐个读取请求并运行，格式见 serve()
 //   native_core compare <方式> <文件> <文件>                 退出码 0 相同，1 不同，2 无法判断
 //
-// 地址空间为 0 表示不限制。只依赖 POSIX，不使用线程。
+// 三项上限都以字节计，0 表示不限制。只依赖 POSIX，不使用线程。
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -24,12 +26,9 @@ using namespace std;
 
 namespace {
 
-volatile sig_atomic_t child = 0, expired = 0;
+volatile sig_atomic_t child = 0;
 
-void onAlarm(int) {
-    expired = 1;
-    if (child > 0) kill((pid_t)child, SIGKILL);
-}
+void onAlarm(int) {}        // 只用来打断 execute() 中的等待
 
 void onTerminate(int) {
     if (child > 0) kill((pid_t)child, SIGKILL);
@@ -38,7 +37,7 @@ void onTerminate(int) {
 
 struct Task {
     double seconds = 0;
-    unsigned long long space = 0, output = 0;
+    unsigned long long space = 0, output = 0, memory = 0;
     // 空字符串表示沿用当前的目录与标准输入输出；err 为空而 out 不为空时，两者写到同一个文件。
     string folder, in, out, err;
     vector<string> command;
@@ -78,6 +77,16 @@ int launch(const Task &task, vector<char *> &argv) {
     return errno;
 }
 
+// 进程现在占用的物理内存，字节；读不到时为 0，例如 macOS 没有 /proc。
+unsigned long long resident(int statm) {
+    char text[128];
+    const ssize_t length = statm < 0 ? -1 : pread(statm, text, sizeof text - 1, 0);
+    if (length <= 0) return 0;
+    text[length] = 0;
+    unsigned long long total = 0, pages = 0;
+    return sscanf(text, "%llu %llu", &total, &pages) == 2 ? pages * (unsigned long long)sysconf(_SC_PAGESIZE) : 0;
+}
+
 Result execute(const Task &task) {
     Result result;
     vector<char *> argv;
@@ -91,7 +100,6 @@ Result execute(const Task &task) {
     fcntl(report[0], F_SETFD, FD_CLOEXEC);
     fcntl(report[1], F_SETFD, FD_CLOEXEC);
 
-    expired = 0;
     const chrono::steady_clock::time_point start = chrono::steady_clock::now();
     const pid_t pid = fork();
     if (pid < 0) {
@@ -109,18 +117,32 @@ Result execute(const Task &task) {
         _exit(127);
     }
     child = pid;
+    // 内存一超过限制就结束，这样结束的时刻就是超限的时刻，可以知道它与超时哪个在先。
+    // 计时器每 2 毫秒打断一次下面的等待，由本进程查看，不占用被测程序的时间；间隔内的短暂超限由最后的峰值发现。
+    const int statm = task.memory > 0 ? open(("/proc/" + to_string(pid) + "/statm").c_str(), O_RDONLY | O_CLOEXEC) : -1;
+    unsigned long long seen = 0;
     struct itimerval timer = {}, off = {};
-    timer.it_value.tv_sec = (time_t)task.seconds;
-    timer.it_value.tv_usec = (suseconds_t)((task.seconds - (double)timer.it_value.tv_sec) * 1e6);
+    const double first = statm < 0 ? task.seconds : min(task.seconds, 0.002);
+    timer.it_value.tv_sec = (time_t)first;
+    timer.it_value.tv_usec = (suseconds_t)((first - (double)timer.it_value.tv_sec) * 1e6);
     if (timer.it_value.tv_sec == 0 && timer.it_value.tv_usec == 0) timer.it_value.tv_usec = 1;
+    timer.it_interval.tv_usec = 2000;
     setitimer(ITIMER_REAL, &timer, nullptr);
 
-    // 只等待、不回收：回收以后进程号可能被别的程序使用，那时计时器才到期就会误杀。
+    // 只等待、不回收：回收以后进程号可能被别的程序使用，那时再终止就会误杀。
     siginfo_t info;
-    while (waitid(P_PID, (id_t)pid, &info, WEXITED | WNOWAIT) != 0 && errno == EINTR) {}
+    while (waitid(P_PID, (id_t)pid, &info, WEXITED | WNOWAIT) != 0 && errno == EINTR) {
+        if (result.expired || seen > 0) continue;        // 已经终止，等它结束
+        const unsigned long long now = resident(statm);
+        if (now > task.memory) seen = now;
+        else if (chrono::duration<double>(chrono::steady_clock::now() - start).count() >= task.seconds) result.expired = true;
+        else continue;
+        kill(pid, SIGKILL);
+    }
     result.milliseconds = chrono::duration<double, milli>(chrono::steady_clock::now() - start).count();
     setitimer(ITIMER_REAL, &off, nullptr);
     child = 0;
+    if (statm >= 0) close(statm);
     int status = 0;
     struct rusage usage;
     while (wait4(pid, &status, 0, &usage) < 0 && errno == EINTR) {}
@@ -135,21 +157,22 @@ Result execute(const Task &task) {
 #else
     result.megabytes = usage.ru_maxrss / 1024.0;
 #endif
+    result.megabytes = max(result.megabytes, seen / 1048576.0);
     result.cpu = (usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000.0 + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000.0;
-    result.expired = expired != 0;
     return result;
 }
 
 int runOnce(int argc, char *argv[]) {
-    if (argc < 7) return 2;
+    if (argc < 8) return 2;
     Task task;
     task.seconds = atof(argv[3]);
     task.space = strtoull(argv[4], nullptr, 10);
     task.output = strtoull(argv[5], nullptr, 10);
-    task.command.assign(argv + 6, argv + argc);
+    task.memory = strtoull(argv[6], nullptr, 10);
+    task.command.assign(argv + 7, argv + argc);
     const Result result = execute(task);
     if (result.error != 0) {
-        fprintf(stderr, "%s: %s\n", argv[6], strerror(result.error));
+        fprintf(stderr, "%s: %s\n", argv[7], strerror(result.error));
         return 1;
     }
     FILE *file = fopen(argv[2], "w");
@@ -159,12 +182,12 @@ int runOnce(int argc, char *argv[]) {
     return fclose(file) == 0 ? 0 : 1;
 }
 
-// 请求：字段数一行，随后每个字段以 \0 结尾，依次为 秒、地址空间、单个文件的大小、目录、标准输入、标准输出、错误输出、命令…。
+// 请求：字段数一行，随后每个字段以 \0 结尾，依次为 秒、地址空间、单个文件的大小、内存限制、目录、标准输入、标准输出、错误输出、命令…。
 // 回复一行：0 退出码 毫秒 峰值MB 是否超时，或者 错误号 0 0 0 0。标准输入关闭后退出。
 int serve() {
     int count;
     while (scanf("%d", &count) == 1) {
-        if (getchar() != '\n' || count < 8) return 2;
+        if (getchar() != '\n' || count < 9) return 2;
         vector<string> fields(count);
         for (string &field : fields) {
             int c;
@@ -175,11 +198,12 @@ int serve() {
         task.seconds = atof(fields[0].c_str());
         task.space = strtoull(fields[1].c_str(), nullptr, 10);
         task.output = strtoull(fields[2].c_str(), nullptr, 10);
-        task.folder = fields[3];
-        task.in = fields[4];
-        task.out = fields[5];
-        task.err = fields[6];
-        task.command.assign(fields.begin() + 7, fields.end());
+        task.memory = strtoull(fields[3].c_str(), nullptr, 10);
+        task.folder = fields[4];
+        task.in = fields[5];
+        task.out = fields[6];
+        task.err = fields[7];
+        task.command.assign(fields.begin() + 8, fields.end());
         const Result result = execute(task);
         printf("%d %d %.6f %.6f %d\n", result.error, result.code, result.milliseconds, result.megabytes,
                result.expired ? 1 : 0);
@@ -274,11 +298,13 @@ int compare(const string &mode, const char *first, const char *second) {
 int main(int argc, char *argv[]) {
     const string mode = argc > 1 ? argv[1] : "";
     if (mode == "check") {
-        puts("algohone-core 2");
+        puts("algohone-core 3");
         return 0;
     }
     if (mode == "compare" && argc == 5) return compare(argv[2], argv[3], argv[4]);
-    signal(SIGALRM, onAlarm);
+    struct sigaction alarm = {};
+    alarm.sa_handler = onAlarm;        // 不用 signal()：它会让被打断的等待自动继续
+    sigaction(SIGALRM, &alarm, nullptr);
     signal(SIGTERM, onTerminate);
     if (mode == "run") return runOnce(argc, argv);
     if (mode == "serve") return serve();

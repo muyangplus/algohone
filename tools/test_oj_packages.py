@@ -386,6 +386,9 @@ class PackageTest(unittest.TestCase):
         pdir = self.problem(count=1, time="%dms" % verdict["limit_ms"], memory="%dm" % verdict["limit_mb"])
         evaluator = self.quiet_evaluator(pdir)
         evaluator.output_bytes = 1000
+        # 算砚在内存、输出超限时立即结束，所以用时已经超过时限的都是超时在先。样例第 3 版还没有这样约定，更新后删去。
+        earlier = {"超过时限并崩溃", "超过时限并返回 1", "超过时限和内存限制后崩溃", "输出过多，同时超过时限"}
+        self.assertLessEqual(earlier, {case["name"] for case in verdict["cases"]})
         endings = {"ok": 0, "exit1": 1, "crash": -6}
         for case in verdict["cases"]:
             if case["end"] == "not_started":     # 还没有 SE，启动失败显示为 RE
@@ -404,7 +407,7 @@ class PackageTest(unittest.TestCase):
                 language = {"java": languages.JAVA, "python": languages.PYTHON}.get(case.get("language"), languages.CPP)
                 command = languages.Command(["program"], language, cap_address_space=language is not languages.JAVA)
                 found = evaluator._run_apart(command, evaluator.limits_of(command, 1 / evaluator.factors.get(language.key, 1)), None, None, "1.in", "1.out")
-                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), case["expect"], found.detail)
+                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), "TLE" if case["name"] in earlier else case["expect"], found.detail)
         for row in verdict["output_limits"]:
             with self.subTest(row), unittest.mock.patch.object(os.path, "getsize", lambda _, size=row["answer_mb"]: size << 20):
                 self.assertEqual(self.quiet_evaluator(pdir).output_bytes, row["limit_mb"] << 20)
@@ -424,15 +427,16 @@ class PackageTest(unittest.TestCase):
             return local_judge.Evaluator(str(pdir), str(self.root))
 
     def test_verdict_order(self):
-        """同时符合几种结果时取哪一种，见 local_judge.py 开头；有没有加速内核都一样。"""
+        """先出现哪个问题就判哪个，见 local_judge.py 开头；有没有加速内核都一样。"""
         spin = "volatile long x = 0; for (clock_t s = clock(); clock() - s < CLOCKS_PER_SEC * %s;) x += 1;"
         hog = "char *p = new char[100 << 20]; memset(p, 1, 100 << 20); if (p[clock() % 9] == 2) return 3;"
         flood = "static char b[1 << 16]; for (int i = 0; i < %s; i++) fwrite(b, 1, sizeof b, stdout);"
         head = "#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n#include <ctime>\n#include <vector>\nint main() { %s puts(\"1\"); }\n"
         programs = {
-            "both.cpp": (head % (hog + spin % "5"), "TLE"), "mem.cpp": (head % hog, "MLE"),
-            "late.cpp": (head % (spin % "0.7" + "abort();"), "RE"), "crash.cpp": (head % "abort();", "RE"),
-            "slow.cpp": (head % (hog + spin % "0.7"), "TLE"), "hogcrash.cpp": (head % (hog + "abort();"), "MLE"),
+            "both.cpp": (head % (hog + spin % "5"), "MLE"), "mem.cpp": (head % hog, "MLE"),
+            "late.cpp": (head % (spin % "0.7" + "abort();"), "TLE"), "crash.cpp": (head % "abort();", "RE"),
+            "slow.cpp": (head % (hog + spin % "0.7"), "MLE"), "slowhog.cpp": (head % (spin % "0.7" + hog), "TLE"),
+            "slowflood.cpp": (head % (spin % "0.7" + flood % "1 << 30"), "TLE"), "hogcrash.cpp": (head % (hog + "abort();"), "MLE"),
             "alloc.cpp": (head % "std::vector<long> v(1ull << 32); if (v[5]) return 1;", "RE"),
             "endless.cpp": (head % (flood % "1 << 30"), "OLE"), "large.cpp": (head % (flood % "1200"), "OLE"),
             "exact.cpp": (head.replace("puts(\"1\");", "") % (flood % "1024"), "WA"),
@@ -449,6 +453,8 @@ class PackageTest(unittest.TestCase):
                 cases = {name: next(evaluator.run(command, wait=(4, 0))) for name, command in commands.items()}
                 self.assertEqual({name: case.verdict for name, case in cases.items()}, {name: verdict for name, (_, verdict) in programs.items()},
                                  {name: case.detail for name, case in cases.items()})
+                # 内存一超限就结束，不等后面的 5 秒跑完
+                self.assertLess(cases["both.cpp"].elapsed_ms, 500)
         # 答案很大时上限随之放宽
         evaluator.output_bytes = 100 << 20
         self.assertEqual(next(evaluator.run(commands["large.cpp"])).verdict, "WA")

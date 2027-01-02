@@ -211,11 +211,11 @@ python generator/blind_review.py <路径>...
   有一个测试点每次都超时，之后的跳过重测。开关与次数保存在数据目录的 `retest.json`，用 `algohone config retest` 与 `retest-times` 修改
 - 支持 stdio 与 `spec.json` 中的 `fileIO`
 - 输出比较：OI 全文比较（过滤行末空格及文末换行）
-- 逐点输出 AC/WA/TLE/MLE/OLE/RE 与得分。同时符合几种时依次取：OLE；被强制结束 TLE；自己崩溃或返回非 0，内存超限时 MLE，否则 RE；超过时限 TLE；内存超限 MLE
+- 逐点输出 AC/WA/TLE/MLE/OLE/RE 与得分。先出现哪个问题就判哪个：内存或输出一超限就结束，超过时限以后再出现的问题不改变 TLE
 - 计分：逐点相加；`acm` 模式全部通过才得分；`subtasks` 按 `type` 取最低（`min`，默认）、求和（`sum`）或最高（`max`），
   依赖的子任务全部通过后才计分
-- 内存：峰值超过题目的 `memory` 时判 MLE；Windows 上不检查
-- 输出：写出的文件超过 64 MB 时判 OLE；答案文件大于 32 MB 时，上限是它的两倍
+- 内存：超过题目的 `memory` 时立即结束，判 MLE；macOS 上只看结束后的峰值，Windows 上不检查
+- 输出：写出的文件超过 64 MB 时立即结束，判 OLE；答案文件大于 32 MB 时，上限是它的两倍
 - 支持 testlib checker（`judge.checker`）与交互题 interactor（`judge.interactor`）：
   自动加 `-I generator/testlib`；内置 testlib.h v0.9.41（MIT，见 `testlib/README.md`）
 - Windows 本地时间仅参考；正式时限以目标 OJ 的评测机为准

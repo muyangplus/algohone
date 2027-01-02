@@ -93,6 +93,17 @@ class PlatformTest(unittest.TestCase):
         for path in found:
             self.assertNotIn(b"\r", path.read_bytes(), path.name)
 
+    def test_endless_output_is_stopped_at_once(self):
+        source = self.demo / "flood.cpp"
+        source.write_text('#include <cstdio>\nstatic char b[1 << 16];\nint main() { for (;;) fwrite(b, 1, sizeof b, stdout); }\n', encoding="utf-8")
+        for name in sorted(path.stem for path in (self.demo / "data").glob("*.in"))[2:]:
+            for suffix in (".in", ".out"):
+                (self.demo / "data" / (name + suffix)).unlink()
+        spec = json.loads((self.demo / "spec.json").read_text(encoding="utf-8"))
+        (self.demo / "spec.json").write_text(json.dumps({**spec, "cases": [], "subtasks": []}), encoding="utf-8")
+        _, output = run(GEN / "local_judge.py", self.demo, "--source", "flood.cpp", "--time", 20000)
+        self.assertEqual(output.count(": OLE"), 2, output)
+
     def test_verify_and_build_the_demo(self):
         self.assertIn("[result]", self.tool("verify_solutions.py", self.demo))
         package = self.demo.parent / "demo.zip"

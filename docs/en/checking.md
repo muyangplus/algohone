@@ -62,18 +62,18 @@ The judging machine of the target judge decides the time limit, and local timing
 
 ### Order of verdicts
 
-When several verdicts apply to a test, the first one from the top is used:
+The problem that appears first decides the verdict. A program is stopped as soon as its memory or output goes over the limit, and nothing that would happen later matters:
 
-| Situation | Verdict |
-|---|---|
-| The output exceeds 64 MB. If the answer file is larger than 32 MB, the limit is twice its size | OLE |
-| [Stopped](#how-timeouts-are-decided) after running too long, whether or not it used too much memory | TLE |
-| Crashed or returned a nonzero code, with peak memory above the limit | MLE |
-| Crashed or returned a nonzero code within the memory limit, whether or not it was too slow | RE |
-| Finished normally but over the time limit, whether or not it used too much memory | TLE |
-| Finished normally, with peak memory above the limit | MLE |
-| None of the above, and the output is wrong | WA |
+| First problem | Stopped | Verdict |
+|---|---|---|
+| The output exceeds 64 MB. If the answer file is larger than 32 MB, the limit is twice its size | At once | OLE |
+| Memory goes over the limit | At once | MLE |
+| Time goes over the limit | At 1.2 times the limit, [here is why](#how-timeouts-are-decided) | TLE, even if it then crashes or uses too much memory |
+| Crashes or returns a nonzero code | Already finished | RE |
+| None of the above, and the output is wrong | Already finished | WA |
 
+- Memory is read every few milliseconds, and the peak is checked again at the end, so even a brief excess is MLE.
+- macOS only checks the peak at the end, so a program over both the time and memory limits gets TLE. Windows does not check memory, and checks output written to a file only after the program ends.
 - When a C++ or Python program crashes because an allocation failed, that memory was never used and does not count toward the peak, so the verdict is RE. Java and Kotlin run with a heap limit equal to the memory limit, and running out of heap is MLE.
 - Interactive problems have no OLE.
 
