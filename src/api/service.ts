@@ -176,6 +176,8 @@ const CONTEST_BUILD_TIMEOUT_MS = 30 * 60_000
 
 /** Timeout of one publication: large packages take a while to upload and import. */
 const PUBLISH_TIMEOUT_MS = 15 * 60_000
+/** Step of a publication, counted with the check before the script, from which the OJ may have changed. */
+const UPLOAD_STEP = 4
 
 /** Reading the results of a contest takes one request per contestant and problem. */
 const RESULTS_TIMEOUT_MS = 30 * 60_000
@@ -2091,6 +2093,10 @@ export class WorkbenchService {
       const [published, shown] = result.command === undefined ? [undefined, undefined] : takeReport<{ readonly pid: string }>(result.command, 'published')
       await this.remember(dir, profile, published?.pid ?? action.pid, startedAt, team)
       return shown === undefined ? result : { ...result, command: shown }
+    }, ({ step }) => {
+      // With an id the script stops when the problem is already there. An OJ that numbers problems itself would get a second one.
+      const named = choosesIds(profile.kind) && typeof action.pid === 'string' && action.pid.trim() !== ''
+      return named || step < UPLOAD_STEP ? action : undefined
     })
   }
 
@@ -2208,7 +2214,7 @@ export class WorkbenchService {
         await this.remember(dir, profile, action.pid?.trim() || known, startedAt, team)
       }
       return result
-    })
+    }, () => action)
   }
 
   /** List the teams the account can publish to, so that the panel can offer them. */
@@ -2275,7 +2281,7 @@ export class WorkbenchService {
       // AlgoGauge names a problem after its directory unless told otherwise.
       if (result.status === 'ok') await Promise.all(dirs.map((dir) => this.remember(dir, profile, ident || basename(dir), startedAt)))
       return result
-    })
+    }, () => action)
   }
 
   /** Find one AlgoGauge connection by id. */
@@ -2286,18 +2292,27 @@ export class WorkbenchService {
     return profile
   }
 
-  /** Start the one background job allowed at a time. */
+  /**
+   * Start the one background job allowed at a time.
+   * @param retry - the action that repeats a failed job, or `undefined` when repeating it is not safe.
+   */
   private startJob(
     start: Pick<PublishJob, 'problem' | 'contest' | 'update' | 'steps' | 'message'>,
     target: string,
     work: (job: PublishJob) => Promise<PublishJob>,
+    retry: (failed: PublishJob) => WorkbenchAction | undefined = () => undefined,
   ): ActionOutcome {
     // Callers must not await between this test and the assignment below, so two requests cannot both start.
     if (this.job?.status === 'running') throw new BadRequestError(`正在发布 ${this.job.problem}，请等待完成`)
     const job: PublishJob = { ...start, target, status: 'running', step: 1 }
     this.job = job
-    this.jobDone = this.running.during(`${job.update === true ? '更新' : '发布'} ${job.problem}`, () => work(job)).then((result) => { this.job = result }, (error: unknown) => {
-      this.job = { ...job, status: 'failed', message: error instanceof Error ? error.message : String(error) }
+    const finish = (result: PublishJob): void => {
+      const again = result.status === 'failed' ? retry(result) : undefined
+      this.job = again === undefined ? result : { ...result, retry: again }
+    }
+    this.jobDone = this.running.during(`${job.update === true ? '更新' : '发布'} ${job.problem}`, () => work(job)).then(finish, (error: unknown) => {
+      // The step reached is unknown here.
+      finish({ ...job, status: 'failed', step: job.steps, message: error instanceof Error ? error.message : String(error) })
     })
     return { ok: true, message: `开始${job.update === true ? `更新 ${job.target} 上的 ${job.problem}` : `发布 ${job.problem} 到 ${job.target}`}`, job }
   }

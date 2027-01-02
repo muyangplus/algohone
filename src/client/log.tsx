@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import type { CommandResult, PublishJob } from '../api/contract.js'
+import type { CommandResult, PublishJob, WorkbenchAction } from '../api/contract.js'
 import { CloseIcon, TerminalIcon } from './icons.js'
 import { SendPrompt } from './send.js'
 import type { Instruction } from './send.js'
@@ -21,6 +21,8 @@ export interface LogEntry {
   readonly progress?: { readonly step: number; readonly steps: number }
   /** Directory or name of the problem the command ran on. */
   readonly problem?: string
+  /** Repeats a failed publication. */
+  readonly retry?: WorkbenchAction
   /** Hands the result to an agent. */
   readonly prompt?: Instruction
 }
@@ -33,12 +35,13 @@ export function publishLog(job: PublishJob): LogEntry {
     message: job.message,
     ...(job.contest === undefined ? { problem: job.problem } : {}),
     ...(job.command === undefined ? {} : { command: job.command }),
+    ...(job.retry === undefined ? {} : { retry: job.retry }),
     ...(job.status === 'running' ? { progress: { step: job.step, steps: job.steps } } : {}),
   }
 }
 
 /** Command log: message, argv, stdout, stderr, timing. */
-export function LogDrawer(props: { readonly log: LogEntry; readonly startExpanded: boolean; readonly onDismiss: () => void }): ReactElement {
+export function LogDrawer(props: { readonly log: LogEntry; readonly startExpanded: boolean; readonly disabled: boolean; readonly onRetry: (action: WorkbenchAction) => void; readonly onDismiss: () => void }): ReactElement {
   const [expanded, setExpanded] = useState(props.startExpanded)
   const frame = useRef<HTMLElement>(null)
   const first = useRef(props.log)
@@ -53,7 +56,7 @@ export function LogDrawer(props: { readonly log: LogEntry; readonly startExpande
       ? 'aho-log-tone is-error'
       : 'aho-log-tone is-running'
   const toneText = props.log.tone === 'ok' ? '完成' : props.log.tone === 'error' ? '失败' : '进行中'
-  const command = props.log.command
+  const { command, retry } = props.log
   const stdout = command?.stdout ?? ''
   const stderr = command?.stderr ?? ''
   return (
@@ -67,6 +70,7 @@ export function LogDrawer(props: { readonly log: LogEntry; readonly startExpande
           </span>
         )}
         <span className="aho-log-actions">
+          {retry === undefined ? null : <button type="button" className="aho-btn small" disabled={props.disabled} title="用同样的设置再发布一次" onClick={() => props.onRetry(retry)}>重试</button>}
           <button type="button" className="aho-btn ghost" onClick={() => setExpanded((value) => !value)}>
             {expanded ? '收起' : '展开'}
           </button>

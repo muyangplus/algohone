@@ -12,7 +12,7 @@
 
 - `hoj_api.py` —— HojClient 类（登录、题目、比赛、训练、用户、团队、公告、标签、评测、系统）
 - `publish_contest.py` —— 创建比赛并加入已发布的题目
-- `publish_problem.py` —— 发布题目包（HOJ 原生 zip / Hydro zip / admin API 直传）
+- `publish_problem.py` —— 发布题目包（HOJ 原生 zip / Hydro zip / admin API 直传）。直传时编号已经存在会停止，上传测试数据中途断开会自动重传一次
 - `fetch_results.py` —— 取回比赛的每题得分与逐点结果，供 `generator/analyze_contest.py` 分析，输出不含选手信息。题目没有公开测试点结果时只有得分
 - `update_problem.py` —— 列出已发布题目与本地的差异，确认后更新
 - `list_ids.py` —— 列出已有的题目编号，用来给新题目排号；加 `--gid` 时只列出团队中的题目，不含团队简称

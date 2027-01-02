@@ -311,7 +311,8 @@ The panel does not handle branches, merges, or conflicts. It stops and explains 
 3. Select a problem in the Problems (题目) tab and open Publish (发布). Do a dry run, check the plan, and confirm.
 4. To use an HOJ team, click Load teams (读取团队) and choose it under Place in (放在), see [Publish to a team](publishing.md#publish-to-a-team). On Hydro you can choose [another domain](publishing.md#publish-to-a-hydro-domain) in the same way. This works for publishing problems, creating contests, and batch publishing.
 5. After publishing to any judge except AlgoGauge, the problem is compared automatically and the result appears in the output. Then confirm it on the judge's website, see [Check after publishing](publishing.md#check-after-publishing).
-6. If you change the problem later, click Compare online problem (核对线上题目) to see the differences and confirm the update, see [Update a published problem](publishing.md#update-a-published-problem).
+6. If publishing fails, fix the cause and click Retry (重试) in the output to publish again with the same settings, see [Retry after a failure](publishing.md#retry-after-a-failure).
+7. If you change the problem later, click Compare online problem (核对线上题目) to see the differences and confirm the update, see [Update a published problem](publishing.md#update-a-published-problem).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/publish-preview-dark.png">
