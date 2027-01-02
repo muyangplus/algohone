@@ -18,6 +18,8 @@ import sys
 import xml.etree.ElementTree as ElementTree
 import zipfile
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 LAYOUT = {
     "syncoj": ["syncoj-problems.json"],
     "hustoj": ["fps.xml"],

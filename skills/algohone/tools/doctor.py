@@ -29,6 +29,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
 
+import utf8_output  # noqa: E402,F401  输出固定为 UTF-8
+
 MIN_PYTHON = (3, 10)
 COMPILE_TIMEOUT = 60
 LATEX_TIMEOUT = 100
@@ -150,8 +152,9 @@ def check_testlib(tmp, flags):
     include = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "testlib")
     if not os.path.isfile(os.path.join(include, "testlib.h")):
         return "error", "缺少内置的 testlib.h", "重新安装工作台"
+    from validate_data import LINUX_NEWLINES
     # 只确认能不能用，不优化可以少等好几秒。
-    ok, output = build_and_run(tmp, "testlib", TESTLIB, ["-O0", "-std=c++14", *flags, "-I" + include], b"5\n")
+    ok, output = build_and_run(tmp, "testlib", TESTLIB, ["-O0", "-std=c++14", *flags, *LINUX_NEWLINES, "-I" + include], b"5\n")
     if not ok:
         return "error", "不能编译或运行校验程序：" + reason(output), "更新 g++，或重新安装工作台"
     return "ok", "可以编译 checker、interactor 与校验程序", ""

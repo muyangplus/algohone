@@ -95,6 +95,17 @@ def normalize_output(s, compare="both"):
     return "\n".join(lines)
 
 
+def use_linux_newlines(path):
+    """程序在 Windows 上写出的文件换成 Linux 换行，与在评测机上运行的结果一致。其他系统上不改动。"""
+    if os.name != "nt":
+        return
+    with open(path, "rb") as f:
+        text = f.read()
+    if b"\r\n" in text:
+        with open(path, "wb") as f:
+            f.write(text.replace(b"\r\n", b"\n"))
+
+
 def same_output(actual_path, expected_path, compare="both"):
     """两个输出文件按 compare 的方式比较是否相同。"""
     with open(actual_path, "rb") as actual_file, open(expected_path, "rb") as expected_file:

@@ -39,7 +39,7 @@ You can also work without an agent: enter a [model API](panel.md#use-a-model-api
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.0 with an example problem.
+Verifying all solutions of a problem: the panel warns when a wrong solution scores too high and searches for a counterexample. Version 0.11.1 with an example problem.
 
 ## Quick start
 
@@ -116,7 +116,8 @@ The following are available only in Chinese:
 - Publishing to AlgoGauge from the panel uses an access token and requires AlgoGauge 0.7.0 or later. With earlier versions, import the package in its admin site.
 - On DOMjudge, QDUOJ, and UOJ Community Edition, the panel can publish, compare, and update problems and create contests, but cannot read results. This too was verified only on locally hosted instances.
 - For HUSTOJ, Luogu, and DMOJ, only packages are generated and you import them yourself. HUSTOJ and Luogu packages have not been tested on a real instance.
-- Cursor, Antigravity, Devin, Cline, Kiro, Windows, and macOS have not been tested. Model APIs have only been tested with a simulated service.
+- Windows is only partly tested: checking, verifying, and packaging problems, the panel, and remembered passwords were tried on Windows 11, and automated tests cover validating data, regenerating data, and stress testing. macOS has not been tested.
+- Cursor, Antigravity, Devin, Cline, and Kiro have not been tested. Model APIs have only been tested with a simulated service.
 
 The versions verified for each judge are listed in [What has been verified](publishing.md#what-has-been-verified).
 Before publishing to a production site for the first time, try it with a problem hidden from contestants and check the result on the website.

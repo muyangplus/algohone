@@ -89,6 +89,8 @@ python <skill-dir>/generator/validate_data.py apple
 If the problem has a `validator.cpp`, every input in `data/` and `sample/` is checked, and you are told which variables never reach their minimum or maximum.
 A problem without a validator gets a reminder and can still be packaged. You can ask the agent to write one.
 
+Inputs must use Linux line endings, on Windows too, because judging machines usually run Linux. If you are told that a file uses Windows line endings, convert it to Linux line endings or regenerate the data.
+
 ## Regenerate data
 
 ```bash
@@ -99,6 +101,7 @@ python <skill-dir>/generator/make_data.py apple --answers   # recompute answers 
 
 This runs `generator/gen.py` to generate all inputs, validates them, and generates the answers with the model solution. If any step fails, `data/` is not changed.
 Old files that changed are backed up to `data-backup/`, which git ignores and you can delete once you are sure. Samples and attachments are not touched, so update them separately if needed.
+On Windows, line endings written by the generator and the model solution are converted to Linux line endings. Files in `generator/manual/` are kept as they are and not converted.
 
 The first argument of the generator is the output directory. It must write all `.in` files and use a fixed random seed. If it has another name, there are several generators, or each test needs its own command,
 describe that in `generator` in `spec.json`. The format is in the [generator notes](../../skills/algohone/generator/README.md#一键重造数据make_datapy) (Chinese).
@@ -128,7 +131,7 @@ python <skill-dir>/generator/verify_solutions.py apple
   <img src="../images/verify-counterexample-light.png" alt="Verification results: a wrong solution got full marks, with the counterexample that was found">
 </picture>
 
-Verifying in the panel (0.11.0): a wrong solution got full marks, and a counterexample was found.
+Verifying in the panel (0.11.1): a wrong solution got full marks, and a counterexample was found.
 
 Solutions are found by file name. For the languages you can use, see [Solution languages](#solution-languages):
 

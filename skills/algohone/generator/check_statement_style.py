@@ -26,6 +26,8 @@ import os
 import re
 import sys
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 # 答案提示类表述
 HINT_PATTERNS = [
     (r'答案[^。；\n]{0,10}(必|恒|一定|就|均|全)(为|是|等于)', '直接给出答案结论'),

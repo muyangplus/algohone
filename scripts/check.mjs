@@ -34,6 +34,7 @@ const CHECKS = {
   quality: [python, 'tools/ci_quality.py'],
   packages: [python, 'tools/test_oj_packages.py'],
   import: [python, 'tools/test_import.py'],
+  platform: [python, 'tools/test_platform.py'],
   reference: [python, `${generator}/build_all_reference.py`, '--build', '--out', join(temp, 'reference')],
   text: [python, `${generator}/blind_review.py`, '--release'],
 }
@@ -50,6 +51,7 @@ const RULES = [
   [/^tools\/test_oj_packages\.py$/, ['packages']],
   [/^tools\/speed_calibration\.(?:py|cpp)$/, ['quality']],
   [/^tools\/test_import\.py$/, ['import']],
+  [/^tools\/test_platform\.py$/, ['platform']],
   [/^tools\/(?:ci_quality|docs_en)\.py$|^docs\/en\/\.source\.json$/, ['quality']],
   [/^tools\/(?:release_assets|prepare_publish)\.mjs$|^\.github\//, ['quality']],
   [/^src\/client\/|^tsdown\.config\.ts$/, ['build', 'typecheck', 'system', 'verify', 'text']],
@@ -58,9 +60,9 @@ const RULES = [
   [/^panels\//, ['system', 'verify', 'quality', 'text']],
   // 构建产物跟随 src/，只改它时确认能与源码对上。
   [/^lib\//, ['build', 'verify']],
-  [/^skills\/algohone\/(?:hoj|hydro|oj)-bridge\//, ['publish', 'analysis', 'quality', 'text']],
+  [/^skills\/algohone\/(?:hoj|hydro|oj)-bridge\//, ['publish', 'analysis', 'quality', 'platform', 'text']],
   [/^skills\/algohone\/(?:presets|templates)\/.*\.md$/, ['system', 'verify', 'quality', 'text']],
-  [/^skills\/.*\.(?:py|json|cpp|h|ya?ml|in|out|zip)$/, ['system', 'publish', 'analysis', 'batch', 'models', 'quality', 'packages', 'import', 'reference', 'text']],
+  [/^skills\/.*\.(?:py|json|cpp|h|ya?ml|in|out|zip)$/, ['system', 'publish', 'analysis', 'batch', 'models', 'quality', 'packages', 'import', 'platform', 'reference', 'text']],
   [/\.md$/, ['verify', 'quality', 'text']],
 ]
 

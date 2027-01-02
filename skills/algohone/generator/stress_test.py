@@ -43,7 +43,7 @@ from concurrent.futures import ThreadPoolExecutor
 import runner
 from check_state import Recorder
 from local_judge import (DEFAULT_COMPILE, HelperBuild, build_program, find_checker_source, load_spec, note_slow_python,
-                         parse_memory_mb, parse_time_ms, read_tail, run_command, same_output)
+                         parse_memory_mb, parse_time_ms, read_tail, run_command, same_output, use_linux_newlines)
 from solutions import SolutionError, find_solution
 from spec_support import (DEFAULT_MEMORY, limit_errors, resolve_compile, resolve_io, resolve_judge, resolve_time_factors, scaled_time,
                           time_factor)
@@ -243,6 +243,7 @@ class Stress:
         error = self.generator.run(os.devnull, data, folder, HELPER_SECONDS, [str(seed)])
         if error:
             raise Broken("生成器在种子 %d 出错: %s %s" % (seed, *error))
+        use_linux_newlines(data)
         with open(data, "rb") as f:
             text = f.read()
         digest = hashlib.sha256(text).digest()
@@ -264,6 +265,7 @@ class Stress:
             if self.best is None or (len(text), seed) < self.best[0]:
                 files = {}
                 for extension, name in ((".in", "input.txt"), (".ans", "answer.txt"), (".out", "output.txt")):
+                    use_linux_newlines(os.path.join(folder, name))
                     with open(os.path.join(folder, name), "rb") as f:
                         files[extension] = f.read()
                 self.best = (len(text), seed), error, files

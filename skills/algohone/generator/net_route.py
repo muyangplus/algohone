@@ -16,6 +16,8 @@ import time
 from http.client import HTTPException
 from urllib import error, parse, request
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 USER_AGENT = "algohone-net-route/0.1"
 
 
