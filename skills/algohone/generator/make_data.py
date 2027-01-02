@@ -46,7 +46,7 @@ from concurrent.futures import ThreadPoolExecutor
 from check_state import ignored_folder
 from legacy import STATE_FOLDER
 from local_judge import (DEFAULT_COMPILE, Limits, build_program, compile_source, load_spec, parse_memory_mb, parse_time_ms, read_tail,
-                         run_command, run_program)
+                         run_command, run_program, use_linux_newlines)
 from solutions import SolutionError, find_solution
 from spec_support import (DEFAULT_MEMORY, grader_path, limit_errors, resolve_compile, resolve_io, resolve_judge, resolve_time_factors,
                           scaled_time, time_factor)
@@ -194,6 +194,9 @@ def generate(pdir, commands, programs, work):
             written[name] = stamp
     if not written:
         raise DataError("生成器没有写出任何 .in 文件。它应把数据写到第一个参数给出的目录")
+    for entry in os.scandir(data):
+        if entry.name.endswith((".in", ".out", ".ans")):
+            use_linux_newlines(entry.path)
     return data
 
 
@@ -300,6 +303,7 @@ class Std:
                     shutil.move(written, output)
                 elif not self.either:
                     return "没有写出 %s" % self.file_io[1]
+            use_linux_newlines(output)
             return None
         except subprocess.TimeoutExpired:
             return "运行超过 %.0f 秒" % limits.timeout

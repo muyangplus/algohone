@@ -31,6 +31,8 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 # 题目包的压缩级别。测试数据上比默认的 6 级快约三倍，体积只大约 2%。
 ZIP_LEVEL = 4
 

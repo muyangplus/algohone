@@ -46,6 +46,7 @@ npm run check -- --all      # 全部运行，发布前必须使用
 | `python tools/ci_quality.py` | 版本一致性、题目配置、参考题，以及文档的链接、格式与完整性 |
 | `python tools/test_oj_packages.py` | 各 OJ 与 LemonLime 的打包，会编译并运行 checker |
 | `python tools/test_import.py` | Hydro、HOJ 与 Polygon 题目包的导入 |
+| `python tools/test_platform.py` | 换行、输出编码与工具链，CI 在 Linux 与 Windows 上各运行一遍 |
 | `python skills/algohone/generator/build_all_reference.py --build --out <临时目录>` | 构建并校验全部参考题 |
 | `python skills/algohone/generator/blind_review.py --release` | 面向使用者的文本 |
 | `node tools/update_drill.mjs` | 旧版本能自动更新到当前代码，当前代码能继续更新；需要访问 npm |

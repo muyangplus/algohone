@@ -29,6 +29,7 @@ INTERNAL = {"python_host.py", "run_limited.py"}
 def run(script, *args):
     """像用户那样直接运行脚本并把输出存成文件，返回 (退出码, 输出)。"""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    env["AHO_IGNORE_BUSY"] = "1"     # 其他检查可能同时运行，不让机器正忙影响结论
     if os.name != "nt":     # Windows 以外的系统默认就是 UTF-8，换成写不出中文的编码才能发现问题
         env.update(LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
     with tempfile.TemporaryFile() as out:

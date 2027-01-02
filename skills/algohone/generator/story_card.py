@@ -20,6 +20,8 @@ import argparse
 import os
 import re
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "templates", "story-card.md")
 
 

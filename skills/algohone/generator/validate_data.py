@@ -11,7 +11,7 @@ validate_data.py —— 数据合法性校验。
 
 校验程序（示例见 examples/demo/validator.cpp）：
     - 位于题目根目录的 validator.cpp，使用 testlib，以 registerValidation(argc, argv) 开头，inf.readEof() 结尾。
-    - 从标准输入读一个输入文件，退出码 0 为合法。空格、换行必须与题面格式完全一致。
+    - 从标准输入读一个输入文件，退出码 0 为合法。空格、换行必须与题面格式完全一致，在 Windows 上也要用 Linux 换行。
     - validator.group() 是测试点名（data/7.in 为 "7"），用来检查各档的范围与特殊性质；
       为空时按总体范围检查。validator.testset() 为 data、sample 或 stress（对拍数据）。
     - 上下界按变量名统计，变量名不能含数字；确实取不到的界在名字前（下界）或后（上界）加 ~。
@@ -35,6 +35,8 @@ from local_judge import DEFAULT_COMPILE, HelperBuild
 HERE = os.path.dirname(os.path.abspath(__file__))
 VALIDATOR = "validator.cpp"
 TIMEOUT = 60
+# 题目数据总是使用 Linux 换行。testlib 在 Windows 上编译时默认只认 Windows 换行，用这个选项改过来。
+LINUX_NEWLINES = ["-DFOR_LINUX"] if os.name == "nt" else []
 
 
 class Validator:
@@ -44,7 +46,7 @@ class Validator:
         with open(source, encoding="utf-8", errors="replace") as f:
             self.grouped = re.search(r"\bgroup\s*\(", f.read()) is not None
         exe = os.path.join(folder, "validator.exe" if os.name == "nt" else "validator")
-        self.build = HelperBuild("校验程序", source, exe, DEFAULT_COMPILE, os.path.join(HERE, "testlib"))
+        self.build = HelperBuild("校验程序", source, exe, " ".join([DEFAULT_COMPILE, *LINUX_NEWLINES]), os.path.join(HERE, "testlib"))
 
     def finish(self):
         self.build.finish()
@@ -61,8 +63,9 @@ class Validator:
                 return "校验程序运行超过 %d 秒" % TIMEOUT
         if done.returncode == 0:
             return None
-        message = " ".join(done.stdout.decode("utf-8", "replace").split())
-        return message[:300] or "校验程序退出码 %d" % done.returncode
+        message = " ".join(done.stdout.decode("utf-8", "replace").split())[:300] or "校验程序退出码 %d" % done.returncode
+        with open(path, "rb") as f:
+            return message + ("；文件使用了 Windows 换行，请改为 Linux 换行" if b"\r\n" in f.read() else "")
 
 
 def find_validator(pdir, name=None):

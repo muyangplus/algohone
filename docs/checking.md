@@ -89,6 +89,8 @@ python <技能目录>/generator/validate_data.py apple
 题目带有 `validator.cpp` 时，逐个检查 `data/` 与 `sample/` 中的输入，并提示哪些变量没有取到上下界。
 没有校验程序的题目会给出提示，仍可以照常打包，需要时可以让 agent 补写。
 
+输入必须使用 Linux 换行，在 Windows 上也一样，因为评测机通常是 Linux。提示文件使用了 Windows 换行时，把它改成 Linux 换行，或重造数据。
+
 ## 重造数据
 
 ```bash
@@ -99,6 +101,7 @@ python <技能目录>/generator/make_data.py apple --answers   # 只改了标程
 
 运行 `generator/gen.py` 生成全部输入，校验后用标程生成答案。任何一步失败都不会改动 `data/`；
 有变化的旧文件备份到 `data-backup/`，git 会忽略它，确认后可以自行删除。样例与附件不会改动，需要时另行更新。
+在 Windows 上，生成器与标程写出的 Windows 换行会自动换成 Linux 换行；`generator/manual/` 中的文件原样保留，不会转换。
 
 生成器的第一个参数是输出目录，要写出全部 `.in` 文件，并固定随机种子。名称不同、有多个生成器或需要逐点写命令时，
 在 `spec.json` 的 `generator` 中说明，格式见[生成器说明](../skills/algohone/generator/README.md#一键重造数据make_datapy)。

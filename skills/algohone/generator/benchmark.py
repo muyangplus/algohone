@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
 from legacy import home_dir, setting
 
 HERE = os.path.dirname(os.path.abspath(__file__))

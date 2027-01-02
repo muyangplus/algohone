@@ -18,6 +18,8 @@ import os
 import re
 import sys
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
+
 RE_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):(.*)$")
 RE_ITEM = re.compile(r"^-\s*id:\s*(\d+)\s*$")
 
