@@ -75,7 +75,9 @@ The problem that appears first decides the verdict. A program is stopped as soon
 - Memory is read every few milliseconds, and the peak is checked again at the end, so even a brief excess is MLE.
 - macOS only checks the peak at the end, so a program over both the time and memory limits gets TLE. Windows does not check memory, and checks output written to a file only after the program ends.
 - When a C++ or Python program crashes because an allocation failed, that memory was never used and does not count toward the peak, so the verdict is RE. Java and Kotlin run with a heap limit equal to the memory limit, and running out of heap is MLE.
-- Interactive problems have no OLE.
+- Interactive problems have no OLE. If the solution crashes or exceeds the time limit first, it gets RE or TLE no matter what the interactor reports afterwards. If the interactor ends first, its verdict counts.
+- If the checker or interactor itself fails, the test gets SE. This says nothing about the solution, and the result shows the reason. It fails when it crashes, or when it reports an error in the problem (`_fail` in testlib, exit code 3).
+  Fix it and judge again. SE cannot be listed as an expected result.
 
 ### Solution languages
 

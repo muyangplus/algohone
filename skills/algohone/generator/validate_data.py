@@ -55,10 +55,12 @@ class Validator:
         """返回 None（合法）或不合法的原因。"""
         command = [self.build.exe, "--testset", testset, "--group", group]
         if overview:
-            command += ["--testOverviewLogFileName", overview]
+            # 只传文件名，见 plain_paths.py。
+            command += ["--testOverviewLogFileName", os.path.basename(overview)]
         with open(path, "rb") as f:
             try:
-                done = subprocess.run(command, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT)
+                done = subprocess.run(command, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT,
+                                      cwd=os.path.dirname(overview) if overview else None)
             except subprocess.TimeoutExpired:
                 return "校验程序运行超过 %d 秒" % TIMEOUT
         if done.returncode == 0:

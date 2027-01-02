@@ -75,7 +75,9 @@ python <技能目录>/generator/local_judge.py apple --source wrong_int.cpp
 - 内存每隔几毫秒看一次，程序结束后再看峰值，所以很短暂的超限也会判 MLE。
 - macOS 上只看结束后的峰值，同时超时与超内存时判 TLE。Windows 上不检查内存，写到文件的输出在程序结束后才检查。
 - C++ 与 Python 申请内存失败而崩溃时，申请的内存没有用上，不计入峰值，所以是 RE。Java 与 Kotlin 的堆上限等于内存限制，堆不够用时是 MLE。
-- 交互题没有 OLE。
+- 交互题没有 OLE。选手程序先崩溃或先超时，就判 RE 或 TLE，interactor 随后的结论不算；interactor 先结束时，以它的结论为准。
+- checker 或 interactor 自己出错时，这个测试点是 SE，不说明解法对错，结果中会写明原因。出错是指它崩溃，或报告题目有错（testlib 的 `_fail`，退出码 3）。
+  请先修好再重新评测。SE 不能写进预期结果。
 
 ### 解法的语言
 

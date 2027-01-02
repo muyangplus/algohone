@@ -42,8 +42,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import runner
 from check_state import Recorder
-from local_judge import (DEFAULT_COMPILE, HelperBuild, build_program, find_checker_source, load_spec, note_slow_python,
-                         parse_memory_mb, parse_time_ms, read_tail, run_command, same_output, use_linux_newlines)
+from local_judge import (DEFAULT_COMPILE, HelperBuild, build_program, find_checker_source, helper_failure, load_spec,
+                         note_slow_python, parse_memory_mb, parse_time_ms, read_tail, run_command, same_output, use_linux_newlines)
+from plain_paths import plain_paths
 from solutions import SolutionError, find_solution
 from spec_support import (DEFAULT_MEMORY, limit_errors, resolve_compile, resolve_io, resolve_judge, resolve_time_factors, scaled_time,
                           time_factor)
@@ -202,13 +203,19 @@ class Stress:
             return error
         if self.checker:
             try:
-                done = subprocess.run([self.checker, data, output, answer], stdout=subprocess.PIPE,
+                cwd, paths = plain_paths(folder, data, output, answer)
+                done = subprocess.run([self.checker, *paths], cwd=cwd, stdout=subprocess.PIPE,
                                       stderr=subprocess.STDOUT, timeout=HELPER_SECONDS)
             except subprocess.TimeoutExpired:
                 raise Broken("checker 运行超过 %d 秒" % HELPER_SECONDS)
             if done.returncode == 0:
                 return None
-            return "WA", " ".join(done.stdout.decode("utf-8", "replace").split())[:200]
+            message = " ".join(done.stdout.decode("utf-8", "replace").split())[:200]
+            failure = helper_failure(done.returncode)
+            if failure:
+                with open(data, "rb") as f:
+                    raise Broken("checker %s %s\n%s" % (failure, message, preview(f.read())))
+            return "WA", message
         return None if same_output(output, answer, self.compare) else ("WA", "输出与参考程序不同")
 
     def replay(self):
