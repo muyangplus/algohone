@@ -315,6 +315,8 @@ export interface PublishJob {
   /** Current step while running, final result afterwards. */
   readonly message: string
   readonly command?: CommandResult
+  /** Repeats a failed publication with the same settings; absent when that could create something twice. */
+  readonly retry?: WorkbenchAction
   /** The contest made on the OJ; only when a contest was created. */
   readonly created?: CreatedContest
 }

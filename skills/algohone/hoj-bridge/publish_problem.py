@@ -110,10 +110,11 @@ def direct_publish(oj, problem_dir, args):
 
     place = open_place(oj, args.gid)
     pid = place.full_id(payload["problem"]["problemId"])
+    # 数据可能很大，上传之前先确认编号能用。上次发布中断时题目可能已经建好，重试也停在这里
+    if place.find_problem(pid) is not None:
+        where = "" if args.gid is None else f"团队「{place.name}」中"
+        sys.exit(f"[error] {where}编号 {pid} 已存在，未创建题目。如果就是这道题，请核对线上题目后更新；如果不是，请换一个编号")
     if args.gid is not None:
-        # 数据可能很大，上传之前先确认编号能用
-        if place.find_problem(pid) is not None:
-            sys.exit(f"[error] 团队「{place.name}」中已有题目 {pid}，未创建题目。要修改原题，请核对线上题目后更新")
         print(f"[info] 团队: {place.name}，题目 ID: {pid}")
     with tempfile.TemporaryDirectory(prefix="hoj-tc-") as tmp:
         print("[step 3/5] 上传测试数据")

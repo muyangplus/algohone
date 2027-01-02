@@ -8,6 +8,7 @@ import { execFile, spawnSync } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -186,7 +187,7 @@ function hydro(t, home, { importFails = false } = {}) {
 }
 
 async function hoj(t) {
-  const state = { problems: [], listed: [], contests: [], entries: [], refuse: new Set(), languages: [], account: { siteAdmin: true, auth: 5 } }
+  const state = { problems: [], listed: [], contests: [], entries: [], refuse: new Set(), languages: [], account: { siteAdmin: true, auth: 5 }, cuts: 0, loseAnswer: false }
   const TEAM = { id: 7, name: '高一信息班', shortName: 'CLASS1', memberCount: 30 }
   let uploaded = {}
   /** 保存题目。带数据目录时整套替换测试数据，只留下测试点用到的文件。 */
@@ -210,6 +211,10 @@ async function hoj(t) {
     if (path === '/api/get-user-auth-info') return ok(res, { roles: [state.account.siteAdmin ? 'root' : 'default_user'], permissions: null })
     if (path === '/api/get-user-home-info') return ok(res, { uid: 'u1', username: 'root' })
     if (path === '/api/file/upload-testcase-zip') {
+      if (state.cuts > 0) {
+        state.cuts -= 1
+        return req.socket.destroy()
+      }
       uploaded = unzip(multipart(req, body).file.content)
       return ok(res, { fileList: Object.keys(uploaded).filter((name) => name.endsWith('.in')).map((name) => ({ input: name, output: name.replace('.in', '.out') })), fileListDir: '/tmp/x' })
     }
@@ -222,6 +227,7 @@ async function hoj(t) {
       const entry = { id: 1000 + state.problems.length }
       save(entry, input)
       state.problems.push(entry)
+      if (state.loseAnswer) return req.socket.destroy()
       return ok(res, null)
     }
     const query = new URL(req.url, 'http://x').searchParams
@@ -292,7 +298,7 @@ async function hoj(t) {
     }
     return reply(res, 404, { status: 404, msg: path })
   })
-  return { ...server, ...state }
+  return { ...server, ...state, state }
 }
 
 /** 算衡的对外接口，行为与它的 docs/reference/integration-api.md 一致。 */
@@ -717,6 +723,60 @@ test('HOJ：密码登录后携带令牌直传，默认私有', async (t) => {
   const again = await publish({ pid: 'X9' })
   assert.equal(again.job.status, 'failed', 'HTTP 200 中的业务失败也应视为失败')
   assert.match(again.job.message, /已存在/)
+})
+
+test('HOJ：上传中途断开时自动重传，仍然失败可以重试，不会重复建题', async (t) => {
+  const { service, connect, publish } = workbench(t)
+  const oj = await hoj(t)
+  await connect({ kind: 'hoj', base: oj.base })
+  await service.act({ kind: 'oj-credential-set', id: 'oj', value: SECRET })
+  oj.state.cuts = 1
+  const healed = (await publish({ pid: 'X1' })).job
+  assert.equal(healed.status, 'ok', JSON.stringify(healed))
+  assert.match(healed.command.stdout, /上传中途断开，3 秒后重传/)
+
+  oj.state.cuts = 2
+  const { job } = await publish({ pid: 'X2' })
+  assert.equal(job.status, 'failed')
+  assert.match(job.message, /已试 2 次，线上没有改动，可以重试。测试数据压缩后有 [\d.]+ MB/)
+  assert.doesNotMatch(job.message, /可能已经生效/)
+  assert.equal(oj.problems.length, 1)
+  const again = (await publish(job.retry)).job
+  assert.equal(again.status, 'ok', JSON.stringify(again))
+  assert.equal(again.retry, undefined)
+  assert.equal(oj.problems.length, 2)
+
+  // 没有给出编号时，重试可能在能自动编号的 OJ 上多建一道，所以上传开始后不提供。
+  oj.state.cuts = 2
+  const unnamed = (await publish({})).job
+  assert.deepEqual([unnamed.status, unnamed.retry], ['failed', undefined])
+
+  // 题目已经建好，只是没有收到回应：重试在上传之前停下。
+  oj.state.loseAnswer = true
+  const lost = (await publish({ pid: 'X3' })).job
+  assert.match(lost.message, /可能已经生效/)
+  oj.requests.length = 0
+  const repeated = (await publish(lost.retry)).job
+  assert.match(repeated.message, /X3 已存在，未创建题目。如果就是这道题，请核对线上题目后更新/)
+  assert.equal(oj.problems.length, 3)
+  assert.ok(!oj.requests.some((line) => line.includes('upload-testcase-zip')))
+})
+
+test('HOJ：反向代理不等传完就拒绝时，说明数据包大小与上传上限', async (t) => {
+  // 收到请求头就回应 413，继续读一会儿再断开，与 nginx 相同。
+  const proxy = createNetServer((socket) => {
+    socket.on('error', () => {})
+    socket.once('data', () => socket.write('HTTP/1.1 413 Request Entity Too Large\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'))
+    const timer = setTimeout(() => socket.resetAndDestroy(), 20_000)
+    socket.on('close', () => clearTimeout(timer))
+  })
+  await new Promise((done) => proxy.listen(0, '127.0.0.1', done))
+  t.after(() => proxy.close())
+  const code = 'import os,sys,tempfile; sys.path.insert(0, sys.argv[1]); from hoj_api import HojClient, HojError\nwith tempfile.TemporaryDirectory() as d:\n p=os.path.join(d,"t.zip"); open(p,"wb").write(bytes(30<<20))\n try: HojClient(sys.argv[2]).upload_testcase_zip(p)\n except HojError as e: print(e)'
+  const started = Date.now()
+  const { stdout } = await promisify(execFile)(PYTHON, ['-c', code, join(ROOT, 'skills/algohone/hoj-bridge'), `http://127.0.0.1:${proxy.address().port}`], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
+  assert.match(stdout, /压缩后有 30\.0 MB，超过了服务器允许的上传大小，线上没有改动。.*client_max_body_size.*HTTP 413/)
+  assert.ok(Date.now() - started < 15_000, '不应等到连接断开')
 })
 
 /** 发布之后修改本地题目：时限、题面、一个答案，并去掉最后一个测试点。 */
@@ -1639,7 +1699,7 @@ test('HOJ：团队管理员在团队内建题、更新与建比赛', async (t) =
   assert.deepEqual([problem.problemId, problem.gid, problem.auth, problem.author], ['CLASS1T2', 7, 2, 'root'])
   const places = async () => (await service.state()).problems.find((entry) => entry.name === 'pear').publications.map(({ profileId, team: at, pid, stale }) => [profileId, at?.id, pid, stale])
   assert.deepEqual(await places(), [['oj', 7, 'CLASS1T2', false]])
-  assert.match((await publish({ kind: 'publish', dir: 'pear', team })).job.message, /已有题目 CLASS1T2/)
+  assert.match((await publish({ kind: 'publish', dir: 'pear', team })).job.message, /CLASS1T2 已存在/)
 
   // 更新时不会重复加上简称；不写简称也能找到，确认码相同。
   const file = join(home, 'ws/pear/spec.json')

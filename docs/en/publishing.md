@@ -220,6 +220,16 @@ python <skill-dir>/oj-bridge/publish_problem.py --oj domjudge \
 - After a contest, the results can be read directly, see [Post-contest analysis](contests.md#post-contest-analysis).
 - For version differences and what to do after a failure, see the [integration notes](../../skills/algohone/oj-bridge/README.md) (Chinese).
 
+## Retry after a failure
+
+When publishing or updating a problem in the panel fails, the output has a Retry (重试) button. It does the same thing again with the same settings, without another dry run.
+
+- Retrying does not create the problem twice. If the problem is already on the judge, it stops and asks you to compare the online problem.
+- The button is missing when a second copy could be created: the judge assigns the ID, and the failure came after the upload started. Check the judge first.
+- Creating a contest has no Retry button, because the contest may already exist after a failure, see [Create the contest](contests.md#create-the-contest).
+- After a batch, click 重新核对没有发布的 (compare the unpublished ones again), then confirm publishing.
+- If the connection is cut while test data is uploaded to HOJ, the upload is repeated once automatically.
+
 ## Check after publishing
 
 After publishing to any judge except AlgoGauge, the workbench fetches the problem and compares the statement, time limit, memory limit, scores, and all test data with your local copy, and shows the visibility.

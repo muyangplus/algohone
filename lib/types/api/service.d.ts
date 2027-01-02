@@ -358,7 +358,10 @@ export declare class WorkbenchService {
     private syncojPublish;
     /** Find one AlgoGauge connection by id. */
     private requireSyncoj;
-    /** Start the one background job allowed at a time. */
+    /**
+     * Start the one background job allowed at a time.
+     * @param retry - the action that repeats a failed job, or `undefined` when repeating it is not safe.
+     */
     private startJob;
     /** Create a contest on an OJ from published problems. A dry run contacts nothing. */
     private contestPublish;
