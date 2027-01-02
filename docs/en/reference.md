@@ -146,7 +146,7 @@ Mirror and proxy addresses cannot contain an account or password. Put registries
 | `~/.algohone/appearance.json` | [Colors](panel.md#view-problem-files) of code in the panel |
 | `~/.algohone/secrets.json` | Remembered judge passwords and model API keys, encrypted, see [Remember password](panel.md#remember-password) |
 | `~/.algohone/secrets.key` | The key that decrypts them; do not share it. Absent when a master password is set |
-| `~/.algohone/passwords.json` | Record of version 0.11.2 and earlier, only used to move passwords over from the operating system |
+| `~/.algohone/passwords.json` | Record of version 0.11.1 and earlier, only used to move passwords over from the operating system |
 | `~/.algohone/cache/` | Compiled checkers, interactors, validators, and acceleration core, and the latest update check. Can be deleted at any time |
 | `~/.algohone/templates/`, `presets/`, `presets.json` | [Template presets](presets.md#template-presets): "My preset", other presets you created, and which one is in use |
 | `~/.algohone/machines.json` | [Reference machines](checking.md#reference-machine) you added |

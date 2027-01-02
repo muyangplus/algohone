@@ -1,7 +1,7 @@
 {
   "name": "algohone",
   "displayName": "算砚 AlgoHone",
-  "version": "0.12.0",
+  "version": "0.11.2",
   "description": "算砚 AlgoHone，算法竞赛出题工作台：知识点锁定、测试点与分数表设计、数据构造、本地评测，打包并发布到 Hydro、HOJ、算衡（原名 SyncOJ）、DOMjudge、QDUOJ 与 UOJ，也可以打包 HUSTOJ、洛谷与 DMOJ 题目。",
   "author": { "name": "muyangplus", "url": "https://github.com/muyangplus" },
   "homepage": "https://github.com/muyangplus/algohone",

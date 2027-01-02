@@ -146,7 +146,7 @@ agent 名称为 `claude`、`codex`、`cursor`、`gemini`、`copilot`、`opencode
 | `~/.algohone/appearance.json` | 面板中代码的[配色](panel.md#查看题目文件) |
 | `~/.algohone/secrets.json` | 记住的 OJ 密码与模型 API 密钥，已加密，见[记住密码](panel.md#记住密码) |
 | `~/.algohone/secrets.key` | 解密用的钥匙，不要发给别人。设了主密码时没有这个文件 |
-| `~/.algohone/passwords.json` | 0.11.2 及更早版本的记录，只用来把操作系统保管的密码转移过来 |
+| `~/.algohone/passwords.json` | 0.11.1 及更早版本的记录，只用来把操作系统保管的密码转移过来 |
 | `~/.algohone/cache/` | checker、interactor、校验程序与加速内核的编译缓存、最近一次检查更新的结果，可以随时删除 |
 | `~/.algohone/templates/`、`presets/`、`presets.json` | [模板预设](presets.md#模板预设)：「我的预设」、其他自建的预设、正在使用哪一套 |
 | `~/.algohone/machines.json` | 添加的[参考环境](checking.md#参考环境) |
