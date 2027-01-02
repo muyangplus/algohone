@@ -360,6 +360,8 @@ SYNCOJ_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # 评测机在工作目录里自己使用的文件名
 SYNCOJ_RESERVED = {"prog", "main.c", "main.cpp", "compile.out", "compile.err", "chk", "checker.err", "chk.out", "chk.err",
                    "in.txt", "out.txt", "ans.txt"}
+# 题面与附件的上限
+SYNCOJ_FILES, SYNCOJ_FILES_BYTES = 200, 256 << 20
 SYNCOJ_FLAG = re.compile(r"-(std=[a-z0-9+]+|O[0-3s]?|D[A-Za-z_]\w*(=[\w.]*)?|W[a-z0-9-]*|f(?!plugin)[a-z0-9-]+(=[a-z0-9-]+)?"
                          r"|g|static|m[a-z0-9-]+(=[a-z0-9-]+)?)", re.A)
 
@@ -384,11 +386,13 @@ def syncoj_testdata(p):
     if p.kind != "traditional":
         config["type"] = p.kind
     cases, subtasks, index = [], [], 0
+    # 依赖按子任务的序号写，所以有依赖时每一组都写成子任务，序号才与 p.groups 一致。
+    linked = any(group.depends for group in p.groups)
     for group in p.groups:
         names = [str(index + i) for i in range(1, len(group.cases) + 1)]
         index += len(names)
-        if len(names) > 1:
-            subtasks.append({"score": group.score, "cases": names})
+        if linked or len(names) > 1:
+            subtasks.append({"score": group.score, "cases": names, **({"depends": group.depends} if group.depends else {})})
         else:
             cases.append({"name": names[0], "score": group.score})
     if cases:
@@ -421,8 +425,23 @@ def syncoj_flags(spec):
     return " ".join(["-" + options.optimize, "-std=" + options.standard, *static, *options.others])
 
 
+def syncoj_documents(p, ident):
+    """题面与附件：(清单中的两个字段, {包内文件名: 内容})。算衡只存档，供教师下载，不发给选手。"""
+    found = {"statement": {"problem.md": p.markdown.encode("utf-8")},
+             "attachments": {os.path.basename(path): read_bytes(path) for path in p.attachments}}
+    for index, pair in enumerate(p.samples, 1):
+        for path, suffix in zip(pair, (".in", ".out")):
+            found["attachments"]["sample/%d%s" % (index, suffix)] = read_bytes(path)
+    files = {"%s/%s/%s" % (ident, folder, name): content for folder, items in found.items() for name, content in items.items()}
+    if len(files) > SYNCOJ_FILES or sum(map(len, files.values())) > SYNCOJ_FILES_BYTES:
+        raise PackageError("算衡每题的题面与附件最多 %d 个，合计 %d MB" % (SYNCOJ_FILES, SYNCOJ_FILES_BYTES >> 20))
+    listed = {folder: [{"path": path, "size": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+                       for path, content in files.items() if path.startswith("%s/%s/" % (ident, folder))] for folder in found}
+    return listed, files
+
+
 def syncoj_entry(p):
-    """清单中的一道题与它的内层数据包。"""
+    """清单中的一道题与它的全部文件。"""
     if not 100 <= p.time_ms <= 60000 or not 16 <= p.memory_mb <= 4096:
         raise PackageError("算衡的时限范围是 100 到 60000 ms，内存范围是 16 到 4096 MB")
     if len(p.cases) > 500:
@@ -455,33 +474,37 @@ def syncoj_entry(p):
         "problem_type": p.kind, "compare_mode": p.compare,
         "testdata": {"path": path, "name": ident + ".zip", "sha256": hashlib.sha256(content).hexdigest(), "size": len(content)},
     }
-    if any(g.depends for g in p.groups):
-        p.notes.append("算衡没有 subtask 依赖，依赖设置没有写入，各 subtask 独立计分")
-    if p.stack_mb and p.stack_mb != p.memory_mb:
-        p.notes.append("算衡不能单独设置栈空间，stackLimit 没有写入")
+    # 与内存限制相同时等于不单独限制，不必要求评测机支持。
+    if p.stack_mb and p.stack_mb != p.memory_mb and not answer_only:
+        if not 4 <= p.stack_mb <= 4096:
+            raise PackageError("算衡的栈空间范围是 4 到 4096 MB")
+        entry["stack_limit_mb"] = p.stack_mb
+    listed, files = syncoj_documents(p, ident)
+    entry.update(listed)
+    files[path] = content
     if p.kind == "interactive":
         p.notes.append("交互题需要评测机使用 isolate 沙箱")
     if answer_only:
         p.notes.append("选手提交的答案文件名是 %s1.out 到 %s%d.out" % (ident, ident, len(p.cases)))
-    return entry, content
+    return entry, files
 
 
 def syncoj_package(problems):
-    """一道或多道题的原生包。只在用到新功能时写版本 2，旧版算衡才能导入其余题目。"""
-    entries, files, seen, newer = [], {}, set(), False
+    """一道或多道题的原生包。格式版本 3，用到的功能写在 requires 中，算衡遇到不认识的会拒绝导入，不会丢掉它继续。"""
+    entries, files, seen = [], {}, set()
     for p in problems:
         entry, content = syncoj_entry(p)
         if entry["ident"].lower() in seen:
             raise PackageError("题目标识重复: %s" % entry["ident"])
         seen.add(entry["ident"].lower())
-        needs_v2 = p.kind != "traditional" or p.compare != "both" or entry["io_mode"] == "auto"
-        newer = newer or needs_v2
         entries.append(entry)
-        files[entry["testdata"]["path"]] = content
-    manifest = {"format": "syncoj-judge", "version": 2 if newer else 1, "problems": entries}
+        files.update(content)
+    requires = ["subtask_rules"] if any(g.depends for p in problems for g in p.groups) else []
+    if any("stack_limit_mb" in entry for entry in entries):
+        requires.append("stack_limit")
+    manifest = {"format": "syncoj-judge", "version": 3, "requires": [*requires, "problem_files"], "problems": entries}
     for p in problems:
-        p.notes[:0] = ["需要算衡 %s 或更高版本" % ("0.5.0" if newer else "0.2.0"),
-                       "算衡的题目包只含评测配置与数据，不含题面、样例与附件"]
+        p.notes.insert(0, "需要算衡 0.7.0 或更高版本")
     return {SYNCOJ_MANIFEST: json.dumps(manifest, ensure_ascii=False, indent=2), **files}
 
 

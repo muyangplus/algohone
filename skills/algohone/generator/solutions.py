@@ -6,7 +6,7 @@ solutions.py —— 一道题的解法清单：标程、暴力解法与错误解
 不写配置时按文件名查找：
     std/*      标程，预期全部 AC；std/std.cpp 排在最前，其次是其他语言的 std/std.*
     brute*     暴力解法，可以 TLE 或 MLE，不能 WA 或 RE
-    wrong*     错误解法，至少在一个测试点上 WA、TLE 或 MLE；RE 不算数
+    wrong*     错误解法，至少在一个测试点上 WA、TLE、MLE 或 OLE；RE 不算数
 语言按扩展名区分，支持 C++、C、Java、Python 与 Kotlin，见 languages.py。
 
 spec.json 的 solutions 补充或覆盖上面的结果，每项只有 source 必填：
@@ -43,8 +43,8 @@ import benchmark
 from languages import NAMES, SUFFIXES
 
 ROLES = {"std": "标程", "brute": "暴力解法", "wrong": "错误解法"}
-VERDICTS = ("AC", "WA", "TLE", "MLE", "RE")
-DEFAULT_EXPECT = {"std": ("AC",), "brute": ("AC", "TLE", "MLE"), "wrong": ("WA", "TLE", "MLE")}
+VERDICTS = ("AC", "WA", "TLE", "MLE", "OLE", "RE")
+DEFAULT_EXPECT = {"std": ("AC",), "brute": ("AC", "TLE", "MLE"), "wrong": ("WA", "TLE", "MLE", "OLE")}
 # 类别: (名称, 最高得分)。detail 能否满分由 expect 检查，因此不另设上限。
 KINDS = {"detail": ("细节错误", None), "idea": ("思路错误", 75), "slow": ("做法太慢", 75), "close": ("慢一档", 99)}
 # 没有写 kind 的错误解法超过这个分数时，需要标注类别。

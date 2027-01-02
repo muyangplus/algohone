@@ -60,6 +60,23 @@ The output starts with the C++ compiler options and the time limit of each langu
 
 The judging machine of the target judge decides the time limit, and local timing is only a reference. See [how timeouts are decided](#how-timeouts-are-decided). Memory limits are not checked on Windows.
 
+### Order of verdicts
+
+When several verdicts apply to a test, the first one from the top is used:
+
+| Situation | Verdict |
+|---|---|
+| The output exceeds 64 MB. If the answer file is larger than 32 MB, the limit is twice its size | OLE |
+| [Stopped](#how-timeouts-are-decided) after running too long, whether or not it used too much memory | TLE |
+| Crashed or returned a nonzero code, with peak memory above the limit | MLE |
+| Crashed or returned a nonzero code within the memory limit, whether or not it was too slow | RE |
+| Finished normally but over the time limit, whether or not it used too much memory | TLE |
+| Finished normally, with peak memory above the limit | MLE |
+| None of the above, and the output is wrong | WA |
+
+- When a C++ or Python program crashes because an allocation failed, that memory was never used and does not count toward the peak, so the verdict is RE. Java and Kotlin run with a heap limit equal to the memory limit, and running out of heap is MLE.
+- Interactive problems have no OLE.
+
 ### Solution languages
 
 The language of model, brute-force, and wrong solutions is determined by the file extension. Compiler and runtime options follow ICPC contests:
@@ -139,7 +156,7 @@ Solutions are found by file name. For the languages you can use, see [Solution l
 |---|---|
 | Source in `std/` | Model solution, AC on all tests |
 | `brute*` | Brute-force solution, may get TLE or MLE but not WA or RE |
-| `wrong*` | Wrong solution, gets WA, TLE, or MLE on at least one test but never RE |
+| `wrong*` | Wrong solution, gets WA, TLE, MLE, or OLE on at least one test but never RE |
 
 We recommend writing the expected result of each wrong solution in `spec.json`, which reveals solutions that fail for another reason:
 

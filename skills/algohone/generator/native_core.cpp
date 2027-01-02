@@ -38,7 +38,7 @@ void onTerminate(int) {
 
 struct Task {
     double seconds = 0;
-    unsigned long long space = 0;
+    unsigned long long space = 0, output = 0;
     // 空字符串表示沿用当前的目录与标准输入输出；err 为空而 out 不为空时，两者写到同一个文件。
     string folder, in, out, err;
     vector<string> command;
@@ -68,6 +68,11 @@ int launch(const Task &task, vector<char *> &argv) {
         struct rlimit limit;
         limit.rlim_cur = limit.rlim_max = (rlim_t)task.space;
         setrlimit(RLIMIT_AS, &limit);
+    }
+    if (task.output > 0) {
+        struct rlimit limit;
+        limit.rlim_cur = limit.rlim_max = (rlim_t)task.output;
+        setrlimit(RLIMIT_FSIZE, &limit);
     }
     execvp(argv[0], argv.data());
     return errno;
@@ -136,14 +141,15 @@ Result execute(const Task &task) {
 }
 
 int runOnce(int argc, char *argv[]) {
-    if (argc < 6) return 2;
+    if (argc < 7) return 2;
     Task task;
     task.seconds = atof(argv[3]);
     task.space = strtoull(argv[4], nullptr, 10);
-    task.command.assign(argv + 5, argv + argc);
+    task.output = strtoull(argv[5], nullptr, 10);
+    task.command.assign(argv + 6, argv + argc);
     const Result result = execute(task);
     if (result.error != 0) {
-        fprintf(stderr, "%s: %s\n", argv[5], strerror(result.error));
+        fprintf(stderr, "%s: %s\n", argv[6], strerror(result.error));
         return 1;
     }
     FILE *file = fopen(argv[2], "w");
@@ -153,12 +159,12 @@ int runOnce(int argc, char *argv[]) {
     return fclose(file) == 0 ? 0 : 1;
 }
 
-// 请求：字段数一行，随后每个字段以 \0 结尾，依次为 秒、地址空间、目录、标准输入、标准输出、错误输出、命令…。
+// 请求：字段数一行，随后每个字段以 \0 结尾，依次为 秒、地址空间、单个文件的大小、目录、标准输入、标准输出、错误输出、命令…。
 // 回复一行：0 退出码 毫秒 峰值MB 是否超时，或者 错误号 0 0 0 0。标准输入关闭后退出。
 int serve() {
     int count;
     while (scanf("%d", &count) == 1) {
-        if (getchar() != '\n' || count < 7) return 2;
+        if (getchar() != '\n' || count < 8) return 2;
         vector<string> fields(count);
         for (string &field : fields) {
             int c;
@@ -168,11 +174,12 @@ int serve() {
         Task task;
         task.seconds = atof(fields[0].c_str());
         task.space = strtoull(fields[1].c_str(), nullptr, 10);
-        task.folder = fields[2];
-        task.in = fields[3];
-        task.out = fields[4];
-        task.err = fields[5];
-        task.command.assign(fields.begin() + 6, fields.end());
+        task.output = strtoull(fields[2].c_str(), nullptr, 10);
+        task.folder = fields[3];
+        task.in = fields[4];
+        task.out = fields[5];
+        task.err = fields[6];
+        task.command.assign(fields.begin() + 7, fields.end());
         const Result result = execute(task);
         printf("%d %d %.6f %.6f %d\n", result.error, result.code, result.milliseconds, result.megabytes,
                result.expired ? 1 : 0);
@@ -267,7 +274,7 @@ int compare(const string &mode, const char *first, const char *second) {
 int main(int argc, char *argv[]) {
     const string mode = argc > 1 ? argv[1] : "";
     if (mode == "check") {
-        puts("algohone-core 1");
+        puts("algohone-core 2");
         return 0;
     }
     if (mode == "compare" && argc == 5) return compare(argv[2], argv[3], argv[4]);

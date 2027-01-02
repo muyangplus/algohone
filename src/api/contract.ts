@@ -402,7 +402,7 @@ export interface ProblemEdit {
 }
 
 /** Result of one program on one test case. */
-export type Verdict = 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE'
+export type Verdict = 'AC' | 'WA' | 'TLE' | 'MLE' | 'OLE' | 'RE'
 
 /** What a solution is for: the model solution, a brute force, or a deliberate mistake. */
 export type SolutionRole = 'std' | 'brute' | 'wrong'

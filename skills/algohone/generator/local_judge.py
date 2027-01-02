@@ -33,6 +33,9 @@ IO 与评测模式从 spec.json 读取（约定见 spec_support.py / templates/p
     - 重测：超过时限、但没有被强制结束的测试点自动重测，最多 10 次，有一次没有超过时限就按那一次的结果，并注明是压线通过。
       有一个测试点每次都超时，说明程序确实太慢，之后的不重测。开关与次数见 retest_rule。
     - 内存：峰值超过限制判 MLE；Windows 上不检查内存。
+    - 输出：写出的文件超过 64MB 判 OLE；答案文件大于 32MB 时，上限是它的两倍。
+    - 同时符合几种时取第一种：输出过多 OLE；被强制结束 TLE；自己崩溃或返回非 0，内存超限时 MLE，否则 RE；
+      正常结束但超过时限 TLE；内存超限 MLE。Java 与 Kotlin 的堆不够用时以非 0 退出，也算 MLE。
     - 输出比较：全文比较（过滤行末空格及文末换行）。
 """
 
@@ -59,6 +62,8 @@ DEFAULT_COMPILE = "-O2 -std=c++14 -static"
 COMPILE_JOBS = 4
 # 预热只需要让程序启动一次。Windows 上首次启动可能被杀毒软件拖慢，多等一会儿。
 WARM_UP_MS = 3000 if os.name == "nt" else 1000
+# 输出最多多少 MB；答案更大时取答案的两倍，正确的程序不会因此受影响
+OUTPUT_MB = 64
 # 交互题实际经过的时间最多是 CPU 时间上限的几倍，超过时多半是在互相等待
 INTERACTIVE_WAIT = 2
 # 选手程序退出后，interactor 应当在这段时间内给出结论
@@ -282,8 +287,8 @@ def stop_at(measure=False):
 class Limits:
     """运行选手程序的时间与内存限制。"""
 
-    def __init__(self, time_ms, memory_mb, folder, wait=None):
-        self.time_ms, self.memory_mb, self.folder = time_ms, memory_mb, folder
+    def __init__(self, time_ms, memory_mb, folder, wait=None, output_bytes=OUTPUT_MB << 20):
+        self.time_ms, self.memory_mb, self.folder, self.output_bytes = time_ms, memory_mb, folder, output_bytes
         factor, extra = wait or stop_at()
         self.timeout = max(0.05, time_ms / 1000.0 * factor + extra)
         self.measured = os.name != "nt"
@@ -296,7 +301,7 @@ class Limits:
             return list(program)
         native = runner.available()
         launcher = [native, "run"] if native else [sys.executable, "-S", "-E", RUNNER]
-        return [*launcher, self.report, str(timeout or self.timeout), str(self.space(program)), *program]
+        return [*launcher, self.report, str(timeout or self.timeout), str(self.space(program)), str(self.output_bytes + 1), *program]
 
     def space(self, program):
         """地址空间上限的字节数，远高于内存限制，只防止失控的程序耗尽整机内存；0 为不限制，见 languages.Command。"""
@@ -320,6 +325,10 @@ class Limits:
             report = json.load(f)
         os.remove(self.report)
         return report["returncode"], report["elapsed_ms"], report["peak_mb"], report["timeout"], report["cpu_ms"]
+
+    def flooded(self, *paths):
+        """写出的文件有没有超过上限。程序最多能多写一个字节，用来区分恰好等于上限的情况。"""
+        return any(os.path.isfile(path) and os.path.getsize(path) > self.output_bytes for path in paths)
 
     def exceeded(self, peak_mb):
         return peak_mb is not None and peak_mb > self.memory_mb
@@ -359,11 +368,14 @@ def run_command(command, timeout, **options):
 
 
 def run_program(program, limits, stdin_path, stdout_path, stderr_path, workdir=None):
-    """运行一次选手程序，输出写入文件；超时时抛出 TimeoutExpired。"""
-    outcome = runner.run(program, limits.timeout, limits.space(program), workdir, stdin_path, stdout_path, stderr_path)
+    """运行一次选手程序，输出写入文件；被强制结束时抛出 TimeoutExpired，它的 peak_mb 是内存峰值。"""
+    outcome = runner.run(program, limits.timeout, limits.space(program), workdir, stdin_path, stdout_path, stderr_path,
+                         limits.output_bytes + 1)
     code, elapsed_ms, peak_mb, expired = outcome or run_with_python(program, limits, stdin_path, stdout_path, stderr_path, workdir)
-    if expired and not limits.exceeded(peak_mb):
-        raise subprocess.TimeoutExpired(program, limits.timeout)
+    if expired:
+        error = subprocess.TimeoutExpired(program, limits.timeout)
+        error.peak_mb = peak_mb
+        raise error
     return code, elapsed_ms, peak_mb
 
 
@@ -490,16 +502,17 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
 
     message = " ".join((read_tail(inter_log) + " " + read_tail(sol_log)).split())[:200]
     detail = "%.1fms%s" % (elapsed_ms, (" " + message) if message else "")
+    slow = elapsed_ms > limits.time_ms
+    if slow and (expired or code == 0 and limits.exceeded(peak_mb)):
+        return "TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms), elapsed_ms
+    if expired:
+        return "TLE", "经过 %.0fms 仍没有结束，只用了 %.0fms 的 CPU 时间，可能在等待对方，例如输出后没有刷新" % (wall_ms, elapsed_ms), None
     if limits.exceeded(peak_mb):
         return "MLE", memory_detail(peak_mb, limits), elapsed_ms
-    if expired:
-        if elapsed_ms > limits.time_ms:
-            return "TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms), elapsed_ms
-        return "TLE", "经过 %.0fms 仍没有结束，只用了 %.0fms 的 CPU 时间，可能在等待对方，例如输出后没有刷新" % (wall_ms, elapsed_ms), None
     # interactor 判错后会先退出，选手程序随后因管道关闭而异常，此时以 interactor 的结论为准。
     if code != 0 and inter.returncode == 0:
         return "RE", "solution exit=%d%s" % (code, (" " + message) if message else ""), elapsed_ms
-    if inter.returncode == 0 and elapsed_ms > limits.time_ms:
+    if inter.returncode == 0 and slow:
         return "TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms), elapsed_ms
     return ("AC" if inter.returncode == 0 else "WA"), detail, elapsed_ms
 
@@ -629,6 +642,8 @@ class Evaluator:
         self.memory_mb = memory_mb or parse_memory_mb(spec.get("memory", DEFAULT_MEMORY))
         self.data_dir = os.path.join(self.pdir, "data")
         self.pairs = self._find_pairs()
+        largest = max(os.path.getsize(os.path.join(self.data_dir, out)) for _, out in self.pairs)
+        self.output_bytes = max(OUTPUT_MB << 20, 2 * largest)
         io_mode, io_in, io_out = resolve_io(spec)
         self.judge = resolve_judge(spec)
         self.mode = resolve_mode(spec)
@@ -663,7 +678,7 @@ class Evaluator:
     def limits_of(self, program, relax=1, wait=None):
         """program 是编译得到的 languages.Command；relax 是时限再放宽几倍。"""
         time_ms = scaled_time(self.time_ms, time_factor(self.factors, program.language))
-        return Limits(round(time_ms * relax), self.memory_mb, self.folder, wait)
+        return Limits(round(time_ms * relax), self.memory_mb, self.folder, wait, self.output_bytes)
 
     def _find_pairs(self):
         if not os.path.isdir(self.data_dir):
@@ -858,10 +873,13 @@ class Evaluator:
     def _run_case(self, program, limits, interactor_exe, checker_exe, in_name, out_name, workdir):
         file_io = self.file_io
         in_path, exp_path = os.path.join(self.data_dir, in_name), os.path.join(self.data_dir, out_name)
-        elapsed_ms = None
+        elapsed_ms, written = None, []
 
         def result(verdict, detail):
             return CaseResult(in_name, verdict, detail, elapsed_ms)
+
+        def flooded():
+            return result("OLE", "输出超过 %dMB" % (limits.output_bytes >> 20)) if limits.flooded(*written) else None
 
         try:
             if interactor_exe:
@@ -872,9 +890,11 @@ class Evaluator:
                 return case
             actual_path = os.path.join(workdir, file_io[1] if file_io else "actual.out")
             err_path = os.path.join(workdir, "program.err")
+            written += [actual_path, err_path]
             if file_io:
                 shutil.copyfile(in_path, os.path.join(workdir, file_io[0]))
                 stdout_path = os.path.join(workdir, "program.out")
+                written.append(stdout_path)
                 # auto_io 为真时标准输入输出也可用：输入同时来自 stdin，没有输出文件时取 stdout。
                 code, elapsed_ms, peak_mb = run_program(
                     program, limits, in_path if self.auto_io else os.devnull, stdout_path, err_path, workdir)
@@ -883,14 +903,17 @@ class Evaluator:
             else:
                 code, elapsed_ms, peak_mb = run_program(program, limits, in_path, actual_path, err_path)
 
+            # 同时符合几种时取第一种，顺序见文件开头。
+            if flooded() or os.name != "nt" and code == -signal.SIGXFSZ:
+                return flooded() or result("OLE", "写出的文件超过 %dMB" % (limits.output_bytes >> 20))
+            if code == 0 and elapsed_ms > limits.time_ms:
+                return result("TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms))
             if limits.exceeded(peak_mb):
                 return result("MLE", memory_detail(peak_mb, limits))
             if code != 0:
                 if languages.ran_out_of_memory(program, read_tail(err_path, 4000)):
                     return result("MLE", "Java 虚拟机的堆超过 %dMB" % self.memory_mb)
                 return result("RE", read_tail(err_path))
-            if elapsed_ms > limits.time_ms:
-                return result("TLE", "%.1fms > %dms" % (elapsed_ms, limits.time_ms))
             if checker_exe:
                 ck, ck_ms = run_checker(checker_exe, in_path, actual_path, exp_path, max(limits.timeout, 10))
                 if ck is None:
@@ -899,8 +922,10 @@ class Evaluator:
                 return result("AC" if ck.returncode == 0 else "WA", "%.1fms%s" % (elapsed_ms, (" " + msg) if msg else ""))
             same = same_output(actual_path, exp_path, self.judge.get("compare") or "both")
             return result("AC" if same else "WA", "%.1fms" % elapsed_ms)
-        except subprocess.TimeoutExpired:
-            return result("TLE", "超过 %dms，已终止" % limits.time_ms)
+        except subprocess.TimeoutExpired as error:
+            peak_mb = getattr(error, "peak_mb", None)
+            return flooded() or result("TLE", "超过 %dms，已终止%s" % (
+                limits.time_ms, "；内存也超过限制，%s" % memory_detail(peak_mb, limits) if limits.exceeded(peak_mb) else ""))
         except Exception as e:
             return result("RE", str(e)[-200:])
 

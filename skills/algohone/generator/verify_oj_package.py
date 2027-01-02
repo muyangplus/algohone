@@ -139,10 +139,17 @@ def check_dmoj(files):
         + full_score(sum(map(int, re.findall(r"points: (\d+)", text))))
 
 
+# 版本 3 的 requires 中认得的功能
+SYNCOJ_FEATURES = {"subtask_rules", "stack_limit", "problem_files"}
+
+
 def check_syncoj(files):
     manifest = json.loads(files["syncoj-problems.json"])
-    if manifest["format"] != "syncoj-judge" or manifest["version"] not in (1, 2):
+    if manifest["format"] != "syncoj-judge" or manifest["version"] not in (1, 2, 3):
         return ["不是算衡原生题目包"]
+    version, requires = manifest["version"], manifest.get("requires", [])
+    if version >= 3 and not ("requires" in manifest and set(requires) <= SYNCOJ_FEATURES):
+        return ["题目包用到了不认识的功能: %s" % "、".join(sorted(set(requires) - SYNCOJ_FEATURES)) if requires else "版本 3 的清单缺少 requires"]
     errors, idents = [], [p["ident"] for p in manifest["problems"]]
     if not idents or len({ident.lower() for ident in idents}) != len(idents):
         errors.append("没有题目，或题目标识重复")
@@ -150,6 +157,11 @@ def check_syncoj(files):
         content = files[problem["testdata"]["path"]]
         if hashlib.sha256(content).hexdigest() != problem["testdata"]["sha256"]:
             errors.append("%s: 数据包的 sha256 与清单不符" % problem["ident"])
+        for item in problem.get("statement", []) + problem.get("attachments", []):
+            if item["path"] not in files:
+                errors.append("%s: 缺少 %s" % (problem["ident"], item["path"]))
+            elif hashlib.sha256(files[item["path"]]).hexdigest() != item["sha256"]:
+                errors.append("%s: %s 的 sha256 与清单不符" % (problem["ident"], item["path"]))
         newer = problem["problem_type"] != "traditional" or problem["compare_mode"] != "both" or problem["io_mode"] == "auto"
         if newer and manifest["version"] < 2:
             errors.append("%s: 用到了版本 2 的功能，清单却写着版本 1" % problem["ident"])
@@ -157,6 +169,12 @@ def check_syncoj(files):
             names = set(archive.namelist())
             config = json.loads(archive.read("config.json"))
         single, groups = config.get("cases", []), config.get("subtasks", [])
+        used = {"subtask_rules": any(g.get("depends") or g.get("scoring", "min") != "min" for g in groups),
+                "stack_limit": problem.get("stack_limit_mb") is not None,
+                "problem_files": "statement" in problem or "attachments" in problem}
+        errors += ["%s: 用到了 %s，清单的 requires 没有写明" % (problem["ident"], name) for name, on in used.items() if on and name not in requires]
+        errors += ["%s: 子任务 %d 依赖的子任务不存在" % (problem["ident"], i) for i, g in enumerate(groups, 1)
+                   if not set(g.get("depends", [])) <= set(range(1, len(groups) + 1)) - {i}]
         cases = [c["name"] for c in single] + [name for g in groups for name in g["cases"]]
         found = match_cases(names, [(n + ".in", n + ".ans") for n in cases], suffix="ans")
         found += full_score(sum(item["score"] for item in single + groups))

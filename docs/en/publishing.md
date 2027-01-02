@@ -62,8 +62,8 @@ python <skill-dir>/generator/build_oj_package.py apple --target syncoj --out app
 python <skill-dir>/generator/build_oj_package.py apple pear plum --target syncoj --out contest-syncoj.zip
 ```
 
-To publish it, see [Publish to AlgoGauge](#publish-to-algogauge). You can also import this zip into a contest in the AlgoGauge admin site, where the format is detected automatically. Traditional problems need AlgoGauge 0.2.0 or later.
-Interactive, function-interaction, and output-only problems, as well as non-default comparison methods, need 0.5.0 or later, and you are told so when packaging.
+To publish it, see [Publish to AlgoGauge](#publish-to-algogauge). You can also import this zip into a contest in the AlgoGauge admin site, where the format is detected automatically.
+Packages need AlgoGauge 0.7.0 or later. They include subtask dependencies, the stack limit, the statement, samples, and attachments.
 For how settings are mapped, see the [generator notes](../../skills/algohone/generator/README.md#算衡) (Chinese).
 
 ### Language time limits and compiler options
@@ -187,7 +187,7 @@ python <skill-dir>/syncoj-bridge/publish_problem.py --base http://192.168.1.10:8
 - A dry run uploads the package, which AlgoGauge only stores temporarily without changing the session.
 - Problems published together are either all written or not written at all.
 - AlgoGauge uses HTTP by default, so the token is sent in plain text. Use it only on a trusted internal network, and limit the token to one session and a short expiry.
-- AlgoGauge does not store statements, samples, or attachments, so distribute them separately.
+- The statement, samples, and attachments are stored in AlgoGauge with the package, and teachers can download them in the problem's 评测设置 (judging settings). AlgoGauge does not send them to contestants, so distribute them separately.
 
 ## Publish to DOMjudge, QDUOJ, or UOJ
 

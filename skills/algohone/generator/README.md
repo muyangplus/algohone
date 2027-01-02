@@ -155,21 +155,24 @@ P01-hoj.zip
 
 直接生成算衡自己的 `syncoj-judge` 格式，导入时不经过其他 OJ 格式的转换。
 
-| `spec.json` 设置 | 算衡中的结果 | 最低版本 |
-|---|---|---|
-| 默认 | 传统题，标准输入输出 | 0.2.0 |
-| `io.type=file` | 传统题，文件读写，文件名照写 | 0.2.0 |
-| `judge.checker` | testlib checker，连同同目录的头文件与 `testlib.h` | 0.2.0 |
-| `subtasks`、`judge.mode=acm` | 捆绑的子任务；求和型拆成单点 | 0.2.0 |
-| `judge.compare` | 比较方式 `trailing_spaces`、`trailing_newlines`、`strict` | 0.5.0 |
-| `judge.type=interactive` + `judge.interactor` | 交互题，评测机要使用 isolate 沙箱 | 0.5.0 |
-| `judge.type=grader` + `judge.grader` | 函数交互题，`grader.cpp` 与同目录的头文件一起写入 | 0.5.0 |
-| `judge.type=answer_only` | 提交答案题，答案文件名为 `<标识>1.out` 起 | 0.5.0 |
+| `spec.json` 设置 | 算衡中的结果 |
+|---|---|
+| 默认 | 传统题，标准输入输出 |
+| `io.type=file` | 传统题，文件读写，文件名照写 |
+| `judge.checker` | testlib checker，连同同目录的头文件与 `testlib.h` |
+| `subtasks`、`judge.mode=acm` | 捆绑的子任务；求和型拆成单点 |
+| `judge.compare` | 比较方式 `trailing_spaces`、`trailing_newlines`、`strict` |
+| `judge.type=interactive` + `judge.interactor` | 交互题，评测机要使用 isolate 沙箱 |
+| `judge.type=grader` + `judge.grader` | 函数交互题，`grader.cpp` 与同目录的头文件一起写入 |
+| `judge.type=answer_only` | 提交答案题，答案文件名为 `<标识>1.out` 起 |
+| `subtasks` 的 `if`、`stackLimit` | 子任务的依赖、单独的栈限制 |
 
-- 只有包里用到 0.5.0 的功能时才写格式版本 2，其余写版本 1。低于 0.5.0 的算衡会拒绝整个版本 2 的包。
+- 包里总是带有题面，所以格式版本都是 3，需要算衡 0.7.0 或更高版本，更旧的算衡会拒绝导入。用到的功能写在 `requires` 中。
+- 有 subtask 依赖时，每一组都写成子任务，单个测试点的组也一样，依赖按子任务的序号写。用到依赖或栈限制时，算衡的评测机也要是 0.7.0 或更高版本。
+- `stackLimit` 与内存限制不同时才写入，范围是 4 到 4096 MB。
+- 题面写为 `statement/problem.md`，样例与 `additional_file/` 写在 `attachments/` 中。算衡只存档，供教师下载，不发给选手；更新题目时整批替换。
 - 题目标识是选手的目录与源文件名：文件读写题取输入文件的主名，其余取题目目录名，不合规时取 `pid`。
 - `compile.cpp` 会写成该题的编译参数，其中标准与优化级别以外的参数只有算衡使用。不写时使用算衡的默认参数 `-O2 -std=c++14`。
-- 题面、样例、附件、subtask 依赖与 `stackLimit` 没有对应的位置，不会写入。
 - `judge.type=grader` 与 `answer_only`、非默认的 `judge.compare` 不能打包到 Hydro、HOJ 等 OJ，会报错；LemonLime 支持函数交互题。
 
 ## 盲审（blind_review.py）
@@ -208,10 +211,11 @@ python generator/blind_review.py <路径>...
   有一个测试点每次都超时，之后的跳过重测。开关与次数保存在数据目录的 `retest.json`，用 `algohone config retest` 与 `retest-times` 修改
 - 支持 stdio 与 `spec.json` 中的 `fileIO`
 - 输出比较：OI 全文比较（过滤行末空格及文末换行）
-- 逐点输出 AC/WA/TLE/MLE/RE 与得分
+- 逐点输出 AC/WA/TLE/MLE/OLE/RE 与得分。同时符合几种时依次取：OLE；被强制结束 TLE；自己崩溃或返回非 0，内存超限时 MLE，否则 RE；超过时限 TLE；内存超限 MLE
 - 计分：逐点相加；`acm` 模式全部通过才得分；`subtasks` 按 `type` 取最低（`min`，默认）、求和（`sum`）或最高（`max`），
   依赖的子任务全部通过后才计分
 - 内存：峰值超过题目的 `memory` 时判 MLE；Windows 上不检查
+- 输出：写出的文件超过 64 MB 时判 OLE；答案文件大于 32 MB 时，上限是它的两倍
 - 支持 testlib checker（`judge.checker`）与交互题 interactor（`judge.interactor`）：
   自动加 `-I generator/testlib`；内置 testlib.h v0.9.41（MIT，见 `testlib/README.md`）
 - Windows 本地时间仅参考；正式时限以目标 OJ 的评测机为准

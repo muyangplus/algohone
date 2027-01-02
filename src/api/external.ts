@@ -85,7 +85,7 @@ function flag(request: JsonRecord, field: string): boolean {
 
 const LANGUAGES: Readonly<Record<string, string>> = { '.cpp': 'cpp', '.c': 'c', '.java': 'java', '.py': 'python', '.kt': 'kotlin' }
 const languageOf = (source: string): string | undefined => LANGUAGES[posix.extname(source)]
-const EXPECTED: Readonly<Record<string, readonly string[]>> = { std: ['AC'], brute: ['AC', 'TLE', 'MLE'], wrong: ['WA', 'TLE', 'MLE'] }
+const EXPECTED: Readonly<Record<string, readonly string[]>> = { std: ['AC'], brute: ['AC', 'TLE', 'MLE'], wrong: ['WA', 'TLE', 'MLE', 'OLE'] }
 const ROLES = Object.keys(EXPECTED)
 
 /** 题目的全部解法，规则与 `generator/solutions.py` 一致；写错的项略过，由检查题目报告。 */

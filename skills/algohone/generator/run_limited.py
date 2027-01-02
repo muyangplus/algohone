@@ -4,7 +4,7 @@
 run_limited.py —— 运行一个程序，限制时间并测量峰值内存（local_judge.py 在加速内核不能使用时调用，不支持 Windows）。
 
 用法:
-    python run_limited.py <结果文件> <时限秒数> <地址空间上限字节，0 为不限制> <程序> [参数...]
+    python run_limited.py <结果文件> <时限秒数> <地址空间上限字节，0 为不限制> <每个文件的字节上限，0 为不限制> <程序> [参数...]
 
 标准输入输出原样交给被测程序，结果以 JSON 写入结果文件：
     {"returncode": 0, "elapsed_ms": 12.3, "peak_mb": 4.5, "timeout": false, "cpu_ms": 11.8}
@@ -23,16 +23,19 @@ import time
 
 
 def main():
-    report, timeout, space = sys.argv[1], float(sys.argv[2]), int(sys.argv[3])
+    report, timeout, space, output = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+    command = sys.argv[5:]
     try:
         # 远高于题目内存限制，只防止失控的程序耗尽整机内存；是否超限看峰值。
         if space:
             resource.setrlimit(resource.RLIMIT_AS, (space, space))
+        if output:
+            resource.setrlimit(resource.RLIMIT_FSIZE, (output, output))
     except (ValueError, OSError):
         pass
     start = time.perf_counter()
     # Python 自己忽略这两个信号，被测程序应当按系统默认处理。
-    child = os.posix_spawnp(sys.argv[4], sys.argv[4:], os.environ, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ])
+    child = os.posix_spawnp(command[0], command, os.environ, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ])
     expired = []
 
     def kill():
