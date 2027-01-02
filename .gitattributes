@@ -1,0 +1,2 @@
+# 在 Windows 上取出时也保持 Linux 换行，示例题的数据才能通过校验。
+* text=auto eol=lf

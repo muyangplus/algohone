@@ -20,6 +20,7 @@ verify_package.py —— 校验 Hydro 原生题目包 zip（纯标准库）。
 import sys
 import zipfile
 
+import utf8_output  # noqa: F401  输出固定为 UTF-8
 from yaml_lite import YamlError, load
 
 

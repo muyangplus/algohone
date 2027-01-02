@@ -272,7 +272,7 @@ python generator/validate_data.py examples/demo
 
 - 用题目根目录的 `validator.cpp` 检查 `data/` 与 `sample/` 中的每个 `.in`，任何一个不合法时退出码为 1。
 - 没有 `validator.cpp` 时只给出 `[note]`，退出码为 0，打包不受影响。
-- 校验程序使用 testlib，以 `registerValidation(argc, argv)` 开头，以 `inf.readEof()` 结尾。空格与换行必须和题面格式完全一致。
+- 校验程序使用 testlib，以 `registerValidation(argc, argv)` 开头，以 `inf.readEof()` 结尾。空格与换行必须和题面格式完全一致，在 Windows 上也要用 Linux 换行。
 - `validator.group()` 是测试点名（`data/7.in` 为 `"7"`），用来检查各档的范围与特殊性质；为空时必须按总体范围检查。
 - `[warn] data/ 中没有取到` 列出没有达到总体上下界的变量，样例不计入。变量名不能含数字；
   确实取不到的界，在名字前（下界）或后（上界）加 `~`，例如 `inf.readInt(1, n, "~k")`。

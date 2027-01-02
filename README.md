@@ -103,7 +103,8 @@ npx @muyangplus/algohone panel
 - 算衡可以用访问令牌在面板内发布，需要算衡 0.7.0 或更高版本；更早的版本请在它的后台导入题目包。
 - DOMjudge、QDUOJ 与 UOJ 社区版可以在面板内发布、核对、更新题目与创建比赛，不能读取成绩，也只在本地搭建的实例上验证过。
 - HUSTOJ、洛谷与 DMOJ 只生成题目包，需要自己导入。HUSTOJ 与洛谷没有在真实实例上验收。
-- Cursor、Antigravity、Devin、Cline、Kiro、Windows 与 macOS 没有实测，模型 API 只用模拟的服务测过。
+- Windows 上只测过一部分：在 Windows 11 上试用过检查题目、验题、打包、面板与记住密码，校验数据、重造数据与对拍由自动测试检查。macOS 没有实测。
+- Cursor、Antigravity、Devin、Cline 与 Kiro 没有实测，模型 API 只用模拟的服务测过。
 
 各 OJ 验证过的版本见[验证情况](docs/publishing.md#验证情况)。首次发布到正式站点前，请先用一道对选手隐藏的题目试验，并到网页上核对。
 
