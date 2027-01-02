@@ -118,7 +118,9 @@ algohone pick 2:4-6:贪心,堆 1:7- --save "春季训练赛" --json --root <工�
 ## `info`
 
 返回算砚的版本 `version`、工作台根目录 `root` 与可用的接口名称 `operations`。有令牌时，`operations` 只列出它能用的。
-`token` 是正在使用的访问令牌：`id`、`name`、`scopes`、`root` 与 `expiresAt`，不过期时 `expiresAt` 为 `null`。没有设置令牌时 `token` 为 `null`。这个接口不需要权限。
+`token` 是正在使用的访问令牌：`id`、`name`、`scopes`、`root` 与 `expiresAt`，不过期时 `expiresAt` 为 `null`。
+`permissions` 与 `scopes` 相同，`expires_at` 与 `expiresAt` 是同一时间，写成 `2026-03-01T08:30:00Z`，便于和其他程序的令牌接口统一处理。0.11.2 起提供。
+没有设置令牌时 `token` 为 `null`。这个接口不需要权限。
 
 ## 各接口要求的权限
 

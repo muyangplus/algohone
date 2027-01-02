@@ -19,7 +19,7 @@ from legacy import home_dir, setting
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "native_core.cpp")
-VERSION = "algohone-core 1"
+VERSION = "algohone-core 3"
 # 静态链接的程序启动更快；macOS 不支持，此时去掉。
 FLAGS = (["-O2", "-std=c++14", "-static"], ["-O2", "-std=c++14"])
 # 输出超过这个大小时才交给内核比较，更小的直接在 Python 中完成。
@@ -86,9 +86,12 @@ class Server:
     def __init__(self, command):
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-    def run(self, command, seconds, space, folder, stdin, stdout, stderr=""):
-        """返回 (退出码, 毫秒, 峰值 MB, 是否超时)。space 为 0 时不限制地址空间；stderr 为空时与 stdout 写到同一个文件。"""
-        fields = [repr(float(seconds)), str(int(space)), folder or "", stdin, stdout, stderr, *command]
+    def run(self, command, seconds, space, folder, stdin, stdout, stderr="", output=0, memory=0):
+        """返回 (退出码, 毫秒, 峰值 MB, 是否超时)。space 为 0 时不限制地址空间；stderr 为空时与 stdout 写到同一个文件。
+
+        output 是写出的每个文件最多多少字节；memory 是物理内存最多多少字节，超过时立即结束。0 为不限制。
+        """
+        fields = [repr(float(seconds)), str(int(space)), str(int(output)), str(int(memory)), folder or "", stdin, stdout, stderr, *command]
         try:
             self.process.stdin.write(b"%d\n" % len(fields) + b"".join(os.fsencode(field) + b"\0" for field in fields))
             self.process.stdin.flush()
@@ -150,7 +153,7 @@ class Pool:
 _native = []
 
 
-def run(command, seconds, space, folder, stdin, stdout, stderr=""):
+def run(command, seconds, space, folder, stdin, stdout, stderr="", output=0, memory=0):
     """用内核运行一次，参数与返回值见 Server.run；不能使用内核时返回 None。"""
     exe = available()
     if exe is None:
@@ -158,7 +161,7 @@ def run(command, seconds, space, folder, stdin, stdout, stderr=""):
     with _lock:
         if not _native:
             _native.append(Pool([exe, "serve"]))
-    return _native[0].run(command, seconds, space, folder, stdin, stdout, stderr)
+    return _native[0].run(command, seconds, space, folder, stdin, stdout, stderr, output, memory)
 
 
 class PythonHosts:

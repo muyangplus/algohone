@@ -62,8 +62,8 @@ python <技能目录>/generator/build_oj_package.py apple --target syncoj --out 
 python <技能目录>/generator/build_oj_package.py apple pear plum --target syncoj --out contest-syncoj.zip
 ```
 
-发布方法见[发布到算衡](#发布到算衡)。也可以在算衡后台的比赛中导入这个 zip，格式会自动识别。传统题需要算衡 0.2.0 或更高版本；
-交互题、函数交互题、提交答案题与非默认的比较方式需要 0.5.0 或更高版本，打包时会给出提示。
+发布方法见[发布到算衡](#发布到算衡)。也可以在算衡后台的比赛中导入这个 zip，格式会自动识别。
+题目包需要算衡 0.7.0 或更高版本，包含子任务依赖、栈限制、题面、样例与附件。
 各项设置的对应关系见[生成器说明](../skills/algohone/generator/README.md#算衡)。
 
 ### 语言时限与编译选项
@@ -187,7 +187,7 @@ python <技能目录>/syncoj-bridge/publish_problem.py --base http://192.168.1.1
 - 预演会上传题目包，算衡只暂存文件，不改动场次。
 - 一次发布的题目全部写入，或全部不写入。
 - 算衡默认使用 HTTP，令牌以明文传输，只在可信的内网中使用，并给令牌限定场次与较短的有效期。
-- 算衡不保存题面、样例与附件，请另行分发。
+- 题面、样例与附件随题目包保存在算衡中，教师可以在题目的「评测设置」中下载。算衡不会把它们发给选手，请另行分发。
 
 ## 发布到 DOMjudge、QDUOJ 或 UOJ
 

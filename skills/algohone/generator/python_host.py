@@ -35,7 +35,7 @@ def preload(tree):
 
 def execute(fields):
     """返回 None 表示现在处于子进程，应当开始执行程序；否则返回回复的内容。"""
-    seconds, space, folder, given, output, errors, *args = fields
+    seconds, space, _, _, folder, given, output, errors, *args = fields
     start = time.perf_counter()
     child = os.fork()
     if child == 0:

@@ -48,7 +48,7 @@ const RULES = [
   [/^lines\.json$|^scripts\/lines_cases\.json$|^tools\/update_lines\.mjs$/, ['update']],
   [/^tools\/update_drill\.mjs$/, ['drill']],
   [/^tools\/release_notes\.mjs$/, ['update']],
-  [/^tools\/test_oj_packages\.py$/, ['packages']],
+  [/^tools\/(?:test_oj_packages\.py|contract_cases\.json)$/, ['packages']],
   [/^tools\/speed_calibration\.(?:py|cpp)$/, ['quality']],
   [/^tools\/test_import\.py$/, ['import']],
   [/^tools\/test_platform\.py$/, ['platform']],

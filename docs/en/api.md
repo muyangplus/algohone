@@ -118,7 +118,9 @@ If there are not enough problems, the exit code is 1 and nothing is saved. If th
 ## `info`
 
 Returns the AlgoHone `version`, the workbench `root`, and the names of the available `operations`. With a token, `operations` lists only what the token can use.
-`token` describes the access token in use: `id`, `name`, `scopes`, `root`, and `expiresAt`, which is `null` if it does not expire. Without a token, `token` is `null`. This interface needs no permission.
+`token` describes the access token in use: `id`, `name`, `scopes`, `root`, and `expiresAt`, which is `null` if it does not expire.
+`permissions` is the same as `scopes`, and `expires_at` is the same time as `expiresAt`, written as `2026-03-01T08:30:00Z`, so they can be handled like the token interfaces of other programs. Available since 0.11.2.
+Without a token, `token` is `null`. This interface needs no permission.
 
 ## Permissions of each interface
 
