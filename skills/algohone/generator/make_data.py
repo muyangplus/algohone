@@ -47,6 +47,7 @@ from check_state import ignored_folder
 from legacy import STATE_FOLDER
 from local_judge import (DEFAULT_COMPILE, Limits, build_program, compile_source, load_spec, parse_memory_mb, parse_time_ms, read_tail,
                          run_command, run_program, use_linux_newlines)
+from plain_paths import plain_paths
 from solutions import SolutionError, find_solution
 from spec_support import (DEFAULT_MEMORY, grader_path, limit_errors, resolve_compile, resolve_io, resolve_judge, resolve_time_factors,
                           scaled_time, time_factor)
@@ -174,7 +175,9 @@ def generate(pdir, commands, programs, work):
                 shutil.copy2(entry.path, data)
     written = {}
     for command in commands:
-        argv = programs[command.source] + ([] if command.target else [data]) + command.args
+        # 生成器在 work 中运行，路径写不进命令行时改用相对路径，见 plain_paths.py。
+        folder = plain_paths(work, data)[1]
+        argv = programs[command.source] + ([] if command.target else folder) + command.args
         output = os.path.join(data, command.target) if command.target else os.path.join(work, "generator.log")
         if command.target in written:
             raise DataError("测试点 %s 由两条命令生成" % command.target)

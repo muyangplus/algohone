@@ -27,6 +27,7 @@ IO 与评测模式从 spec.json 读取（约定见 spec_support.py / templates/p
     - standard：stdin/stdout 管道；file：临时工作区，std 读/写 io 文件名，比对写出的文件。
     - spj：按 testlib 命令行约定调用 checker <input> <output> <answer>，
       退出码 0 = AC，否则 WA（checker 源码放 data/ 或 checker/ 下）。
+      checker 或 interactor 自己出错时没有结论，判 SE，见 helper_failure。
     - 计分：traditional 逐点；acm 全部通过才得分；subtask 按 type 取最低（min，默认）、求和（sum）
       或最高（max），依赖的 subtask 全部通过才计分。
     - 超时：用时超过时限就判 TLE；到时限的 1.2 倍还没有跑完就强制结束，不再测超过多少。见 benchmark.py。
@@ -77,6 +78,7 @@ import languages
 import runner
 from benchmark import Machine, limit_factor, relaxation, widen
 from legacy import home_dir, setting
+from plain_paths import plain_paths
 from solutions import main_std
 from spec_support import (DEFAULT_MEMORY, case_points, factors_text, find_checker_source, grader_path, limit_errors, parse_memory_mb,
                           parse_time_ms, resolve_compile, resolve_io, resolve_judge, resolve_mode, resolve_time_factors,
@@ -422,11 +424,26 @@ def read_tail(path, limit=200):
         return f.read().decode("utf-8", "replace")[-limit:]
 
 
-def run_checker(checker_exe, in_path, actual_path, exp_path, timeout):
+def helper_failure(code):
+    """按退出码判断 checker 或 interactor 是否没有得出结论，返回原因；正常给出结论时返回 None。
+
+    testlib 在题目有错或打不开答案文件时返回 3；在 Windows 上打不开输入文件时会直接崩溃，没有任何输出。
+    """
+    if code == 3:
+        return "报告题目或数据有错，退出码 3"
+    # Windows 的崩溃代码从 0xC0000000 开始，0xFFFFFFFF 是程序自己返回的 -1。
+    if code < 0 or 0xC0000000 <= code < 0xFFFFFFFF:
+        return "崩溃，退出码 %s" % (code if code < 0 else "0x%X" % code)
+    return None
+
+
+def run_checker(checker_exe, in_path, actual_path, exp_path, timeout, folder):
+    """folder 是可以写入的临时目录，见 plain_paths.py。"""
+    cwd, paths = plain_paths(folder, in_path, actual_path, exp_path)
     st = time.perf_counter()
     try:
         # checker 常引用选手输出的内容，其中可能有任意字节
-        cp = subprocess.run([checker_exe, in_path, actual_path, exp_path],
+        cp = subprocess.run([checker_exe, *paths], cwd=cwd,
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         elapsed_ms = (time.perf_counter() - st) * 1000
     except subprocess.TimeoutExpired:
@@ -457,10 +474,10 @@ def _pump(src, dst):
             pass
 
 
-def _connect(program_command, interactor_command, stack, sol_err, inter_err, workdir, cpu_seconds):
+def _connect(program_command, interactor_command, inter_dir, stack, sol_err, inter_err, workdir, cpu_seconds):
     """启动选手程序与 interactor，两者的标准输入输出互相连接，返回 (选手程序, interactor, 之后要等待的线程)。"""
     if os.name == "nt":
-        inter = subprocess.Popen(interactor_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=inter_err)
+        inter = subprocess.Popen(interactor_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=inter_err, cwd=inter_dir)
         stack.callback(stop, inter)
         sol = subprocess.Popen(program_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sol_err, cwd=workdir)
         stack.callback(stop, sol)
@@ -475,7 +492,7 @@ def _connect(program_command, interactor_command, stack, sol_err, inter_err, wor
     for end in (from_sol, from_inter):
         stack.callback(os.close, end)
     try:
-        inter = subprocess.Popen(interactor_command, stdin=from_sol, stdout=inter_out, stderr=inter_err)
+        inter = subprocess.Popen(interactor_command, stdin=from_sol, stdout=inter_out, stderr=inter_err, cwd=inter_dir)
         stack.callback(stop, inter)
         # 经过的时间放得很宽，只是太慢的程序由 CPU 时间的上限终止，不必等那么久。
         sol = subprocess.Popen(program_command, stdin=from_inter, stdout=sol_out, stderr=sol_err, cwd=workdir,
@@ -497,10 +514,19 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
     错误输出写入文件，不会因管道写满而卡住。
     """
     sol_log, inter_log = (os.path.join(workdir, name) for name in ("solution.err", "interactor.err"))
+    # 复制的输入与答案放在另一个目录，选手程序读不到。
+    inter_dir, paths = plain_paths(os.path.dirname(output_path), in_path, output_path, exp_path)
+
+    def wrong():
+        """interactor 没有判为正确时的结论。选手先退出后，它因管道关闭而被终止，仍算选手答错。"""
+        broken = os.name != "nt" and inter.returncode == -signal.SIGPIPE
+        failure = None if broken else helper_failure(inter.returncode)
+        return ("SE", "interactor " + failure) if failure else ("WA", None)
+
     with open(sol_log, "wb") as sol_err, open(inter_log, "wb") as inter_err, contextlib.ExitStack() as stack:
         st = time.perf_counter()
         sol, inter, pumps = _connect(limits.command(program, limits.interactive_timeout),
-                                     [interactor_exe, in_path, output_path, exp_path], stack, sol_err, inter_err, workdir, math.ceil(limits.timeout))
+                                     [interactor_exe, *paths], inter_dir, stack, sol_err, inter_err, workdir, math.ceil(limits.timeout))
         deadline = st + limits.interactive_timeout + (10 if limits.measured else 0)
         while sol.poll() is None and time.perf_counter() < deadline:
             if inter.poll():
@@ -508,7 +534,8 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
                 try:
                     sol.wait(timeout=0.5)
                 except subprocess.TimeoutExpired:
-                    return "WA", " ".join(read_tail(inter_log).split()), None
+                    verdict, failure = wrong()
+                    return verdict, " ".join([failure or "", *read_tail(inter_log).split()]).strip(), None
             time.sleep(0.002)
         if sol.returncode is None:
             return "TLE", ">= %.0fms" % (limits.interactive_timeout * 1000), None
@@ -537,7 +564,10 @@ def run_interactive(program, interactor_exe, in_path, exp_path, output_path, wor
     # interactor 判错后会先退出，选手程序随后因管道关闭而异常，此时以 interactor 的结论为准。
     if code != 0 and inter.returncode == 0:
         return "RE", "solution exit=%d%s" % (code, (" " + message) if message else ""), elapsed_ms
-    return ("AC" if inter.returncode == 0 else "WA"), detail, elapsed_ms
+    if inter.returncode == 0:
+        return "AC", detail, elapsed_ms
+    verdict, failure = wrong()
+    return verdict, "%s %s" % (failure, message) if failure else detail, elapsed_ms
 
 
 def early_exit_problem(interactor_exe, in_path, exp_path, workdir):
@@ -551,8 +581,8 @@ def early_exit_problem(interactor_exe, in_path, exp_path, workdir):
     log = os.path.join(workdir, "early.err")
     try:
         with open(log, "wb") as err:
-            process = subprocess.Popen([interactor_exe, in_path, os.path.join(workdir, "early.out"), exp_path],
-                                       stdin=subprocess.DEVNULL, stdout=writer, stderr=err)
+            cwd, paths = plain_paths(workdir, in_path, os.path.join(workdir, "early.out"), exp_path)
+            process = subprocess.Popen([interactor_exe, *paths], cwd=cwd, stdin=subprocess.DEVNULL, stdout=writer, stderr=err)
     finally:
         os.close(writer)
     try:
@@ -564,9 +594,9 @@ def early_exit_problem(interactor_exe, in_path, exp_path, workdir):
         return "判为通过"
     if code == 3:
         return "报告题目有错（_fail）：%s" % " ".join(read_tail(log).split())
-    if code < 0 or code >= 128:
+    if helper_failure(code):
         broken = os.name != "nt" and code == -signal.SIGPIPE
-        return "因为向已关闭的管道写入而崩溃（SIGPIPE）" if broken else "崩溃，退出码 %d" % code
+        return "因为向已关闭的管道写入而崩溃（SIGPIPE）" if broken else helper_failure(code)
     return None
 
 
@@ -907,8 +937,12 @@ class Evaluator:
         try:
             if interactor_exe:
                 # 交互题的输入属于 interactor，不能直接交给选手程序。
-                case = CaseResult(in_name, *run_interactive(program, interactor_exe, in_path, exp_path,
-                                                            os.path.join(workdir, "participant.out"), workdir, limits))
+                judge_dir = tempfile.mkdtemp(prefix="interactor-", dir=self.folder)
+                try:
+                    case = CaseResult(in_name, *run_interactive(program, interactor_exe, in_path, exp_path,
+                                                                os.path.join(judge_dir, "participant.out"), workdir, limits))
+                finally:
+                    shutil.rmtree(judge_dir, ignore_errors=True)
                 case.stuck = case.verdict == "TLE" and case.elapsed_ms is None
                 return case
             actual_path = os.path.join(workdir, file_io[1] if file_io else "actual.out")
@@ -938,10 +972,16 @@ class Evaluator:
                     return result("MLE", "Java 虚拟机的堆超过 %dMB" % self.memory_mb)
                 return result("RE", read_tail(err_path))
             if checker_exe:
-                ck, ck_ms = run_checker(checker_exe, in_path, actual_path, exp_path, max(limits.timeout, 10))
+                try:
+                    ck, ck_ms = run_checker(checker_exe, in_path, actual_path, exp_path, max(limits.timeout, 10), workdir)
+                except OSError as error:
+                    return result("SE", "checker 没有运行：%s" % error)
                 if ck is None:
                     return result("TLE", "checker >= %.0fms" % ck_ms)
                 msg = ((ck.stdout or "") + (ck.stderr or "")).strip().replace("\n", " ")[:120]
+                failure = helper_failure(ck.returncode)
+                if failure:
+                    return result("SE", ("checker %s %s" % (failure, msg)).strip())
                 return result("AC" if ck.returncode == 0 else "WA", "%.1fms%s" % (elapsed_ms, (" " + msg) if msg else ""))
             same = same_output(actual_path, exp_path, self.judge.get("compare") or "both")
             return result("AC" if same else "WA", "%.1fms" % elapsed_ms)
@@ -1051,6 +1091,8 @@ def main():
         print("[ok] 全部 AC")
     else:
         print("[warn] 存在非 AC 测试点")
+    if "SE" in verdicts.values():
+        sys.exit("[error] checker 或 interactor 自己出错，标为 SE 的测试点没有得出结论，得分不可信")
 
 
 if __name__ == "__main__":

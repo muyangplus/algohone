@@ -97,6 +97,10 @@ def main():
             print("[FAIL] 错误解法竟然 100/100，特殊评测未生效")
             print(out_bad[-500:])
             sys.exit(1)
+        if re.search(r": SE\b", out_bad):
+            print("[FAIL] 遇到错误的输出时，%s 自己出错，没有判错" % kind)
+            print(out_bad[-500:])
+            sys.exit(1)
         print("[ok] 错误解法被击杀：%s/100" % score_bad)
     finally:
         os.unlink(bad_path)

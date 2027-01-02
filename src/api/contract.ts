@@ -452,7 +452,8 @@ export interface VerifiedSolution {
   /** `maxMs` converted to the standard environment; `null` without one. */
   readonly convertedMs?: number | null
   readonly cases: Readonly<Record<string, {
-    readonly verdict: Verdict
+    /** `SE` when the checker or interactor itself failed. */
+    readonly verdict: Verdict | 'SE'
     readonly ms: number | null
     readonly detail: string
     /** Judged again this many times because it timed out at first. */

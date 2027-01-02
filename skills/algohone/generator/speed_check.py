@@ -32,6 +32,7 @@ import sys
 import tempfile
 import time
 
+import plain_paths  # noqa: F401  临时目录改用纯英文的短路径
 from benchmark import _cpu_ticks
 
 HERE = os.path.dirname(os.path.abspath(__file__))

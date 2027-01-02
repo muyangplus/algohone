@@ -137,11 +137,39 @@ class ChineseFolder:
         self.check("没有找到反例", "stress_test.py", pdir, "--rounds", 20)
         self.check("expected", "stress_test.py", pdir, "--source", "wrong_one.cpp", "--rounds", 20, code=1)
 
+    def test_broken_checker_is_reported(self):
+        for body, expected in (('quitf(_fail, "bad data");', "退出码 3"), ("int* p = nullptr; *(volatile int*)p = 1;", "崩溃")):
+            pdir = self.problem({"spj": True, "checker": "checker.cpp"}, **{
+                "checker/checker.cpp": '#include "testlib.h"\nint main(int argc, char* argv[]) { registerTestlibCmd(argc, argv); %s }\n' % body})
+            self.check("1.in: SE", "local_judge.py", pdir, code=1)
+            self.check(expected, "local_judge.py", pdir, code=1)
+            self.check("SE 2 个", "verify_solutions.py", pdir, code=1)
+            self.check(expected, "stress_test.py", pdir, "--rounds", 20, code=1)
+
     def test_interactor(self):
         pdir = self.problem({"type": "interactive", "spj": True, "interactor": "interactor.cpp"}, **{"checker/interactor.cpp": INTERACTOR})
         self.check("[result] 100/100", "local_judge.py", pdir)
         self.check("expected 2, found 3", "local_judge.py", pdir, "--source", "wrong_one.cpp")
         self.check("立即退出时正常判错", "validate_spj.py", "--problem", pdir)
+
+    def test_grader(self):
+        pdir = self.problem({"type": "grader", "grader": "grader.cpp"}, **{
+            "data/grader.cpp": '#include "sum.h"\n#include <cstdio>\nint main() { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", sum(a, b)); }\n',
+            "data/sum.h": "int sum(int a, int b);\n", "std/std.cpp": '#include "sum.h"\nint sum(int a, int b) { return a + b; }\n'})
+        self.check("[result] 100/100", "local_judge.py", pdir)
+
+    def test_packages_and_speed(self):
+        pdir = self.problem({"spj": True, "checker": "checker.cpp"}, **{
+            "checker/checker.cpp": CHECKER, "problem.md": "## 题目描述\n\n求和。\n", "sample/1.in": "1 1\n", "sample/1.out": "2\n"})
+        out = pdir.parent / "成品"
+        out.mkdir()
+        self.check("", "build_package.py", pdir, "--out", out / "sum.zip")
+        self.check("", "verify_package.py", out / "sum.zip")
+        self.check("已编译 sum 的 checker", "export_lemon.py", "--contest", "test", "--problems", pdir, "--out", out)
+        self.check("", "speed_check.py")
+        actual, output = run(SKILL / "tools" / "doctor.py", "--json", temp=self.root / self.temp)
+        status = {check["name"]: check["status"] for check in json.loads(output)["checks"]}
+        self.assertEqual((status["g++"], status["testlib"]), ("ok", "ok"), output)
 
     def test_other_languages(self):
         pdir = self.problem({}, **{"std/std.c": SUM % "", "std/std.java": JAVA, "std/std.py": "print(sum(map(int, input().split())))\n",

@@ -906,7 +906,8 @@ export const STYLES = `
   font-weight: 650;
 }
 .aho-verify-cases .is-wa,
-.aho-verify-cases .is-re {
+.aho-verify-cases .is-re,
+.aho-verify-cases .is-se {
   background: color-mix(in srgb, var(--aho-danger) 24%, transparent);
 }
 .aho-verify-cases .is-tle,
