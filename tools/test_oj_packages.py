@@ -379,6 +379,50 @@ class PackageTest(unittest.TestCase):
         return self.script("local_judge.py", self.problem(files={
             **files, "std/std.cpp": "#include <bits/stdc++.h>\nusing namespace std;\n" + program + "\n"}, **spec))
 
+    def test_contract_cases(self):
+        """与其他程序共用的样例：判定顺序、输出上限、输出比较与题目包版本。"""
+        cases = json.loads((Path(__file__).parent / "contract_cases.json").read_text(encoding="utf-8"))
+        verdict = cases["verdict"]
+        pdir = self.problem(count=1, time="%dms" % verdict["limit_ms"], memory="%dm" % verdict["limit_mb"])
+        evaluator = self.quiet_evaluator(pdir)
+        evaluator.output_bytes = 1000
+        endings = {"ok": 0, "exit1": 1, "crash": -6}
+        for case in verdict["cases"]:
+            if case["end"] == "not_started":     # 还没有 SE，启动失败显示为 RE
+                continue
+
+            def run_program(program, limits, stdin, stdout, stderr, workdir=None, case=case):
+                Path(stdout).write_bytes(b"0" * 1001 if case["output_exceeded"] else (pdir / "data" / "1.out").read_bytes())
+                Path(stderr).write_text(case.get("stderr", ""), encoding="utf-8")
+                if case["killed"]:
+                    error = subprocess.TimeoutExpired("program", 1)
+                    error.peak_mb = case["peak_mb"]
+                    raise error
+                return endings[case["end"]], case["time_ms"], case["peak_mb"]
+
+            with self.subTest(case["name"]), unittest.mock.patch.object(local_judge, "run_program", run_program):
+                language = {"java": languages.JAVA, "python": languages.PYTHON}.get(case.get("language"), languages.CPP)
+                command = languages.Command(["program"], language, cap_address_space=language is not languages.JAVA)
+                found = evaluator._run_apart(command, evaluator.limits_of(command, 1 / evaluator.factors.get(language.key, 1)), None, None, "1.in", "1.out")
+                self.assertEqual({"AC": "OK"}.get(found.verdict, found.verdict), case["expect"], found.detail)
+        for row in verdict["output_limits"]:
+            with self.subTest(row), unittest.mock.patch.object(os.path, "getsize", lambda _, size=row["answer_mb"]: size << 20):
+                self.assertEqual(self.quiet_evaluator(pdir).output_bytes, row["limit_mb"] << 20)
+        for case in cases["compare"]["cases"]:
+            with self.subTest(case["name"]):
+                for name in ("output", "answer"):
+                    (self.root / name).write_bytes(case[name].encode("utf-8"))
+                self.assertEqual(local_judge.same_output(self.root / "output", self.root / "answer", case["mode"]), case["same"])
+        for case in cases["package"]["cases"]:
+            with self.subTest(case["name"]):
+                errors = verify_oj_package.check_syncoj({"syncoj-problems.json": json.dumps(case["manifest"])})
+                # 样例的清单里没有题目，能读取时只会报这一项。
+                self.assertEqual(errors == ["没有题目，或题目标识重复"], case["expect"] == "ok", errors)
+
+    def quiet_evaluator(self, pdir):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return local_judge.Evaluator(str(pdir), str(self.root))
+
     def test_verdict_order(self):
         """同时符合几种结果时取哪一种，见 local_judge.py 开头；有没有加速内核都一样。"""
         spin = "volatile long x = 0; for (clock_t s = clock(); clock() - s < CLOCKS_PER_SEC * %s;) x += 1;"
